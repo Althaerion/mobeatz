@@ -1,6 +1,7 @@
 #include "livestate.h"
 
 #include "devices/bluetoothdevice.h"
+#include "pulsesource.h"
 
 namespace {
 // The metrics with a course over time
@@ -38,14 +39,20 @@ QVariantList LiveState::series(const QString &metric, double from, double to, in
     return points;
 }
 
-void LiveState::update(bluetoothdevice *device) {
+void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     const bool connected = device && device->connected();
     const bool running = connected && !device->isPaused();
     const bool simulated = device && device->property(simulatedProperty).toBool();
-    const bool statusIsNew = connected != m_connected || running != m_running || simulated != m_simulated;
+    const QString deviceName = device ? device->bluetoothDevice.name() : QString();
+    const QString trainerName = deviceName.isEmpty() ? m_trainerName : deviceName;
+    const QString source = connected ? ::pulseSource(device, belt, antHeartRate()) : QString();
+    const bool statusIsNew = connected != m_connected || running != m_running || simulated != m_simulated ||
+                             trainerName != m_trainerName || source != m_pulseSource;
     m_connected = connected;
     m_running = running;
     m_simulated = simulated;
+    m_trainerName = trainerName;
+    m_pulseSource = source;
 
     const HeartZones zones = HeartZones::current();
     if (!(zones == m_zones)) {
@@ -88,5 +95,7 @@ void LiveState::update(bluetoothdevice *device) {
 void LiveState::clear() {
     m_history.clear();
     m_seconds = 0;
+    m_trainerName.clear();
+    emit statusChanged();
     emit secondsChanged();
 }

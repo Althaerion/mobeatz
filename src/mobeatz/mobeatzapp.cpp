@@ -3,6 +3,7 @@
 #include "devices/bluetooth.h"
 #include "qzsettings.h"
 
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QQmlEngine>
 #include <QSettings>
@@ -16,8 +17,10 @@ namespace {
 const QString simulating = QStringLiteral("mobeatz/simulating");
 } // namespace
 
-MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m_manager(manager) {
+MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
+    : QObject(parent), m_manager(manager), m_devices(manager) {
     QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_devices, QQmlEngine::CppOwnership);
 
     // The app was closed during a simulation: the next start searches for a real trainer
     QSettings settings;
@@ -27,8 +30,19 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     }
 
     // More than once a second: no second is lost by jitter, and a pause or a break shows at once
-    connect(&m_timer, &QTimer::timeout, this, [this] { m_live.update(m_manager->device()); });
+    connect(&m_timer, &QTimer::timeout, this, [this] {
+        m_live.update(m_manager->device(), m_manager->heartRateDevice());
+    });
     m_timer.start(200);
+
+    connect(&m_devicesTimer, &QTimer::timeout, this, [this] {
+        m_devices.update(m_manager->device(), QDateTime::currentMSecsSinceEpoch());
+    });
+    m_devicesTimer.start(1000);
+    connect(&m_devices, &DeviceSelection::trainerWanted, this, [this] {
+        if (QSettings().value(simulating).toBool())
+            stopSimulation();
+    });
 
     connect(&m_live, &LiveState::statusChanged, this, &MobeatzApp::keepScreenOn);
 
@@ -40,6 +54,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
 }
 
 void MobeatzApp::startSimulation() {
+    m_devices.releaseTrainer(); // else it would be connected besides the simulator
     QSettings settings;
     settings.setValue(simulating, true);
     settings.setValue(QZSettings::fakedevice_elliptical, true);

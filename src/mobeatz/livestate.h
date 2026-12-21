@@ -18,6 +18,10 @@ class LiveState : public QObject {
     /** The training runs: connected and not paused. */
     Q_PROPERTY(bool running READ running NOTIFY statusChanged)
     Q_PROPERTY(bool simulated READ simulated NOTIFY statusChanged)
+    /** The connected trainer, or the last one while the connection is broken. */
+    Q_PROPERTY(QString trainerName READ trainerName NOTIFY statusChanged)
+    /** Where the pulse comes from, see pulsesource.h. Empty without a pulse. */
+    Q_PROPERTY(QString pulseSource READ pulseSource NOTIFY statusChanged)
     /** Seconds of the training without pauses. Changes about once a second, the series have new points then. */
     Q_PROPERTY(int seconds READ seconds NOTIFY secondsChanged)
     /** Heart rate zone 1 to 5, 0 without a pulse. */
@@ -37,6 +41,8 @@ class LiveState : public QObject {
     bool connected() const { return m_connected; }
     bool running() const { return m_running; }
     bool simulated() const { return m_simulated; }
+    QString trainerName() const { return m_trainerName; }
+    QString pulseSource() const { return m_pulseSource; }
     int seconds() const { return m_seconds; }
     int zone() const { return m_zone; }
     QString zoneName() const { return HeartZones::name(m_zone); }
@@ -50,8 +56,9 @@ class LiveState : public QObject {
     Q_INVOKABLE QVariantList series(const QString &metric, double from, double to, int maximumPoints) const;
     Q_INVOKABLE double highest(const QString &metric) const { return m_history.highest(metric); }
 
-    /** Reads the device, null without one. Called some times a second by MobeatzApp. */
-    void update(bluetoothdevice *device);
+    /** Reads the device, null without one. Called some times a second by MobeatzApp. belt: the one that is connected
+     * besides the trainer, or null. */
+    void update(bluetoothdevice *device, bluetoothdevice *belt = nullptr);
     /** Forgets the training. A new one on the same device does that by itself. */
     void clear();
 
@@ -68,6 +75,8 @@ class LiveState : public QObject {
     bool m_connected = false;
     bool m_running = false;
     bool m_simulated = false;
+    QString m_trainerName;
+    QString m_pulseSource;
     int m_seconds = 0;
     int m_zone = 0;
 };

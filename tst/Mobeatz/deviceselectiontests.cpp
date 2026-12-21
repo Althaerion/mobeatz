@@ -220,3 +220,25 @@ TEST_F(MobeatzSelectionTest, TellsWhyNothingIsFound) {
         second();
     EXPECT_TRUE(selection->searchedLong());
 }
+
+// ---- With the simulator
+
+#include "mobeatzapp.h"
+
+TEST_F(MobeatzSelectionTest, TrainerAndSimulatorTakeTurns) {
+    selection.reset();
+    MobeatzApp app(manager.data());
+    manager->deviceDiscovered(mine);
+    app.devices()->chooseTrainer(mineAddress);
+    ASSERT_EQ(mineAddress, connectedAddress());
+
+    app.startSimulation();
+    EXPECT_TRUE(qobject_cast<fakeelliptical *>(manager->device()));
+    EXPECT_EQ(QString(), app.devices()->trainerAddress());
+    manager->deviceDiscovered(mine);
+    EXPECT_TRUE(qobject_cast<fakeelliptical *>(manager->device()));
+
+    app.devices()->chooseTrainer(mineAddress);
+    EXPECT_EQ(mineAddress, connectedAddress());
+    EXPECT_FALSE(QSettings().value(QZSettings::fakedevice_elliptical).toBool());
+}
