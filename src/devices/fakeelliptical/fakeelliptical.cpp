@@ -1,7 +1,7 @@
 #include "fakeelliptical.h"
 #include "virtualdevices/virtualbike.h"
 #include "homeform.h"
-#include "livestate.h"
+#include "mobeatz/livestate.h"
 #include <QBluetoothLocalDevice>
 #include <QCoreApplication>
 #include <QDateTime>

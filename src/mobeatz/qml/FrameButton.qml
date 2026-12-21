@@ -12,6 +12,7 @@ T.Button {
     implicitWidth: Math.max(48, label.implicitWidth + 32)
     implicitHeight: 48
     Accessible.name: text
+    Accessible.onPressAction: clicked()
 
     background: Rectangle {
         radius: height / 2

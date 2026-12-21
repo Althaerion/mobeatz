@@ -27,7 +27,7 @@
 #include <QString>
 
 #include "devices/elliptical.h"
-#include "ellipticalsimulation.h"
+#include "mobeatz/ellipticalsimulation.h"
 
 #ifdef Q_OS_IOS
 #include "ios/lockscreen.h"

@@ -20,7 +20,7 @@
 #include "devices/domyostreadmill/domyostreadmill.h"
 #include "homeform.h"
 #include "mainwindow.h"
-#include "mobeatzapp.h"
+#include "mobeatz/mobeatzapp.h"
 #include "qfit.h"
 #include "virtualdevices/virtualtreadmill.h"
 #include <QDir>
