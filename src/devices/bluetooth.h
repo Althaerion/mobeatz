@@ -119,6 +119,7 @@
 #include "devices/proformwifitreadmill/proformwifitreadmill.h"
 #include "devices/schwinn170bike/schwinn170bike.h"
 #include "devices/schwinnic4bike/schwinnic4bike.h"
+#include "mobeatz/connectiongate.h"
 #include "signalhandler.h"
 #include "devices/skandikawiribike/skandikawiribike.h"
 #include "devices/smartrowrower/smartrowrower.h"
@@ -205,6 +206,8 @@ class bluetooth : public QObject, public SignalHandler {
     QList<DirconDeviceInfo> dirconDevices() const;
     bool onlyDiscover = false;
     volatile bool homeformLoaded = false;
+    // Mobeatz: only the devices the user has chosen are connected. Open by default
+    ConnectionGate mobeatzGate;
     // Notifies the Bluetooth manager when UI slots have been installed.
     // Defers only bonded Coach S direct SPP; fake devices retain normal startup.
     void onHomeformReady();
@@ -535,6 +538,8 @@ class bluetooth : public QObject, public SignalHandler {
   signals:
     void deviceConnected(QBluetoothDeviceInfo b);
     void deviceFound(QString name);
+    // Mobeatz: every advertisement, also a repeated one of a known device (with its current RSSI)
+    void deviceSeen(const QBluetoothDeviceInfo &device);
     void manualDeviceNotFound(QString name);
     void searchingStop();
     // A heart rate sensor nearby while none is chosen and no heart rate comes (heartRateSensorScan()).
