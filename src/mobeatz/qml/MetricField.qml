@@ -17,6 +17,7 @@ Item {
     readonly property bool available: metric !== null && metric.available
     readonly property string text: metric ? metric.text : "–"
 
+    readonly property real numberWidth: number.contentWidth
     height: number.height + (labelSize > 0 ? label.height : 0)
 
     Accessible.role: Accessible.StaticText

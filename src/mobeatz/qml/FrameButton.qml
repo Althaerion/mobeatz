@@ -5,7 +5,7 @@ import "."
 // Button of Mobeatz, at least 48 high for a finger. Without a text it shows its children (an icon)
 T.Button {
     id: button
-    property color fill: "#40000000"
+    property color fill: "#73000000"
     property color ink: "#ffffff"
     default property alias symbol: iconBox.data
 

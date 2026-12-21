@@ -82,6 +82,11 @@ LiveView {
     }
     // One block per level with a small gap to the next
     function blocks(piece) {
+        // A condensed point across a change has a level in between that never existed
+        piece = piece.map(function (point, i) {
+            var between = i > 0 && i < piece.length - 1 && point.y !== piece[i - 1].y && point.y !== piece[i + 1].y
+            return Qt.point(point.x, between ? piece[i + 1].y : point.y)
+        })
         var all = [], start = 0
         for (var i = 1; i <= piece.length; i++) {
             if (i < piece.length && piece[i].y === piece[start].y) continue
@@ -133,6 +138,8 @@ LiveView {
             id: curves
             objectName: "curves"
             readonly property real overlap: 40 // left of the screen, comes in while the picture glides
+            // Landscape: the pulse fades out behind the big number
+            readonly property real fadeEnd: view.landscape ? (overlap + mainField.x + mainField.numberWidth + 60) / width : 0
             x: -overlap
             width: view.nowX + overlap
             height: parent.height
@@ -157,6 +164,23 @@ LiveView {
                     fillColor: view.groundColor
                     strokeWidth: -1
                     PathMultiline { id: stairs }
+                }
+            }
+            Shape {
+                anchors.fill: parent
+                layer.enabled: true
+                layer.samples: 4
+                layer.effect: ShaderEffect {
+                    property real fadeEnd: curves.fadeEnd
+                    fragmentShader: "
+                        varying highp vec2 qt_TexCoord0;
+                        uniform sampler2D source;
+                        uniform lowp float qt_Opacity;
+                        uniform highp float fadeEnd;
+                        void main() {
+                            gl_FragColor = texture2D(source, qt_TexCoord0) * qt_Opacity
+                                * mix(0.2, 1.0, smoothstep(fadeEnd * 0.8, fadeEnd + 0.001, qt_TexCoord0.x));
+                        }"
                 }
                 ShapePath {
                     fillColor: "transparent"
@@ -250,6 +274,7 @@ LiveView {
         ink: Style.inkOn(view.topColor)
     }
     MetricField {
+        id: mainField
         objectName: "fieldMain"
         live: view.live; metricId: "power"
         x: view.marginLeft

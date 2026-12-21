@@ -1,6 +1,7 @@
 #include "Tools/testsettings.h"
 #include "devices/bluetooth.h"
 #include "devices/fakeelliptical/fakeelliptical.h"
+#include "finditem.h"
 #include "mobeatzapp.h"
 #include "screenshot.h"
 #include "statictrainer.h"
@@ -17,19 +18,8 @@ namespace {
 
 const QSize landscape(952, 427), portrait(427, 952);
 
-// Also finds items that a Repeater or Loader has created
-QQuickItem *find(QQuickItem *parent, const QString &name) {
-    if (!parent || parent->objectName() == name)
-        return parent;
-    for (QQuickItem *child : parent->childItems()) {
-        if (QQuickItem *found = find(child, name))
-            return found;
-    }
-    return nullptr;
-}
-
 QString textOf(QQuickItem *page, const char *name) {
-    QQuickItem *item = find(page, QLatin1String(name));
+    QQuickItem *item = findItem(page, QLatin1String(name));
     return item ? item->property("text").toString() : QStringLiteral("not found");
 }
 
@@ -48,7 +38,7 @@ class Page {
         window.show();
         EXPECT_TRUE(QTest::qWaitForWindowExposed(&window));
     }
-    QQuickItem *operator[](const char *name) const { return find(item.data(), QLatin1String(name)); }
+    QQuickItem *operator[](const char *name) const { return findItem(item.data(), QLatin1String(name)); }
     QString text(const char *name) const { return textOf(item.data(), name); }
     void click(const char *name) {
         QQuickItem *target = (*this)[name];
@@ -128,7 +118,7 @@ TEST_F(MobeatzViewTest, LandscapeKeepsItsPartsApart) {
             const QRectF all(QPointF(0, 0), size);
             QVector<QRectF> boxes;
             for (const QString &name : names) {
-                QQuickItem *item = find(page.item.data(), name);
+                QQuickItem *item = findItem(page.item.data(), name);
                 ASSERT_TRUE(item) << qPrintable(name);
                 const QRectF box = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
                 EXPECT_TRUE(all.contains(box)) << qPrintable(name) << " of " << size.width();
@@ -137,7 +127,7 @@ TEST_F(MobeatzViewTest, LandscapeKeepsItsPartsApart) {
                         << qPrintable(name) << " over " << qPrintable(names.at(i)) << ", power " << v.at(0)
                         << ", width " << size.width();
                 boxes.append(box);
-                if (QQuickItem *number = find(item, QStringLiteral("number")))
+                if (QQuickItem *number = findItem(item, QStringLiteral("number")))
                     EXPECT_LE(number->property("contentWidth").toReal(), item->width()) << qPrintable(name);
             }
         }

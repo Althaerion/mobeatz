@@ -9,6 +9,7 @@ import org.cagnulein.qdomyoszwift 1.0
 import QtQuick.Window 2.12
 import Qt.labs.platform 1.1
 import AndroidStatusBar 1.0
+import "qrc:/mobeatz/qml" as Mobeatz
 // Menu and MenuItem of Qt Quick Controls: Qt.labs.platform above has its own (native) Menu and
 // MenuItem, and as the later import it wins for the plain names
 import QtQuick.Controls 2.5 as Controls2
@@ -3381,6 +3382,22 @@ ApplicationWindow {
                 }
             }
         }
+    }
+
+    // Mobeatz: its start page lies over the home page and the toolbar (popups and the menu stay above it).
+    // The home page stays loaded, homeform is connected to its signals. Pages pushed on the stack hide Mobeatz
+    Mobeatz.MobeatzShell {
+        parent: headerToolbar.parent
+        anchors.fill: parent
+        z: 1
+        visible: stackView.depth === 1
+        app: mobeatz
+        insetTop: getTopPadding()
+        insetBottom: getBottomPadding()
+        insetLeft: getLeftPadding()
+        insetRight: getRightPadding()
+        onStartPauseRequested: stackView.get(0).start_clicked()
+        onStopRequested: stackView.get(0).inner_stop()
     }
 
     // Wrapper Item to prevent ApplicationWindow from capturing all VoiceOver focus
