@@ -265,7 +265,7 @@ LiveView {
     MetricField {
         id: time
         objectName: "fieldTime"
-        live: view.live; metricId: "elapsed"
+        host: view; name: "time"; standard: "elapsed"
         x: view.marginLeft
         y: view.marginTop
         width: view.landscape ? 180 : Math.max(60, view.width - x - view.controlsWidth - 8)
@@ -276,7 +276,7 @@ LiveView {
     MetricField {
         id: mainField
         objectName: "fieldMain"
-        live: view.live; metricId: "power"
+        host: view; name: "main"; standard: "power"
         x: view.marginLeft
         y: view.landscape ? time.y + time.height + 6 : view.marginTop + view.controlsHeight + 8
         size: view.landscape ? Math.min(110, view.height * 0.24) : view.width * 0.22
@@ -288,7 +288,7 @@ LiveView {
         model: ["cadence", "resistance", "efficiency"]
         MetricField {
             objectName: "field" + index
-            live: view.live; metricId: modelData
+            host: view; name: "bottom" + (index + 1); standard: modelData
             readonly property real space: (view.width - view.marginLeft - view.marginRight) / 3
             x: view.marginLeft + index * space
             y: view.groundY + 8

@@ -1,12 +1,18 @@
 import QtQuick 2.15
 import "."
 
-// Display field: value and name of one metric. Every number in a view is such a field, so that it can be
-// assigned freely later. The view sets width, size and colors; long values shrink to the width
+// Display field: value and name of one metric. Every number in a view is such a field. The view gives it a name and
+// the standard metric, a long press opens the FieldEditor to assign another one. The view also sets width, size and
+// colors; long values and names shrink to the width
 Item {
     id: field
-    property QtObject live
-    property string metricId
+    property Item host // the LiveView
+    property string name // of the field, fixed for stored settings, unique in the view: never change it
+    property string standard // the metric it shows until the user assigns another
+
+    readonly property Item editor: host && host.frame ? host.frame.fieldEditor : null
+    readonly property QtObject live: host ? host.live : null
+    readonly property string metricId: standard
     property real size: 40 // of the digits
     property real labelSize: 15 // 0 without a name
     property color ink: "#ffffff"
@@ -47,5 +53,16 @@ Item {
         color: field.labelInk
         elide: Text.ElideRight
         font { family: Style.textFont; pixelSize: field.labelSize }
+    }
+
+    MouseArea {
+        anchors { fill: parent; margins: -6 }
+        enabled: field.editor !== null
+        // A finger that moves wants to wipe, also when it rests in between
+        property point start
+        property bool moved
+        onPressed: { start = Qt.point(mouse.x, mouse.y); moved = false }
+        onPositionChanged: if (Math.hypot(mouse.x - start.x, mouse.y - start.y) > Qt.styleHints.startDragDistance) moved = true
+        onPressAndHold: if (!moved) field.editor.open(field)
     }
 }
