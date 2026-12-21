@@ -1,10 +1,12 @@
 #include "Tools/testsettings.h"
 #include "devices/bluetooth.h"
 #include "devices/fakeelliptical/fakeelliptical.h"
+#include "evaluationstate.h"
 #include "finditem.h"
 #include "mobeatzapp.h"
 #include "screenshot.h"
 #include "statictrainer.h"
+#include "treadmillaccess.h"
 
 #include <QElapsedTimer>
 #include <QQmlComponent>
@@ -113,7 +115,9 @@ TEST_F(MobeatzViewTest, LandscapeKeepsItsPartsApart) {
             trainer.setProperty(LiveState::simulatedProperty, true);
             trainer.setSeconds(35999); // 9:59:59
             state.update(&trainer);
-            Page page("LiveFrame.qml", {{QStringLiteral("live"), QVariant::fromValue(&state)}}, size);
+            EvaluationState evaluation;
+            Page page("LiveFrame.qml", {{QStringLiteral("live"), QVariant::fromValue(&state)},
+                                        {QStringLiteral("evaluation"), QVariant::fromValue(&evaluation)}}, size);
             QTest::qWait(50);
             const QRectF all(QPointF(0, 0), size);
             QVector<QRectF> boxes;
@@ -132,6 +136,120 @@ TEST_F(MobeatzViewTest, LandscapeKeepsItsPartsApart) {
             }
         }
     }
+}
+
+// ---- Comparison with the trainer
+
+class MobeatzEvaluationPageTest : public MobeatzViewTest {
+  protected:
+    EvaluationState evaluation;
+    QVariantMap properties() {
+        return {{QStringLiteral("live"), QVariant::fromValue(&live)},
+                {QStringLiteral("evaluation"), QVariant::fromValue(&evaluation)}};
+    }
+    // Cross Trainer Data, made up: 8 km/h, 110 steps per minute, resistance 12, 148 W
+    void feed(horizontreadmill &device) {
+        HorizonTreadmillHeartRateTestAccess::feed(
+            device, QByteArray::fromHex("88 01 00 20 03 6e 00 6e 00 0c 00 94 00 00 00"));
+        QMetaObject::invokeMethod(&device, "update", Qt::DirectConnection);
+        live.update(&device);
+        evaluation.update(&device);
+    }
+};
+
+TEST_F(MobeatzEvaluationPageTest, ShowsWhatIsSentNextToWhatIsShownAndSwitchesTheMode) {
+    settings.qsettings.setValue(QZSettings::weight, 75);
+    horizontreadmill device(false, false);
+    device.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(QStringLiteral("11:22:33:44:55:66")), QStringLiteral("Trainer"), 0);
+    device.rawRecorder.setReplaying(); // counts as connected
+    device.evaluation.enable();
+    feed(device);
+    feed(device);
+    for (const QSize &size : {landscape, portrait}) {
+        evaluation.setMode(QStringLiteral("automatik"));
+        feed(device);
+        Page page("LiveFrame.qml", properties(), size);
+        page.click("evaluationButton"); // the first and only tap
+        ASSERT_TRUE(page["evaluationPage"]);
+        QTest::qWait(50);
+        EXPECT_EQ(QStringLiteral("148"), page.text("raw_power"));
+        EXPECT_EQ(QStringLiteral("157"), page.text("shown_power"));
+        EXPECT_EQ(QStringLiteral("berechnet aus Gewicht und Tempo"), page.text("source_power"));
+        EXPECT_EQ(QStringLiteral("110"), page.text("raw_cadence"));
+        EXPECT_EQ(QStringLiteral("110"), page.text("shown_cadence"));
+        EXPECT_EQ(QStringLiteral("12"), page.text("raw_resistance"));
+        EXPECT_EQ(QStringLiteral("12"), page.text("shown_resistance"));
+        EXPECT_EQ(QStringLiteral("Treiber: Laufband (horizontreadmill)"), page.text("driver"));
+        EXPECT_TRUE(page["mode_automatik"]->property("chosen").toBool());
+
+        page.click("mode_beides-halbiert");
+        EXPECT_EQ(Evaluation::BothHalved, device.evaluation.mode());
+        EXPECT_TRUE(page["mode_beides-halbiert"]->property("chosen").toBool());
+        feed(device);
+        EXPECT_EQ(QStringLiteral("148"), page.text("raw_power"));
+        EXPECT_EQ(QStringLiteral("74"), page.text("shown_power"));
+        EXPECT_EQ(QStringLiteral("vom Trainer, halbiert"), page.text("source_power"));
+        EXPECT_EQ(QStringLiteral("55"), page.text("shown_cadence"));
+
+        page.click("closeEvaluation");
+        EXPECT_FALSE(page["evaluationPage"]);
+    }
+}
+
+TEST_F(MobeatzEvaluationPageTest, WarnsOfOldGainsUnlessTheyAreBypassed) {
+    horizontreadmill device(false, false);
+    device.rawRecorder.setReplaying();
+    device.evaluation.enable();
+    feed(device);
+    Page page("LiveFrame.qml", properties(), portrait);
+    EXPECT_FALSE(page["badge"]->isVisible());
+    page.click("evaluationButton");
+    EXPECT_FALSE(page["gainsWarning"]->isVisible());
+
+    settings.qsettings.setValue(QZSettings::watt_gain, 0.5);
+    settings.qsettings.setValue(QZSettings::cadence_offset, -3);
+    settings.qsettings.sync();
+    feed(device);
+    EXPECT_EQ(QStringList({QStringLiteral("Watt × 0,5"), QStringLiteral("UPM − 3")}), evaluation.gains());
+    EXPECT_TRUE(page["gainsWarning"]->isVisible());
+    EXPECT_EQ(QStringLiteral("QZ-Faktoren aktiv"), page.text("badge"));
+    EXPECT_TRUE(page["badge"]->isVisible());
+
+    evaluation.setMode(QStringLiteral("rohwerte"));
+    EXPECT_FALSE(page["gainsWarning"]->isVisible());
+    EXPECT_FALSE(page["badge"]->isVisible());
+}
+
+TEST_F(MobeatzEvaluationPageTest, OffersNoModesForADriverWithoutThem) {
+    StaticTrainer trainer(100, 120, 60, 5);
+    live.update(&trainer);
+    evaluation.update(&trainer);
+    Page page("LiveFrame.qml", properties(), landscape);
+    page.click("evaluationButton");
+    ASSERT_TRUE(page["evaluationPage"]);
+    EXPECT_FALSE(page["mode_rohwerte"]->isVisible());
+    evaluation.setMode(QStringLiteral("rohwerte"));
+    EXPECT_EQ(Evaluation::Automatic, trainer.evaluation.mode());
+    evaluation.update(nullptr); // the connection was given up
+    EXPECT_EQ(QString(), evaluation.driver());
+}
+
+TEST_F(MobeatzEvaluationPageTest, ScreenshotsOfTheComparison) {
+    settings.qsettings.setValue(QZSettings::weight, 75);
+    horizontreadmill device(false, false);
+    device.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(QStringLiteral("11:22:33:44:55:66")), QStringLiteral("Trainer"), 0);
+    device.rawRecorder.setReplaying();
+    device.evaluation.enable();
+    feed(device);
+    feed(device);
+    const QUrl url(QStringLiteral("qrc:/mobeatz/qml/EvaluationPage.qml"));
+    EXPECT_TRUE(Screenshot().save(url, QStringLiteral("werte-automatik"), properties()));
+    settings.qsettings.setValue(QZSettings::watt_gain, 0.5);
+    settings.qsettings.sync();
+    evaluation.setMode(QStringLiteral("beides-halbiert"));
+    feed(device);
+    EXPECT_TRUE(Screenshot().save(url, QStringLiteral("werte-halbiert-mit-faktor"), properties()));
+    EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")), QStringLiteral("landschaft-faktor-warnung"), properties()));
 }
 
 TEST_F(MobeatzViewTest, TimeWindowGoesThroughItsChoicesAndIsRemembered) {

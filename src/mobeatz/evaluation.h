@@ -74,6 +74,8 @@ class Evaluation {
     void powerFromSensor() { m_power.source = Sensor; }
     void cadenceFromSensor() { m_cadence.source = Sensor; }
 
+    bool halvesPower() const { return m_mode == PowerHalved || m_mode == BothHalved; }
+    bool halvesCadence() const { return m_mode == CadenceHalved || m_mode == BothHalved; }
     bool rawValues() const { return m_mode == RawValues; }
     bool correctsPower() const { return halvesPower() || rawValues(); }
     bool correctsCadence() const { return halvesCadence() || rawValues(); }
@@ -83,9 +85,6 @@ class Evaluation {
     double cadenceFactor() const { return halvesCadence() && m_cadence.source != Sensor ? 0.5 : 1; }
 
   private:
-    bool halvesPower() const { return m_mode == PowerHalved || m_mode == BothHalved; }
-    bool halvesCadence() const { return m_mode == CadenceHalved || m_mode == BothHalved; }
-
     bluetoothdevice *m_device;
     bool m_enabled = false;
     Mode m_mode = Automatic;

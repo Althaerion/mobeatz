@@ -1,4 +1,5 @@
 #include "Tools/testsettings.h"
+#include "devices/fakeelliptical/fakeelliptical.h"
 #include "driveraccess.h"
 #include "driverdatetime.h"
 #include "qzsettings.h"
@@ -262,4 +263,66 @@ TEST_F(MobeatzEvaluationTest, LeavesTheValuesOfSensorsAlone) {
     EXPECT_DOUBLE_EQ(60, device.currentCadence().value());
     EXPECT_EQ(Evaluation::Sensor, device.evaluation.power().source);
     EXPECT_EQ(Evaluation::Sensor, device.evaluation.cadence().source);
+}
+
+// ---- Remembering and noting
+
+TEST_F(MobeatzEvaluationTest, RemembersTheModeForEveryTrainer) {
+    const QString other = QStringLiteral("AA:BB:CC:44:55:66");
+    {
+        ypooelliptical device;
+        matrix(device);
+        device.evaluation.setMode(Evaluation::PowerHalved);
+    }
+    {
+        ypooelliptical device;
+        matrix(device, other);
+        EXPECT_EQ(Evaluation::Automatic, device.evaluation.mode());
+        device.evaluation.setMode(Evaluation::RawValues);
+    }
+    horizontreadmill first(false, false); // the driver may have changed, the trainer is the same
+    treadmillDriver(first);
+    EXPECT_EQ(Evaluation::PowerHalved, first.evaluation.mode());
+    first.evaluation.setMode(Evaluation::Automatic);
+    ypooelliptical again, second;
+    matrix(again);
+    matrix(second, other);
+    EXPECT_EQ(Evaluation::Automatic, again.evaluation.mode());
+    EXPECT_EQ(Evaluation::RawValues, second.evaluation.mode());
+    // The gains are off from the first packet on
+    settings.qsettings.setValue(QZSettings::watt_gain, 0.5);
+    feed(second, crossTrainerData(110, 148));
+    EXPECT_DOUBLE_EQ(148, second.wattsMetric().value());
+}
+
+TEST_F(MobeatzEvaluationTest, RemembersNothingWithoutAnAddress) {
+    const QStringList before = settings.qsettings.allKeys();
+    fakeelliptical simulator(false, false, true);
+    simulator.evaluation.setMode(Evaluation::PowerHalved);
+    simulator.advance(100);
+    EXPECT_DOUBLE_EQ(simulator.evaluation.power().raw / 2, simulator.wattsMetric().value());
+    settings.qsettings.sync();
+    EXPECT_EQ(before, settings.qsettings.allKeys());
+}
+
+TEST_F(MobeatzEvaluationTest, KnowsTheModesOfTheTraining) {
+    const auto changes = [](const bluetoothdevice &device) {
+        QStringList list;
+        for (const Evaluation::Change &change : device.evaluation.changes())
+            list << QString::number(change.second) + ' ' + Evaluation::id(change.mode);
+        return list.join(QStringLiteral(", ")).toStdString();
+    };
+    fakeelliptical device(false, false, true);
+    EXPECT_EQ("0 automatik", changes(device));
+    device.evaluation.setMode(Evaluation::CadenceHalved);
+    EXPECT_EQ("0 upm-halbiert", changes(device));
+    device.advance(20);
+    device.evaluation.setMode(Evaluation::RawValues);
+    device.evaluation.setMode(Evaluation::CadenceHalved); // only tried
+    EXPECT_EQ("0 upm-halbiert", changes(device));
+    device.advance(40);
+    device.evaluation.setMode(Evaluation::BothHalved);
+    EXPECT_EQ("0 upm-halbiert, 60 beides-halbiert", changes(device));
+    device.clearStats();
+    EXPECT_EQ("0 beides-halbiert", changes(device));
 }

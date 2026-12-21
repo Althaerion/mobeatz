@@ -18,6 +18,7 @@ const QString simulating = QStringLiteral("mobeatz/simulating");
 
 MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m_manager(manager) {
     QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
 
     // The app was closed during a simulation: the next start searches for a real trainer
     QSettings settings;
@@ -27,7 +28,10 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     }
 
     // More than once a second: no second is lost by jitter, and a pause or a break shows at once
-    connect(&m_timer, &QTimer::timeout, this, [this] { m_live.update(m_manager->device()); });
+    connect(&m_timer, &QTimer::timeout, this, [this] {
+        m_live.update(m_manager->device());
+        m_evaluation.update(m_manager->device());
+    });
     m_timer.start(200);
 
     connect(&m_live, &LiveState::statusChanged, this, &MobeatzApp::keepScreenOn);
