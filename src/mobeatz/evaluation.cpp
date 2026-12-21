@@ -1,0 +1,77 @@
+#include "evaluation.h"
+
+#include "devices/bluetoothdevice.h"
+
+#include <QBluetoothAddress>
+#include <QSettings>
+#include <QTime>
+
+namespace {
+// In the order of Mode
+const QStringList ids{QStringLiteral("automatik"), QStringLiteral("upm-halbiert"), QStringLiteral("watt-halbiert"),
+                      QStringLiteral("beides-halbiert"), QStringLiteral("rohwerte")};
+} // namespace
+
+QString Evaluation::id(Mode mode) { return ids.at(mode); }
+
+Evaluation::Mode Evaluation::fromId(const QString &id) { return Mode(qMax(0, ids.indexOf(id))); }
+
+QString Evaluation::settingsKey(const QBluetoothAddress &trainer) {
+    return QStringLiteral("mobeatz/evaluation_mode/") + trainer.toString();
+}
+
+void Evaluation::enable() {
+    m_enabled = true;
+    const QBluetoothAddress trainer = m_device->bluetoothDevice.address();
+    if (!trainer.isNull())
+        setMode(fromId(QSettings().value(settingsKey(trainer)).toString()));
+}
+
+void Evaluation::setMode(Mode mode) {
+    if (mode == m_mode)
+        return;
+    m_mode = mode;
+    m_device->rawRecorder.setMode(id(mode));
+    m_device->m_watt.setRaw(rawValues());
+    m_device->Speed.setRaw(rawValues());
+
+    const int second = QTime(0, 0).secsTo(m_device->elapsedTime());
+    if (m_changes.constLast().second == second)
+        m_changes.removeLast();
+    if (m_changes.isEmpty() || m_changes.constLast().mode != mode)
+        m_changes.append({second, mode});
+
+    const QBluetoothAddress trainer = m_device->bluetoothDevice.address();
+    if (trainer.isNull()) // simulator, replay
+        return;
+    QSettings settings;
+    if (mode == Automatic)
+        settings.remove(settingsKey(trainer));
+    else
+        settings.setValue(settingsKey(trainer), id(mode));
+}
+
+double Evaluation::sentPower(double raw, double decoded) {
+    m_power = {raw, Sent};
+    return rawValues() ? raw : halvesPower() ? decoded / 2 : decoded;
+}
+
+double Evaluation::calculatedPower(double watt) {
+    m_power.source = Calculated;
+    return halvesPower() ? watt / 2 : watt;
+}
+
+double Evaluation::sentCadence(double raw, double decoded) {
+    m_cadence = {raw, Sent};
+    return rawValues() ? raw : halvesCadence() ? decoded / 2 : decoded;
+}
+
+double Evaluation::calculatedCadence(double rpm) {
+    m_cadence.source = Calculated;
+    return halvesCadence() ? rpm / 2 : rpm;
+}
+
+double Evaluation::sentResistance(double raw) {
+    m_resistance = {raw, Sent};
+    return raw;
+}

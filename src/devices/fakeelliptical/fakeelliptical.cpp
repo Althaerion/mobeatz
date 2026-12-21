@@ -27,6 +27,7 @@ fakeelliptical::fakeelliptical(bool noWriteResistance, bool noHeartService, bool
     this->noVirtualDevice = noVirtualDevice;
     initDone = false;
     setProperty(LiveState::simulatedProperty, true);
+    evaluation.enable();
     connect(refresh, &QTimer::timeout, this, &fakeelliptical::update);
     refresh->start(200ms);
 
@@ -120,10 +121,10 @@ void fakeelliptical::simulateSecond() {
     }
     simulation.advance(paused);
 
-    Resistance = simulation.resistance();
-    Cadence = simulation.cadence();
+    Resistance = evaluation.sentResistance(simulation.resistance());
+    Cadence = evaluation.sentCadence(simulation.cadence());
     Speed = simulation.speed();
-    m_watt = simulation.power();
+    m_watt = evaluation.sentPower(simulation.power());
     Heart = qRound(simulation.heart());
     METS = calculateMETS();
     WattKg = m_watt.value() / QSettings().value(QZSettings::weight, QZSettings::default_weight).toFloat();

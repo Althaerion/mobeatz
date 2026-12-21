@@ -6,6 +6,7 @@ import "."
 Item {
     id: frame
     property QtObject live
+    property QtObject evaluation: null // EvaluationState, without it there is no button for it
     property bool reducedMotion: false
     property real insetLeft: 0
     property real insetRight: 0
@@ -83,8 +84,10 @@ Item {
         visible: !fieldEditor.active
         anchors { right: parent.right; rightMargin: Math.max(16, frame.insetRight + 4) }
         y: Math.max(8, frame.insetTop)
-        width: frame.landscape ? buttons.width : buttons.width + (badge.visible ? badge.width + 8 : 0)
-        height: frame.landscape && badge.visible ? badge.y + badge.height : buttons.height
+        width: buttons.width + (evaluationButton.visible && !frame.landscape ? evaluationButton.width + 8 : 0)
+        height: badge.visible ? badge.y + badge.height : below - 8
+        // Landscape: the button is under the others, beside them it would come too close to the middle of the view
+        readonly property real below: buttons.height + 8 + (evaluationButton.visible && frame.landscape ? evaluationButton.height + 8 : 0)
 
         Row {
             id: buttons
@@ -106,17 +109,32 @@ Item {
                 Rectangle { x: 11; width: 5; height: 18; radius: 1 }
             }
         }
-        // No real training, or no values from it
+        FrameButton { // compare the values with the trainer: not equal
+            id: evaluationButton
+            objectName: "evaluationButton"
+            readonly property bool warning: frame.evaluation !== null && frame.evaluation.gains.length > 0
+            visible: frame.evaluation !== null
+            x: frame.landscape ? controls.width - width : 0
+            y: frame.landscape ? buttons.height + 8 : 0
+            Accessible.name: "Werte prüfen" + (warning ? ", alte QZ-Faktoren aktiv" : "")
+            fill: warning ? Style.accent : "#73000000"
+            ink: warning ? Style.ink : "#ffffff"
+            onClicked: evaluationPage.active = true
+            Rectangle { y: 4; width: 18; height: 3; radius: 1; color: evaluationButton.ink }
+            Rectangle { y: 11; width: 18; height: 3; radius: 1; color: evaluationButton.ink }
+            Rectangle { x: 7.5; y: -1; width: 3; height: 20; radius: 1; rotation: 30; color: evaluationButton.ink }
+        }
+        // No real training, no values from it, or changed ones
         Rectangle {
             id: badge
             objectName: "badge"
             readonly property string text: !frame.live ? "" : !frame.live.connected ? "Keine Verbindung"
-                                                      : frame.live.simulated ? "Simuliert" : ""
+                                                      : frame.live.simulated ? "Simuliert"
+                                                      : evaluationButton.warning ? "QZ-Faktoren aktiv" : ""
             visible: text !== ""
-            anchors.right: frame.landscape ? parent.right : buttons.left
-            anchors.rightMargin: frame.landscape ? 0 : 8
-            y: frame.landscape ? buttons.height + 8 : (buttons.height - height) / 2
-            width: Math.min(badgeText.implicitWidth + 20, frame.landscape ? 170 : 112); height: 30; radius: 15
+            anchors.right: parent.right
+            y: controls.below
+            width: Math.min(badgeText.implicitWidth + 20, 170); height: 30; radius: 15
             color: "#fff6ea"
             Text {
                 id: badgeText
@@ -136,5 +154,18 @@ Item {
         id: fieldEditor
         anchors.fill: parent
         frame: frame
+    }
+
+    Loader {
+        id: evaluationPage
+        anchors.fill: parent
+        active: false
+        sourceComponent: EvaluationPage {
+            live: frame.live
+            evaluation: frame.evaluation
+            insetLeft: frame.insetLeft; insetRight: frame.insetRight
+            insetTop: frame.insetTop; insetBottom: frame.insetBottom
+            onClosed: evaluationPage.active = false
+        }
     }
 }
