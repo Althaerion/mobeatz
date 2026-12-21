@@ -15,6 +15,7 @@
         <file>qml/MetricField.qml</file>
         <file>qml/MetricPicker.qml</file>
         <file>qml/MobeatzShell.qml</file>
+        <file>qml/OrbitView.qml</file>
         <file>qml/Style.qml</file>
         <file>qml/qmldir</file>
         <file>qml/RawRecordings.qml</file>
