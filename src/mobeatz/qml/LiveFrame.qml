@@ -32,16 +32,24 @@ Item {
         property int time_window: 300
     }
 
+    // Configuration of the display fields
+    readonly property alias fieldEditor: fieldEditor
+    Rectangle { anchors.fill: parent; color: Style.ground } // around the view while it is smaller
+
     ListView {
         id: pages
         objectName: "pages"
         anchors.fill: parent
+        transform: [
+            Scale { xScale: fieldEditor.viewScale; yScale: xScale },
+            Translate { x: fieldEditor.viewX; y: fieldEditor.viewY }
+        ]
         orientation: ListView.Horizontal
         snapMode: ListView.SnapOneItem
         highlightRangeMode: ListView.StrictlyEnforceRange
         highlightMoveDuration: frame.reducedMotion ? 0 : 250
         boundsBehavior: Flickable.StopAtBounds
-        interactive: count > 1
+        interactive: count > 1 && !fieldEditor.active
         model: frame.views.length
         property bool ready: false
         onCurrentIndexChanged: if (ready) stored.last_view = frame.views[currentIndex].id
@@ -63,7 +71,7 @@ Item {
             onWantedChanged: load()
             Component.onCompleted: load()
             function load() {
-                if (wanted) loader.setSource(frame.views[index].source, { frame: frame })
+                if (wanted) loader.setSource(frame.views[index].source, { frame: frame, viewId: frame.views[index].id })
                 else loader.source = ""
             }
             Loader { id: loader; anchors.fill: parent }
@@ -73,6 +81,7 @@ Item {
     Item {
         id: controls
         objectName: "controls"
+        visible: !fieldEditor.active
         anchors { right: parent.right; rightMargin: Math.max(16, frame.insetRight + 4) }
         y: Math.max(8, frame.insetTop)
         width: buttons.width + (evaluationButton.visible && !frame.landscape ? evaluationButton.width + 8 : 0)
@@ -139,6 +148,12 @@ Item {
                 font { family: Style.boldFont; bold: true; pixelSize: 15 }
             }
         }
+    }
+
+    FieldEditor {
+        id: fieldEditor
+        anchors.fill: parent
+        frame: frame
     }
 
     Loader {

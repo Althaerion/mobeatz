@@ -2,6 +2,7 @@
 #define MOBEATZ_MOBEATZAPP_H
 
 #include "evaluationstate.h"
+#include "heartzoneeditor.h"
 #include "livestate.h"
 
 #include <QObject>
@@ -14,6 +15,7 @@ class MobeatzApp : public QObject {
     Q_OBJECT
     Q_PROPERTY(LiveState *live READ live CONSTANT)
     Q_PROPERTY(EvaluationState *evaluation READ evaluation CONSTANT)
+    Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
     /** Animations are switched off in the settings of the phone. */
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
 
@@ -22,6 +24,7 @@ class MobeatzApp : public QObject {
 
     LiveState *live() { return &m_live; }
     EvaluationState *evaluation() { return &m_evaluation; }
+    HeartZoneEditor *zones() { return &m_zones; }
     bool reducedMotion() const { return m_reducedMotion; }
 
     /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
@@ -38,6 +41,7 @@ class MobeatzApp : public QObject {
     bluetooth *m_manager;
     LiveState m_live;
     EvaluationState m_evaluation;
+    HeartZoneEditor m_zones;
     QTimer m_timer;
     bool m_reducedMotion = false;
 };

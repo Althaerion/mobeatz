@@ -4,6 +4,7 @@ import QtQuick 2.15
 Item {
     id: view
     property Item frame // LiveFrame, set when the view is created
+    property string viewId // from the list of views, for stored settings
 
     readonly property QtObject live: frame ? frame.live : null
     readonly property int timeWindow: frame ? frame.timeWindow : 300 // seconds, 0 for the whole training
