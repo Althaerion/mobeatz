@@ -112,6 +112,10 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
     EXPECT_TRUE(trainings.all().at(0).simulated);
     EXPECT_EQ(app.live()->zoneLimits().at(1).toInt(), trainings.all().at(0).zoneLimits.at(1));
 
+    QTest::qWait(300);
+    picture("app-angaben.png");
+    EXPECT_TRUE(item("trainingForm"));
+
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
 }

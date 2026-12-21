@@ -2,7 +2,6 @@
 
 #include "devices/bluetooth.h"
 #include "qzsettings.h"
-#include "trainingstore.h"
 
 #include <QGuiApplication>
 #include <QQmlEngine>
@@ -50,7 +49,6 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
 
 void MobeatzApp::setTrainings(TrainingStore *trainings) {
     m_trainings = trainings;
-    qRegisterMetaType<TrainingStore *>(); // else QML gets no methods
     QQmlEngine::setObjectOwnership(trainings, QQmlEngine::CppOwnership);
 }
 

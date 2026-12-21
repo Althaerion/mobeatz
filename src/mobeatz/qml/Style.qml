@@ -23,6 +23,9 @@ QtObject {
     readonly property color accent: "#f3b25e"
     readonly property color ink: "#1d1420"
 
+    // Zones 1 to 5 on pages without a view
+    readonly property var zoneColors: ["#9fd0cf", "#7cc3a8", "#f3b25e", "#ea6f4c", "#b32650"]
+
     // k = 0: a, k = 1: b
     function mix(a, b, k) {
         a = Qt.lighter(a, 1); b = Qt.lighter(b, 1) // names and hex strings become colors

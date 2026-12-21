@@ -3,12 +3,12 @@
 
 #include "heartzoneeditor.h"
 #include "livestate.h"
+#include "trainingstore.h"
 
 #include <QObject>
 #include <QTimer>
 
 class bluetooth;
-class TrainingStore;
 
 /** What the pages of Mobeatz get from the app, in QML the context property "mobeatz". */
 class MobeatzApp : public QObject {
