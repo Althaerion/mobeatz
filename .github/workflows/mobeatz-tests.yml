@@ -3,7 +3,7 @@ name: Mobeatz tests
 # The same run as on a developer PC, see tools/mobeatz/test.sh
 on:
   push:
-    branches: [mobeatz, mobeatz-integration, ticket/02]
+    branches: [mobeatz, mobeatz-integration]
   workflow_dispatch:
 
 permissions:
