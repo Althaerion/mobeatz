@@ -8,6 +8,7 @@
         <file>qml/FrameButton.qml</file>
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
+        <file>qml/HeartZonesPage.qml</file>
         <file>qml/LandscapeView.qml</file>
         <file>qml/LiveFrame.qml</file>
         <file>qml/LiveView.qml</file>
@@ -16,5 +17,6 @@
         <file>qml/MobeatzShell.qml</file>
         <file>qml/Style.qml</file>
         <file>qml/qmldir</file>
+        <file>qml/RawRecordings.qml</file>
     </qresource>
 </RCC>

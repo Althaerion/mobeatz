@@ -49,6 +49,7 @@ class ypooelliptical : public elliptical {
     // The heart rate regression tests feed notifications by UUID: a QLowEnergyCharacteristic with a UUID cannot
     // be created without a controller. They also select the FTMS elliptical mode (FTMS).
     friend class TreadmillHeartRateTestAccess;
+    friend class RawReplay; // Mobeatz: feeds a recording
     void processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue);
 
     // virtual: the Mobeatz tests record the sent bytes

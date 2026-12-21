@@ -57,6 +57,7 @@ void ypooelliptical::writeCharacteristic(QLowEnergyCharacteristic* characteristi
         delete writeBuffer;
     }
     writeBuffer = new QByteArray((const char *)data, data_len);
+    rawRecorder.command(characteristic->uuid(), *writeBuffer);
 
     if (characteristic->properties() & QLowEnergyCharacteristic::WriteNoResponse) {
         service->writeCharacteristic(*characteristic, *writeBuffer, QLowEnergyService::WriteWithoutResponse);
@@ -125,7 +126,8 @@ void ypooelliptical::evaluateStepCount() {
 }
 
 void ypooelliptical::update() {
-    if (m_control->state() == QLowEnergyController::UnconnectedState) {
+    // Mobeatz: no controller while a recording is replayed
+    if (m_control && m_control->state() == QLowEnergyController::UnconnectedState) {
         emit disconnected();
         return;
     }
@@ -175,11 +177,12 @@ void ypooelliptical::update() {
         }
         initDone = true;
     } else if (bluetoothDevice.isValid() &&
-               m_control->state() == QLowEnergyController::DiscoveredState //&&
+               (!m_control || m_control->state() == QLowEnergyController::DiscoveredState) //&&
                                                                            // gattCommunicationChannelService &&
                                                                            // gattWriteCharacteristic.isValid() &&
                                                                            // gattNotify1Characteristic.isValid() &&
                /*initDone*/) {
+        rawRecorder.tick();
         update_metrics(iconsole_elliptical, watts());
 
         // updating the treadmill console every second
@@ -253,6 +256,7 @@ void ypooelliptical::characteristicChanged(const QLowEnergyCharacteristic &chara
 }
 
 void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newvalue) {
+    rawRecorder.packet(uuid, newvalue);
     QDateTime now = QDateTime::currentDateTime();
     double heart = 0; // the heart rate in this notification, set at the end of the function
     QSettings settings;
@@ -1217,6 +1221,8 @@ void ypooelliptical::deviceDiscovered(const QBluetoothDeviceInfo &device) {
             qDebug() << "FTMS Elliptical workaround ON!";
         }
 
+        if (rawRecorder.replaying())
+            return;
         m_control = QLowEnergyController::createCentral(bluetoothDevice, this);
         connect(m_control, &QLowEnergyController::serviceDiscovered, this, &ypooelliptical::serviceDiscovered);
         connect(m_control, &QLowEnergyController::discoveryFinished, this, &ypooelliptical::serviceScanDone);
@@ -1252,7 +1258,7 @@ void ypooelliptical::deviceDiscovered(const QBluetoothDeviceInfo &device) {
 
 bool ypooelliptical::connected() {
     if (!m_control) {
-        return false;
+        return rawRecorder.replaying();
     }
     return m_control->state() == QLowEnergyController::DiscoveredState;
 }

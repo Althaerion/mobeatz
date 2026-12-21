@@ -2,12 +2,14 @@
 #define METRIC_H
 
 #include "bluetoothdevicetype.h"
+#include "mobeatz/driverdatetime.h"
 #include "qdebugfixup.h"
 #include "sessionline.h"
 #include <QDateTime>
 #include <math.h>
 
 class metric {
+    using QDateTime = DriverDateTime; // Mobeatz: the clock stands still while a recording is replayed
 
   public:
     typedef enum _metric_type {

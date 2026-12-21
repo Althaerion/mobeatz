@@ -74,6 +74,11 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
         {"averageHeart", "Mittlerer Puls", "Ø Puls", "bpm", 0, READ(positive(device.currentHeart().average()))},
         {"maximumHeart", "Höchster Puls", "Max. Puls", "bpm", 0, READ(positive(device.currentHeart().max()))},
         {"heartZone", "Pulszone", "Pulszone", "", 0, READ(positive(live.zone()))},
+        {"zoneTime1", "Zeit in Pulszone 1", "Zeit Z1", "", duration, READ(live.zoneSeconds(1))},
+        {"zoneTime2", "Zeit in Pulszone 2", "Zeit Z2", "", duration, READ(live.zoneSeconds(2))},
+        {"zoneTime3", "Zeit in Pulszone 3", "Zeit Z3", "", duration, READ(live.zoneSeconds(3))},
+        {"zoneTime4", "Zeit in Pulszone 4", "Zeit Z4", "", duration, READ(live.zoneSeconds(4))},
+        {"zoneTime5", "Zeit in Pulszone 5", "Zeit Z5", "", duration, READ(live.zoneSeconds(5))},
         {"heartVariability", "Herzratenvariabilität", "HRV", "ms", 0, READ(positive(device.currentHRV().value()))},
         {"efficiency", "Effizienz", "W pro Schlag", "W/bpm", 2,
          READ(qIsFinite(power(device)) && qIsFinite(heart(device))
