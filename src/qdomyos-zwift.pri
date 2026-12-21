@@ -1220,6 +1220,7 @@ SOURCES += \
     androidstatusbar.cpp \
     fontmanager.cpp
 
+include($$PWD/mobeatz/mobeatz.pri)
 include($$PWD/purchasing/purchasing.pri)
 INCLUDEPATH += purchasing/qmltypes
 INCLUDEPATH += purchasing/inapp
