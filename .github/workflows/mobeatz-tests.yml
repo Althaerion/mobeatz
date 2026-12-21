@@ -1,0 +1,58 @@
+name: Mobeatz tests
+
+# The same run as on a developer PC, see tools/mobeatz/test.sh
+on:
+  push:
+    branches: [mobeatz, mobeatz-integration, ticket/02]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobeatz-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - command: linux
+            image: qt
+          - command: android
+            image: android
+    name: ${{ matrix.command }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      MOBEATZ_CCACHE: /home/runner/mobeatz-ccache
+      MOBEATZ_BUILD_OPTIONS: >-
+        --load --cache-from type=gha,scope=mobeatz-${{ matrix.image }}
+        --cache-to type=gha,mode=min,scope=mobeatz-${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Both only for the cache of the images
+      - uses: docker/setup-buildx-action@v3
+      - uses: crazy-max/ghaction-github-runtime@v3
+
+      - name: Keep the compiler cache
+        if: matrix.command == 'linux'
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/mobeatz-ccache
+          key: mobeatz-ccache-${{ github.sha }}
+          restore-keys: mobeatz-ccache-
+
+      - name: Test
+        run: bash tools/mobeatz/test.sh ${{ matrix.command }} ${{ matrix.command == 'linux' && 'shots' || '' }}
+
+      - name: Keep the screenshots
+        if: always() && matrix.command == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore
