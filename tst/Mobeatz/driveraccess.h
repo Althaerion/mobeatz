@@ -11,6 +11,11 @@ class TreadmillHeartRateTestAccess {
     static void feed(ypooelliptical &device, const QByteArray &packet) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2ACE), packet);
     }
+    static void setControlPoint(ypooelliptical &device, QLowEnergyService *service) {
+        device.gattFTMSService = service;
+        device.gattFTMSWriteCharControlPointId = service->characteristics().constFirst();
+    }
+    static void forceResistance(ypooelliptical &device, resistance_t level) { device.forceResistance(level); }
 };
 
 #endif // MOBEATZ_DRIVERACCESS_H
