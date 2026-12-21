@@ -14,5 +14,6 @@
         <file>qml/MobeatzShell.qml</file>
         <file>qml/Style.qml</file>
         <file>qml/qmldir</file>
+        <file>qml/RawRecordings.qml</file>
     </qresource>
 </RCC>
