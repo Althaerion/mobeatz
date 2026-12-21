@@ -1,0 +1,56 @@
+#ifndef MOBEATZ_RAWRECORDER_H
+#define MOBEATZ_RAWRECORDER_H
+
+#include <QByteArray>
+#include <QScopedPointer>
+#include <QString>
+
+class QBluetoothUuid;
+class bluetoothdevice;
+
+/**
+ * Records what a trainer sends and gets. Every bluetoothdevice has one, the drivers report to it.
+ *
+ * Events are collected and every few seconds appended to the file as one block, on a thread of its own. Without a
+ * folder nothing is recorded (tests, other programs that use the library). A file begins with the first packet and
+ * with every training started afterwards.
+ *
+ * bluetoothdevice.h includes this header: what is private belongs into the .cpp, a change here rebuilds all drivers.
+ */
+class RawRecorder {
+  public:
+    explicit RawRecorder(bluetoothdevice *device);
+    ~RawRecorder();
+
+    /** Where all recorders write, empty for not at all. */
+    static void setFolder(const QString &folder);
+    static QString folder();
+
+    void packet(const QBluetoothUuid &characteristic, const QByteArray &data);
+    void command(const QBluetoothUuid &characteristic, const QByteArray &data);
+    /** The driver is about to update its metrics by its timer. */
+    void tick();
+    void paused(bool paused);
+    /** The statistics were cleared for a new training. */
+    void trainingStarted();
+    /** The file of the current recording, empty until the first block is written. */
+    QString file() const;
+    /** Whether a recorder still writes to this file. */
+    static bool isWriting(const QString &file);
+    /** The evaluation mode now in use. A change during the recording becomes an event. */
+    void setMode(const QString &mode);
+
+    /** Blocks until everything handed over so far is in the files. */
+    static void waitForWrites();
+
+    /** Set by RawReplay: the device gets its packets from a recording. It then counts as connected and records nothing. */
+    void setReplaying();
+    bool replaying() const;
+
+  private:
+    Q_DISABLE_COPY(RawRecorder)
+    struct Private;
+    QScopedPointer<Private> d;
+};
+
+#endif // MOBEATZ_RAWRECORDER_H

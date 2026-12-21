@@ -54,8 +54,12 @@ TEST_F(MobeatzDeviceStatusTest, TheLiveStateFollowsTheSourceOfThePulse) {
     belt.lastHeartRateTime = QDateTime::currentDateTime();
     live.update(&trainer, &belt);
     EXPECT_EQ(QStringLiteral("Bluetooth"), live.pulseSource());
+    // The belt goes on while the connection to the trainer is broken
     trainer.online = false;
     live.update(&trainer, &belt);
+    EXPECT_EQ(QStringLiteral("Bluetooth"), live.pulseSource());
+    StaticTrainer withoutPulse(100, qQNaN(), 60, 8);
+    live.update(&withoutPulse, &belt);
     EXPECT_EQ(QString(), live.pulseSource());
 
     fakeelliptical simulator(false, false, true);

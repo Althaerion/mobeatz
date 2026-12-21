@@ -21,6 +21,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     : QObject(parent), m_manager(manager), m_devices(manager) {
     QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_devices, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
 
     // The app was closed during a simulation: the next start searches for a real trainer
     QSettings settings;
@@ -32,7 +33,9 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     // More than once a second: no second is lost by jitter, and a pause or a break shows at once
     connect(&m_timer, &QTimer::timeout, this, [this] {
         m_live.update(m_manager->device(), m_manager->heartRateDevice());
+        HeartZones::current().applyToQz(); // the settings of QZ may change them
     });
+    HeartZones::current().applyToQz();
     m_timer.start(200);
 
     connect(&m_devicesTimer, &QTimer::timeout, this, [this] {

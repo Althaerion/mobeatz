@@ -15,6 +15,7 @@ Rectangle {
     signal closeRequested()
     signal simulationRequested()
     signal classicRequested()
+    signal zonesRequested()
 
     property bool belts: false // the belts are shown, else the trainers
     readonly property bool landscape: width > height
@@ -86,9 +87,8 @@ Rectangle {
             objectName: "automaticButton"
             width: parent.width
             visible: !page.belts
-            text: "Automatisch verbinden: " + (page.devices && page.devices.automatic ? "an" : "aus")
+            text: "Bekannte automatisch verbinden: " + (page.devices && page.devices.automatic ? "an" : "aus")
             fill: Style.card
-            Accessible.description: "Verbindet bekannte Trainer ohne Auswahl"
             onClicked: page.devices.automatic = !page.devices.automatic
         }
         FrameButton {
@@ -99,13 +99,23 @@ Rectangle {
             fill: Style.card
             onClicked: page.simulationRequested()
         }
-        FrameButton {
-            objectName: "openClassicButton"
-            width: parent.width
+        Row {
             visible: !page.canClose
-            text: "QZ-Oberfläche öffnen"
-            fill: "transparent"
-            onClicked: page.classicRequested()
+            spacing: 8
+            FrameButton {
+                objectName: "zonesButton"
+                width: (page.sideWidth - 8) / 2
+                text: "Pulszonen"
+                fill: Style.card
+                onClicked: page.zonesRequested()
+            }
+            FrameButton {
+                objectName: "classicButton"
+                width: (page.sideWidth - 8) / 2
+                text: "QZ-Oberfläche"
+                fill: Style.card
+                onClicked: page.classicRequested()
+            }
         }
         FrameButton {
             objectName: "closeButton"
@@ -131,7 +141,6 @@ Rectangle {
         // The finger is on the list: the order stays. After a move a tap may be meant for the row that was there
         property bool touched: false
         Binding { target: page.list; property: "frozen"; value: rows.touched || rows.moving; when: page.list !== null }
-        PointHandler { onActiveChanged: rows.touched = active }
         Timer { id: justMoved; interval: 400 }
         Connections {
             target: page.list
@@ -167,10 +176,11 @@ Rectangle {
                         width: parent.width
                         wrapMode: Text.WordWrap
                         text: !page.devices ? ""
-                            : page.belts ? (page.devices.beltConnected ? "Verbunden"
+                            : (page.belts ? (page.devices.beltConnected ? "Verbunden"
                                             : page.connected && !page.simulated ? "Wird gesucht …" : "Wird mit dem Trainer verbunden")
                             : page.connected ? "Verbunden"
-                            : page.devices.trainerSilent ? "Antwortet nicht. Die App versucht es weiter." : "Verbinde …"
+                            : page.devices.trainerSilent ? "Antwortet nicht. Die App versucht es weiter." : "Verbinde …")
+                              + (page.chosenAddress !== "" ? " · Adresse …" + page.chosenAddress.slice(-5) : "")
                         color: Style.dimText
                         font { family: Style.textFont; pixelSize: 15 }
                     }
@@ -227,6 +237,7 @@ Rectangle {
                         + (model.sameName ? " · Adresse …" + model.address.slice(-5) : "")
                 bars: model.bars
                 property bool meant: false
+                onDownChanged: rows.touched = down
                 onPressed: meant = !justMoved.running
                 onClicked: {
                     if (!meant) return

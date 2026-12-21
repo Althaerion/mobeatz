@@ -147,6 +147,7 @@ bool elliptical::connected() { return false; }
 BLUETOOTH_TYPE elliptical::deviceType() { return ELLIPTICAL; }
 
 void elliptical::clearStats() {
+    rawRecorder.trainingStarted();
     moving.clear(true);
     elapsed.clear(true);
     Speed.clear(false);
@@ -167,6 +168,7 @@ void elliptical::clearStats() {
 }
 
 void elliptical::setPaused(bool p) {
+    rawRecorder.paused(p);
     paused = p;
     moving.setPaused(p);
     elapsed.setPaused(p);

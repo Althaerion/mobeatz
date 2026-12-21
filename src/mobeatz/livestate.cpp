@@ -3,6 +3,8 @@
 #include "devices/bluetoothdevice.h"
 #include "pulsesource.h"
 
+#include <algorithm>
+
 namespace {
 // The metrics with a course over time
 const QStringList courses{QStringLiteral("power"), QStringLiteral("heart"), QStringLiteral("cadence"),
@@ -45,7 +47,9 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     const bool simulated = device && device->property(simulatedProperty).toBool();
     const QString deviceName = device ? device->bluetoothDevice.name() : QString();
     const QString trainerName = deviceName.isEmpty() ? m_trainerName : deviceName;
-    const QString source = connected ? ::pulseSource(device, belt, antHeartRate()) : QString();
+    LiveMetric *heart = metric(QStringLiteral("heart"));
+    heart->update(*this, device);
+    const QString source = heart->available() ? ::pulseSource(device, belt, antHeartRate()) : QString();
     const bool statusIsNew = connected != m_connected || running != m_running || simulated != m_simulated ||
                              trainerName != m_trainerName || source != m_pulseSource;
     m_connected = connected;
@@ -63,8 +67,11 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     // The course first and the zone next: other metrics are derived from them
     bool secondsAreNew = false;
     const int seconds = device ? QTime(0, 0).msecsTo(device->elapsedTime()) / 1000 : m_seconds;
-    if (seconds < m_seconds) // a new training
+    if (seconds < m_seconds) { // a new training
         m_history.clear();
+        std::fill_n(m_zoneSeconds, 5, 0);
+    }
+    const int passed = seconds - m_seconds;
     if (seconds != m_seconds || (running && m_history.seconds() == 0)) {
         QHash<QString, double> values;
         for (const QString &id : courses) {
@@ -76,11 +83,12 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
         m_seconds = seconds;
         secondsAreNew = true;
     }
-    LiveMetric *heart = metric(QStringLiteral("heart"));
-    heart->update(*this, device);
     const int zone = m_zones.zoneOf(heart->value());
     const bool zoneIsNew = zone != m_zone;
     m_zone = zone;
+    // The time of the device stands still in a pause
+    if (zone > 0 && passed > 0 && passed <= LiveHistory::maximumDelay)
+        m_zoneSeconds[zone - 1] += passed;
 
     for (QObject *object : m_metrics)
         static_cast<LiveMetric *>(object)->update(*this, device);
@@ -97,5 +105,6 @@ void LiveState::clear() {
     m_seconds = 0;
     m_trainerName.clear();
     emit statusChanged();
+    std::fill_n(m_zoneSeconds, 5, 0);
     emit secondsChanged();
 }

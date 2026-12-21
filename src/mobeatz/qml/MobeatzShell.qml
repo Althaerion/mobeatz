@@ -24,7 +24,8 @@ Item {
     property bool devicesOpen: false // asked for during a training
     readonly property bool choosing: !classic && (devicesOpen || !training)
     onConnectedChanged: if (connected) devicesOpen = false
-    onRunningChanged: if (running) { ended = false; menuOpen = false }
+    property bool zonesOpen: false // the page of the heart rate zones
+    onRunningChanged: if (running) { ended = false; menuOpen = false; zonesOpen = false }
 
     Binding {
         target: shell.app ? shell.app.devices : null
@@ -111,7 +112,7 @@ Item {
                         onClicked: { shell.ended = true; shell.menuOpen = false; shell.stopRequested() }
                     }
                     FrameButton {
-                        objectName: "endSimulationButton"
+                        objectName: "simulationButton"
                         width: parent.width
                         visible: shell.connected && shell.live.simulated && (shell.ended || shell.live.seconds === 0)
                         text: "Simulation beenden"
@@ -132,24 +133,43 @@ Item {
                     }
                 }
             }
-        }
-    }
 
-    Loader {
-        objectName: "devicesLoader"
-        anchors.fill: parent
-        active: shell.choosing && shell.app !== null
-        sourceComponent: DevicesPage {
-            objectName: "devicesPage"
-            devices: shell.app.devices
-            connected: shell.connected
-            simulated: shell.connected && shell.live.simulated
-            canClose: shell.training
-            insetLeft: shell.insetLeft; insetRight: shell.insetRight
-            insetTop: shell.insetTop; insetBottom: shell.insetBottom
-            onCloseRequested: shell.devicesOpen = false
-            onSimulationRequested: shell.app.startSimulation()
-            onClassicRequested: shell.classic = true
+            FrameButton {
+                objectName: "zonesButton"
+                anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
+                text: "Pulszonen"
+                onClicked: shell.zonesOpen = true
+            }
+        }
+
+        Loader {
+            objectName: "devicesLoader"
+            anchors.fill: parent
+            active: shell.choosing && shell.app !== null
+            sourceComponent: DevicesPage {
+                objectName: "devicesPage"
+                devices: shell.app.devices
+                connected: shell.connected
+                simulated: shell.connected && shell.live.simulated
+                canClose: shell.training
+                insetLeft: shell.insetLeft; insetRight: shell.insetRight
+                insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                onCloseRequested: shell.devicesOpen = false
+                onSimulationRequested: shell.app.startSimulation()
+                onClassicRequested: shell.classic = true
+                onZonesRequested: shell.zonesOpen = true
+            }
+        }
+
+        Loader {
+            anchors.fill: parent
+            active: shell.zonesOpen
+            sourceComponent: HeartZonesPage {
+                zones: shell.app.zones
+                insetLeft: shell.insetLeft; insetRight: shell.insetRight
+                insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                onCloseRequested: shell.zonesOpen = false
+            }
         }
     }
 

@@ -1,0 +1,225 @@
+#include "rawrecorder.h"
+#include "devices/bluetoothdevice.h"
+#include "driverdatetime.h"
+#include "rawrecording.h"
+
+#include <QBluetoothAddress>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QRunnable>
+#include <QSettings>
+#include <QThreadPool>
+#include <QtDebug>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
+
+namespace {
+
+// What a crash can cost
+const qint64 flushIntervalMs = 5000;
+// The recording of a second training begins this long before it. A replay then knows what the driver had from before:
+// last values, step counter, times.
+const qint64 leadInMs = 30000;
+
+QString recordingFolder;
+QStringList filesInUse;
+
+// One thread: the blocks arrive in the file in their order
+QThreadPool &writer() {
+    static QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    return pool;
+}
+
+QString freeFileName(const QDir &folder, qint64 start) {
+    const QString name = QDateTime::fromMSecsSinceEpoch(start).toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
+    QString candidate = name;
+    for (int i = 2; folder.exists(candidate + RawRecording::fileSuffix); ++i)
+        candidate = name + QLatin1Char('_') + QString::number(i);
+    return folder.filePath(candidate + RawRecording::fileSuffix);
+}
+
+// Some trainers have the end of their address in their name. Zeros instead of every part of 4 digits or more.
+QString withoutAddress(QString name, const QBluetoothAddress &address) {
+    const QString digits = address.toString().remove(QLatin1Char(':'));
+    for (int length = digits.size(); length >= 4 && !address.isNull(); --length)
+        for (int from = 0; from + length <= digits.size(); ++from)
+            name.replace(digits.mid(from, length), QString(length, QLatin1Char('0')), Qt::CaseInsensitive);
+    return name;
+}
+
+} // namespace
+
+struct RawRecorder::Private {
+    bluetoothdevice *device;
+    qint64 start;           // ms since epoch, the time 0 of the events
+    qint64 lastFlush;       // ms since epoch
+    qint64 lastWritten = 0; // time of the last event in the file
+    QString file;
+    QString mode = QStringLiteral("automatik");
+    QJsonObject header; // empty until the first packet
+    QJsonObject settings;
+    QList<RawEvent> events; // not written yet
+    QList<RawEvent> recent; // written, the last seconds
+    bool pausedBeforeRecent = false;
+    bool replaying = false;
+
+    void add(RawEvent::Type type, const QBluetoothUuid &characteristic = QBluetoothUuid(),
+             const QByteArray &data = QByteArray());
+    QJsonObject createHeader();
+    void beginNewFile();
+    void noteChangedSettings(qint64 now);
+    void flush();
+};
+
+RawRecorder::RawRecorder(bluetoothdevice *device) : d(new Private) {
+    d->device = device;
+    d->start = d->lastFlush = DriverDateTime::currentMSecsSinceEpoch();
+}
+
+RawRecorder::~RawRecorder() {
+    d->flush();
+    filesInUse.removeOne(d->file);
+}
+
+void RawRecorder::setFolder(const QString &folder) { recordingFolder = folder; }
+
+QString RawRecorder::folder() { return recordingFolder; }
+
+QString RawRecorder::file() const { return d->file; }
+
+bool RawRecorder::isWriting(const QString &file) { return filesInUse.contains(file); }
+
+void RawRecorder::waitForWrites() { writer().waitForDone(); }
+
+void RawRecorder::setReplaying() { d->replaying = true; }
+
+bool RawRecorder::replaying() const { return d->replaying; }
+
+void RawRecorder::packet(const QBluetoothUuid &characteristic, const QByteArray &data) {
+    if (d->header.isEmpty() && !recordingFolder.isEmpty())
+        d->header = d->createHeader();
+    d->add(RawEvent::Packet, characteristic, data);
+}
+
+void RawRecorder::command(const QBluetoothUuid &characteristic, const QByteArray &data) {
+    d->add(RawEvent::Command, characteristic, data);
+}
+
+void RawRecorder::tick() { d->add(RawEvent::Tick); }
+
+void RawRecorder::paused(bool paused) {
+    d->add(paused ? RawEvent::Paused : RawEvent::Resumed);
+    // Stop pauses too: the training is over, nothing of it should wait
+    if (paused)
+        d->flush();
+}
+
+void RawRecorder::trainingStarted() {
+    d->beginNewFile();
+    d->add(RawEvent::TrainingStarted);
+}
+
+void RawRecorder::setMode(const QString &mode) {
+    if (mode == d->mode)
+        return;
+    d->mode = mode;
+    if (!d->header.isEmpty())
+        d->add(RawEvent::Mode, QBluetoothUuid(), mode.toUtf8());
+}
+
+QJsonObject RawRecorder::Private::createHeader() {
+    const QString trainer = device->bluetoothDevice.name();
+    settings = RawRecording::decodingSettings(trainer);
+    return {
+        {QStringLiteral("driver"), QString::fromLatin1(device->metaObject()->className())},
+        {QStringLiteral("trainer"), trainer},
+        {QStringLiteral("trainerWithoutAddress"), withoutAddress(trainer, device->bluetoothDevice.address())},
+        {QStringLiteral("app"), QCoreApplication::applicationVersion()},
+        {QStringLiteral("mode"), mode},
+        {QStringLiteral("settings"), settings},
+        {QStringLiteral("start"), QDateTime::fromMSecsSinceEpoch(start).toString(Qt::ISODateWithMs)},
+    };
+}
+
+void RawRecorder::Private::add(RawEvent::Type type, const QBluetoothUuid &characteristic, const QByteArray &data) {
+    if (recordingFolder.isEmpty() || replaying)
+        return;
+    const qint64 now = DriverDateTime::currentMSecsSinceEpoch();
+    events.append({type, now - start, characteristic, data});
+    if (now - lastFlush >= flushIntervalMs) {
+        noteChangedSettings(now);
+        flush();
+    }
+}
+
+void RawRecorder::Private::beginNewFile() {
+    flush();
+    if (file.isEmpty()) // nothing recorded so far
+        return;
+    filesInUse.removeOne(file);
+    file.clear();
+    const qint64 newStart = recent.isEmpty() ? DriverDateTime::currentMSecsSinceEpoch() : start + recent.constFirst().ms;
+    if (pausedBeforeRecent)
+        events.append({RawEvent::Paused, 0, QBluetoothUuid(), QByteArray()});
+    for (RawEvent event : qAsConst(recent)) {
+        event.ms -= newStart - start;
+        events.append(event);
+    }
+    recent.clear();
+    pausedBeforeRecent = false;
+    start = newStart;
+    lastWritten = 0;
+    header = createHeader();
+}
+
+void RawRecorder::Private::noteChangedSettings(qint64 now) {
+    if (header.isEmpty())
+        return;
+    const QJsonObject current = RawRecording::decodingSettings(device->bluetoothDevice.name());
+    if (current == settings)
+        return;
+    settings = current;
+    events.append({RawEvent::Settings, now - start, QBluetoothUuid(),
+                   QJsonDocument(settings).toJson(QJsonDocument::Compact)});
+}
+
+void RawRecorder::Private::flush() {
+    if (events.isEmpty() || header.isEmpty() || recordingFolder.isEmpty())
+        return;
+    lastFlush = start + events.constLast().ms;
+    QByteArray fileStart;
+    if (file.isEmpty()) {
+        file = freeFileName(QDir(recordingFolder), start);
+        filesInUse.append(file);
+        fileStart = RawRecording::encodeHeader(header);
+    }
+    qint64 last = lastWritten;
+    lastWritten = events.constLast().ms;
+    writer().start(QRunnable::create([path = file, fileStart, blockEvents = events, last]() mutable {
+        QFile file(path);
+        // NewOnly creates the file, ExistingOnly does not bring a deleted one back
+        const auto mode = fileStart.isEmpty() ? QIODevice::Append | QIODevice::ExistingOnly
+                                              : QIODevice::WriteOnly | QIODevice::NewOnly;
+        const QByteArray content = fileStart + RawRecording::encodeEvents(blockEvents, last);
+        if (!file.open(mode) || file.write(content) != content.size())
+            qWarning() << "raw recording not written" << path << file.errorString();
+#ifdef Q_OS_UNIX
+        // to the storage, so that it also survives an empty battery
+        if (file.flush())
+            fsync(file.handle());
+#endif
+    }));
+    recent += events;
+    events.clear();
+    int old = 0;
+    while (recent.at(old).ms < lastWritten - leadInMs) {
+        if (recent.at(old).type == RawEvent::Paused || recent.at(old).type == RawEvent::Resumed)
+            pausedBeforeRecent = recent.at(old).type == RawEvent::Paused;
+        ++old;
+    }
+    recent.erase(recent.begin(), recent.begin() + old);
+}
