@@ -36,6 +36,6 @@ Bringt eine Neuerung von QZ einen weiteren Workflow mit, muss er ebenso abgescha
 
 Danach prüfen:
 
-- Konflikte entstehen am ehesten in `src/android/AndroidManifest.xml`, `src/android/build.gradle` und `defaults.pri`. App-ID, Name, Symbol und Versionsnummer und Architektur von Mobeatz behalten.
+- Konflikte entstehen am ehesten in `src/android/AndroidManifest.xml`, `src/android/build.gradle` und `defaults.pri`. App-ID, Name, Symbol, Versionsnummer und Architektur von Mobeatz behalten.
 - Neue feste Kennungen von QZ (Provider, Broadcasts) meldet das Prüfskript im nächsten Build.
 - Ändert QZ Versionen von Qt, NDK, SDK oder Gradle im Job `android-build` von `main.yml`, dieselbe Änderung in `mobeatz-android.yml` nachziehen.
