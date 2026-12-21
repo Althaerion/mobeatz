@@ -1,5 +1,6 @@
 <RCC>
     <!-- One line per file, sorted by name: <file>qml/Name.qml</file> is qrc:/mobeatz/qml/Name.qml -->
     <qresource prefix="/mobeatz">
+        <file>qml/RawRecordings.qml</file>
     </qresource>
 </RCC>

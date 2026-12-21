@@ -2726,6 +2726,9 @@ ApplicationWindow {
             stackView.push("WorkoutsHistory.qml")
             stackView.currentItem.fitfile_preview_clicked.connect(fitfile_preview_clicked)
             break
+        case "rawrecordings":
+            stackView.push("qrc:/mobeatz/qml/RawRecordings.qml")
+            break
         case "swagbag":
             stackView.push("SwagBagView.qml")
             break
@@ -2959,6 +2962,11 @@ ApplicationWindow {
                 text: qsTr("Workouts History")
                 width: parent.width
                 onClicked: drawerAction("history")
+            }
+            ItemDelegate {
+                text: "Rohdaten"
+                width: parent.width
+                onClicked: drawerAction("rawrecordings")
             }
                 ItemDelegate {
                     text: qsTr("Swag Bag")
@@ -3298,6 +3306,7 @@ ApplicationWindow {
                 UiDrawerItem { text: qsTr("Open GPX"); iconName: "route"; onClicked: drawerAction("opengpx") }
                 UiDrawerItem { text: qsTr("Charts"); iconName: "bar_chart"; onClicked: drawerAction("charts") }
                 UiDrawerItem { text: qsTr("Workouts History"); iconName: "history"; onClicked: drawerAction("history") }
+                UiDrawerItem { text: "Rohdaten"; iconName: "download"; onClicked: drawerAction("rawrecordings") }
                 UiDrawerItem { text: qsTr("Save FIT"); iconName: "download"; onClicked: drawerAction("savefit") }
                 UiDrawerItem { text: qsTr("Save GPX"); iconName: "download"; onClicked: drawerAction("savegpx") }
 
