@@ -507,3 +507,13 @@ These are typically updated via Xcode IDE rather than manually editing files.
 
 - When adding a new setting in QML (setting-tiles.qml), you must:
   * Add the property at the END of the properties list
+
+## Agent skills
+
+### Issue tracker
+
+Specs and tickets are local markdown files under `.scratch/`, never GitHub issues. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
