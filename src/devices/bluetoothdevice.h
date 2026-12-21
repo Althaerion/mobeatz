@@ -4,6 +4,8 @@
 #include "bluetoothdevicetype.h"
 #include "definitions.h"
 #include "metric.h"
+#include "mobeatz/driverdatetime.h"
+#include "mobeatz/rawrecorder.h"
 #include "qzsettings.h"
 #include "ergtable.h"
 
@@ -53,7 +55,12 @@ class bluetoothdevice : public QObject {
 
     Q_OBJECT
 
+  protected:
+    using QDateTime = DriverDateTime; // Mobeatz: the clock of all drivers, stands still while a recording is replayed
+
   public:
+    RawRecorder rawRecorder{this}; // Mobeatz: raw data of the training
+
     bluetoothdevice();
 
     ~bluetoothdevice() override;

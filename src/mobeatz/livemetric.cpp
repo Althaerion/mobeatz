@@ -1,0 +1,147 @@
+#include "livemetric.h"
+
+#include "devices/elliptical.h"
+#include "livestate.h"
+
+#include <QDateTime>
+#include <QLocale>
+#include <QTime>
+
+namespace {
+
+constexpr int duration = LiveMetricDefinition::duration;
+
+// Helpers of the list below. metric::updateSequence() is 0 while the driver has never set the value.
+
+/** A value that is only true while the trainer sends. */
+double now(bluetoothdevice &device, metric value) {
+    return device.connected() && value.updateSequence() > 0 ? value.value() : qQNaN();
+}
+
+/** A sum or a mean, stays true when the connection breaks. */
+double total(metric value) { return value.updateSequence() > 0 ? value.value() : qQNaN(); }
+
+double positive(double value) { return value > 0 ? value : qQNaN(); }
+
+double seconds(const QTime &time) { return QTime(0, 0).msecsTo(time) / 1000; }
+
+double heart(bluetoothdevice &device) {
+    // Not tied to the connection of the trainer, the pulse may come from a belt. Belt, trainer and ANT+ report
+    // every second, a silent source is noticed by the time.
+    metric value = device.currentHeart();
+    const bool recent = value.lastChanged().secsTo(QDateTime::currentDateTimeUtc()) <= 10;
+    return recent ? positive(value.value()) : qQNaN();
+}
+
+double power(bluetoothdevice &device) {
+    // The drivers write 0 when the trainer sends no power. Nobody pedals with 0 W.
+    const double value = now(device, device.wattsMetric());
+    if (value == 0 && !device.isPaused() && device.currentCadence().value() > 0)
+        return qQNaN();
+    return qIsFinite(value) ? device.wattsMetricforUI() : value;
+}
+
+// Metrics of livemetric.cpp: an expression of live and device
+#define READ(expression)                                                                                               \
+    [](const LiveState &live, bluetoothdevice &device) -> double {                                                     \
+        Q_UNUSED(live)                                                                                                 \
+        Q_UNUSED(device)                                                                                               \
+        return expression;                                                                                             \
+    }
+// The same for values that only an elliptical has, as trainer
+#define ELLIPTICAL(expression)                                                                                         \
+    [](const LiveState &, bluetoothdevice &device) -> double {                                                         \
+        elliptical *trainer = dynamic_cast<elliptical *>(&device);                                                     \
+        return trainer ? (expression) : qQNaN();                                                                       \
+    }
+
+} // namespace
+
+// The list of metrics. Based on the tiles of QZ for an elliptical, without buttons and training programs.
+const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
+    static const QVector<LiveMetricDefinition> definitions{
+        {"power", "Leistung", "Watt", "W", 0, READ(power(device))},
+        {"averagePower", "Mittlere Leistung", "Ø Watt", "W", 0, READ(positive(device.wattsMetric().average()))},
+        {"maximumPower", "Höchste Leistung", "Max. Watt", "W", 0, READ(positive(device.wattsMetric().max()))},
+        {"lapPower", "Mittlere Leistung der Runde", "Ø Watt Runde", "W", 0,
+         READ(positive(device.wattsMetric().lapAverage()))},
+        {"powerPerKg", "Leistung pro Kilogramm", "W pro kg", "W/kg", 1,
+         READ(qIsFinite(power(device)) ? device.wattKg().value() : qQNaN())},
+        {"work", "Arbeit", "kJ", "kJ", 0, READ(total(device.jouls()) / 1000)},
+
+        {"heart", "Puls", "Puls", "bpm", 0, READ(heart(device))},
+        {"averageHeart", "Mittlerer Puls", "Ø Puls", "bpm", 0, READ(positive(device.currentHeart().average()))},
+        {"maximumHeart", "Höchster Puls", "Max. Puls", "bpm", 0, READ(positive(device.currentHeart().max()))},
+        {"heartZone", "Pulszone", "Pulszone", "", 0, READ(positive(live.zone()))},
+        {"heartVariability", "Herzratenvariabilität", "HRV", "ms", 0, READ(positive(device.currentHRV().value()))},
+        {"efficiency", "Effizienz", "W pro Schlag", "W/bpm", 2,
+         READ(qIsFinite(power(device)) && qIsFinite(heart(device))
+                  ? live.history().average(QStringLiteral("power"), 30) /
+                        live.history().average(QStringLiteral("heart"), 30)
+                  : qQNaN())},
+
+        {"cadence", "Trittfrequenz", "UPM", "UPM", 0, READ(now(device, device.currentCadence()))},
+        {"averageCadence", "Mittlere Trittfrequenz", "Ø UPM", "UPM", 0,
+         READ(positive(device.currentCadence().average()))},
+        {"targetCadence", "Vorgegebene Trittfrequenz", "Ziel-UPM", "UPM", 0,
+         ELLIPTICAL(positive(trainer->lastRequestedCadence().value()))},
+        {"resistance", "Widerstand", "Stufe", "", 0, READ(now(device, device.currentResistance()))},
+        {"targetResistance", "Vorgegebener Widerstand", "Zielstufe", "", 0,
+         ELLIPTICAL(positive(trainer->lastRequestedResistance().value()))},
+        {"pelotonResistance", "Peloton-Widerstand", "Peloton", "%", 0,
+         ELLIPTICAL(positive(now(device, trainer->pelotonResistance())))},
+        {"gear", "Gang", "Gang", "", 0, ELLIPTICAL(device.connected() ? trainer->gears() : qQNaN())},
+        {"inclination", "Steigung", "% Steigung", "%", 1, READ(now(device, device.currentInclination()))},
+        {"elevation", "Höhengewinn", "Höhenmeter", "m", 0,
+         READ(device.currentInclination().updateSequence() > 0 ? device.elevationGain().value() : qQNaN())},
+
+        {"speed", "Tempo", "km/h", "km/h", 1, READ(now(device, device.currentSpeed()))},
+        {"averageSpeed", "Mittleres Tempo", "Ø km/h", "km/h", 1, READ(positive(device.currentSpeed().average()))},
+        {"pace", "Zeit pro Kilometer", "min pro km", "min/km", duration,
+         READ(3600 / positive(now(device, device.currentSpeed())))},
+        {"distance", "Strecke", "km", "km", 2, READ(total(device.currentDistance()))},
+
+        {"elapsed", "Trainingszeit", "Zeit", "", duration, READ(seconds(device.elapsedTime()))},
+        {"moving", "Zeit in Bewegung", "In Bewegung", "", duration, READ(seconds(device.movingTime()))},
+        {"lapElapsed", "Zeit der Runde", "Runde", "", duration, READ(seconds(device.lapElapsedTime()))},
+
+        {"calories", "Energie", "kcal", "kcal", 0, READ(total(device.calories()))},
+        {"weightLoss", "Fettverbrennung", "g Fett", "g", 0, READ(positive(device.weightLoss() * 1000))},
+        {"mets", "Metabolische Einheiten", "METs", "MET", 1,
+         READ(qIsFinite(power(device)) ? now(device, device.currentMETS()) : qQNaN())},
+
+        {"coreTemperature", "Körpertemperatur", "Körper °C", "°C", 1,
+         READ(positive(device.CoreBodyTemperature.value()))},
+        {"skinTemperature", "Hauttemperatur", "Haut °C", "°C", 1, READ(positive(device.SkinTemperature.value()))},
+        {"heatStrain", "Hitzebelastung", "Hitze", "", 1, READ(positive(device.HeatStrainIndex.value()))},
+    };
+    return definitions;
+}
+
+LiveMetric::LiveMetric(const LiveMetricDefinition &definition, QObject *parent)
+    : QObject(parent), m_definition(definition) {}
+
+QString LiveMetric::text() const {
+    if (!available())
+        return QStringLiteral("–");
+    if (m_definition.decimals == LiveMetricDefinition::duration) {
+        const int all = int(m_value);
+        const QString seconds = QString::number(all % 60).rightJustified(2, '0');
+        if (all < 3600)
+            return QStringLiteral("%1:%2").arg(all / 60).arg(seconds);
+        return QStringLiteral("%1:%2:%3")
+            .arg(all / 3600)
+            .arg(QString::number(all / 60 % 60).rightJustified(2, '0'), seconds);
+    }
+    QLocale german(QLocale::German);
+    german.setNumberOptions(QLocale::OmitGroupSeparator);
+    return german.toString(m_value, 'f', m_definition.decimals);
+}
+
+void LiveMetric::update(const LiveState &live, bluetoothdevice *device) {
+    const double value = device ? m_definition.read(live, *device) : qQNaN();
+    if (value == m_value || (!qIsFinite(value) && !available()))
+        return;
+    m_value = value;
+    emit changed();
+}

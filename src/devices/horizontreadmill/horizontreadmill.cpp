@@ -67,6 +67,7 @@ void horizontreadmill::writeCharacteristic(QLowEnergyService *service, QLowEnerg
         delete writeBuffer;
     }
     writeBuffer = new QByteArray((const char *)data, data_len);
+    rawRecorder.command(characteristic.uuid(), *writeBuffer);
 
     if (characteristic.properties() & QLowEnergyCharacteristic::WriteNoResponse) {
         service->writeCharacteristic(characteristic, *writeBuffer, QLowEnergyService::WriteWithoutResponse);
@@ -969,7 +970,8 @@ void horizontreadmill::btinit() {
 float horizontreadmill::float_one_point_round(float value) { return ((float)((int)(value * 10))) / 10; }
 
 void horizontreadmill::update() {
-    if (m_control->state() == QLowEnergyController::UnconnectedState) {
+    // Mobeatz: no controller while a recording is replayed
+    if (m_control && m_control->state() == QLowEnergyController::UnconnectedState) {
 
         emit disconnected();
         return;
@@ -1019,6 +1021,7 @@ void horizontreadmill::update() {
                 requestInclination = -100;
             }
         }
+        rawRecorder.tick();
         update_metrics(!powerReceivedFromPowerSensor, watts(settings.value(QZSettings::weight, QZSettings::default_weight).toFloat()));
 
         if (firstDistanceCalculated) {
@@ -1718,6 +1721,7 @@ void horizontreadmill::characteristicChanged(const QLowEnergyCharacteristic &cha
 }
 
 void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue) {
+    rawRecorder.packet(uuid, newValue);
     double heart = 0; // NOTE : Should be initialized with a value to shut clang-analyzer's
                       // UndefinedBinaryOperatorResult
     // qDebug() << "characteristicChanged" << uuid << newValue << newValue.length();
@@ -3168,6 +3172,8 @@ void horizontreadmill::deviceDiscovered(const QBluetoothDeviceInfo &device) {
 #endif            
         }
 
+        if (rawRecorder.replaying())
+            return;
         m_control = QLowEnergyController::createCentral(bluetoothDevice, this);
         connect(m_control, &QLowEnergyController::serviceDiscovered, this, &horizontreadmill::serviceDiscovered);
         connect(m_control, &QLowEnergyController::discoveryFinished, this, &horizontreadmill::serviceScanDone);
@@ -3215,7 +3221,7 @@ bool horizontreadmill::sendsOnlyBikeData(const QList<QBluetoothUuid> &ftmsCharac
 bool horizontreadmill::connected() {
     if (!m_control) {
 
-        return false;
+        return rawRecorder.replaying();
     }
     return m_control->state() == QLowEnergyController::DiscoveredState;
 }

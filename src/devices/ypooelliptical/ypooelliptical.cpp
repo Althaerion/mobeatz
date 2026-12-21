@@ -8,6 +8,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QThread>
+#include <QtEndian>
 #include <math.h>
 #ifdef Q_OS_ANDROID
 #include <QLowEnergyConnectionParameters>
@@ -56,6 +57,7 @@ void ypooelliptical::writeCharacteristic(QLowEnergyCharacteristic* characteristi
         delete writeBuffer;
     }
     writeBuffer = new QByteArray((const char *)data, data_len);
+    rawRecorder.command(characteristic->uuid(), *writeBuffer);
 
     if (characteristic->properties() & QLowEnergyCharacteristic::WriteNoResponse) {
         service->writeCharacteristic(*characteristic, *writeBuffer, QLowEnergyService::WriteWithoutResponse);
@@ -80,7 +82,15 @@ void ypooelliptical::forceInclination(double inclination) {
 
 void ypooelliptical::forceResistance(resistance_t requestResistance) {
 
-    if(E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || MX_AS || FTMS || SOLE_E25 || TRUE_ELLIPTICAL) {
+    if (MX_AS) {
+        requestResistance = qBound(mxMinResistance, requestResistance, mxMaxResistance);
+        // Tenths in 16 bit: from level 26 on they do not fit into the one byte below (docs/specs/FTMS_v1.0.pdf)
+        const uint16_t tenths = requestResistance * 10;
+        uint8_t write[] = {FTMS_SET_TARGET_RESISTANCE_LEVEL, static_cast<uint8_t>(tenths & 0xFF),
+                           static_cast<uint8_t>(tenths >> 8)};
+        writeCharacteristic(&gattFTMSWriteCharControlPointId, gattFTMSService, write, sizeof(write),
+                            QStringLiteral("forceResistance ") + QString::number(requestResistance));
+    } else if(E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || FTMS || SOLE_E25 || TRUE_ELLIPTICAL) {
         uint8_t write[] = {FTMS_SET_TARGET_RESISTANCE_LEVEL, 0x00};
         write[1] = ((uint16_t)requestResistance * 10) & 0xFF;
         writeCharacteristic(&gattFTMSWriteCharControlPointId, gattFTMSService, write, sizeof(write),
@@ -116,7 +126,8 @@ void ypooelliptical::evaluateStepCount() {
 }
 
 void ypooelliptical::update() {
-    if (m_control->state() == QLowEnergyController::UnconnectedState) {
+    // Mobeatz: no controller while a recording is replayed
+    if (m_control && m_control->state() == QLowEnergyController::UnconnectedState) {
         emit disconnected();
         return;
     }
@@ -166,11 +177,12 @@ void ypooelliptical::update() {
         }
         initDone = true;
     } else if (bluetoothDevice.isValid() &&
-               m_control->state() == QLowEnergyController::DiscoveredState //&&
+               (!m_control || m_control->state() == QLowEnergyController::DiscoveredState) //&&
                                                                            // gattCommunicationChannelService &&
                                                                            // gattWriteCharacteristic.isValid() &&
                                                                            // gattNotify1Characteristic.isValid() &&
                /*initDone*/) {
+        rawRecorder.tick();
         update_metrics(iconsole_elliptical, watts());
 
         // updating the treadmill console every second
@@ -244,6 +256,7 @@ void ypooelliptical::characteristicChanged(const QLowEnergyCharacteristic &chara
 }
 
 void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newvalue) {
+    rawRecorder.packet(uuid, newvalue);
     QDateTime now = QDateTime::currentDateTime();
     double heart = 0; // the heart rate in this notification, set at the end of the function
     QSettings settings;
@@ -300,6 +313,19 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
     };
 
     flags Flags;
+
+    // Supported Resistance Level Range: minimum and maximum (signed) and increment, 16 bit each, in tenths
+    if (MX_AS && uuid == QBluetoothUuid((quint16)0x2AD6) && newvalue.length() >= 6) {
+        const uchar *value = reinterpret_cast<const uchar *>(newvalue.constData());
+        // only whole levels within the reported range, level 1 is the lowest the driver asks for
+        const resistance_t minimum = qMax(1.0, ceil(qFromLittleEndian<qint16>(value) / 10.0));
+        const resistance_t maximum = qFromLittleEndian<qint16>(value + 2) / 10;
+        if (maximum >= minimum) {
+            mxMinResistance = minimum;
+            mxMaxResistance = maximum;
+        }
+        return;
+    }
 
     if (uuid == QBluetoothUuid((quint16)0x2ACE) && !iconsole_elliptical) {
 
@@ -968,6 +994,11 @@ void ypooelliptical::stateChanged(QLowEnergyService::ServiceState state) {
                     // qDebug() << s->serviceUuid() << c.uuid() << "reading!";
                 }
 
+                // Qt has read the value while discovering the service
+                if (c.uuid() == QBluetoothUuid((quint16)0x2AD6)) {
+                    processCharacteristic(c.uuid(), c.value());
+                }
+
                 QBluetoothUuid _gattFTMSWriteCharControlPointId((quint16)0x2AD9);
                 if (c.properties() & QLowEnergyCharacteristic::Write && c.uuid() == _gattFTMSWriteCharControlPointId) {
                     qDebug() << QStringLiteral("FTMS service and Control Point found");
@@ -1190,6 +1221,8 @@ void ypooelliptical::deviceDiscovered(const QBluetoothDeviceInfo &device) {
             qDebug() << "FTMS Elliptical workaround ON!";
         }
 
+        if (rawRecorder.replaying())
+            return;
         m_control = QLowEnergyController::createCentral(bluetoothDevice, this);
         connect(m_control, &QLowEnergyController::serviceDiscovered, this, &ypooelliptical::serviceDiscovered);
         connect(m_control, &QLowEnergyController::discoveryFinished, this, &ypooelliptical::serviceScanDone);
@@ -1225,7 +1258,7 @@ void ypooelliptical::deviceDiscovered(const QBluetoothDeviceInfo &device) {
 
 bool ypooelliptical::connected() {
     if (!m_control) {
-        return false;
+        return rawRecorder.replaying();
     }
     return m_control->state() == QLowEnergyController::DiscoveredState;
 }
@@ -1248,6 +1281,9 @@ void ypooelliptical::controllerStateChanged(QLowEnergyController::ControllerStat
 }
 
 double ypooelliptical::minStepInclination() { return 1.0; }
+resistance_t ypooelliptical::maxResistance() {
+    return MX_AS ? qMin<resistance_t>(mxMaxResistance, max_resistance) : elliptical::maxResistance();
+}
 bool ypooelliptical::inclinationAvailableByHardware() {
     return E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || MX_AS || FTMS || SOLE_E25;
 }

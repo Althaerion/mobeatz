@@ -1,5 +1,19 @@
 <RCC>
     <!-- One line per file, sorted by name: <file>qml/Name.qml</file> is qrc:/mobeatz/qml/Name.qml -->
     <qresource prefix="/mobeatz">
+        <file>fonts/FamiljenGrotesk-Bold.ttf</file>
+        <file>fonts/FamiljenGrotesk-Medium.ttf</file>
+        <file>fonts/Lexend-ExtraBold.ttf</file>
+        <file>qml/FrameButton.qml</file>
+        <file>qml/HeartBeat.qml</file>
+        <file>qml/HeartShape.qml</file>
+        <file>qml/LandscapeView.qml</file>
+        <file>qml/LiveFrame.qml</file>
+        <file>qml/LiveView.qml</file>
+        <file>qml/MetricField.qml</file>
+        <file>qml/MobeatzShell.qml</file>
+        <file>qml/Style.qml</file>
+        <file>qml/qmldir</file>
+        <file>qml/RawRecordings.qml</file>
     </qresource>
 </RCC>

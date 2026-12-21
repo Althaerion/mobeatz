@@ -71,6 +71,7 @@ class horizontreadmill : public treadmill {
     // cannot be created without a controller.
     friend class HorizonTreadmillHeartRateTestAccess;
     friend class HorizonT20204TestAccess;
+    friend class RawReplay; // Mobeatz: feeds a recording
     void processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue);
 
     bool HORIZON_T202_04 = false;
