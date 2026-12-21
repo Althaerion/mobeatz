@@ -13,8 +13,13 @@ const QStringList courses{QStringLiteral("power"), QStringLiteral("heart"), QStr
 
 LiveState::LiveState(QObject *parent) : QObject(parent) {
     qRegisterMetaType<LiveMetric *>(); // else QML gets undefined from metric()
-    for (const LiveMetricDefinition &definition : liveMetricDefinitions())
+    const char *group = nullptr;
+    for (LiveMetricDefinition definition : liveMetricDefinitions()) {
+        if (!definition.group)
+            definition.group = group;
+        group = definition.group;
         m_metrics.append(new LiveMetric(definition, this));
+    }
 }
 
 LiveMetric *LiveState::metric(const QString &id) const {

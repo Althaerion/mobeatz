@@ -58,6 +58,22 @@ TEST_F(MobeatzLiveStateTest, DescribesEveryMetric) {
     EXPECT_EQ(nullptr, live.metric(QStringLiteral("unknown")));
 }
 
+TEST_F(MobeatzLiveStateTest, SortsTheMetricsIntoGroups) {
+    QStringList groups;
+    for (QObject *object : live.metrics()) {
+        const QString group = object->property("group").toString();
+        ASSERT_FALSE(group.isEmpty()) << qPrintable(object->property("id").toString());
+        if (groups.isEmpty() || groups.last() != group)
+            groups << group;
+    }
+    // Each group is one block of the list
+    EXPECT_EQ(QStringList({QStringLiteral("Leistung"), QStringLiteral("Puls"), QStringLiteral("Tritt und Widerstand"),
+                           QStringLiteral("Tempo und Strecke"), QStringLiteral("Zeit"), QStringLiteral("Energie"),
+                           QStringLiteral("Körper")}),
+              groups);
+    EXPECT_EQ(QStringLiteral("Puls"), live.metric(QStringLiteral("efficiency"))->property("group").toString());
+}
+
 TEST_F(MobeatzLiveStateTest, TakesTheValuesFromThePacketsOfTheTrainer) {
     ConnectedTrainer trainer;
     // Speed 5.00 km/h, 144 steps per minute, resistance 25, 150 W. The last two bytes belong to no field.
