@@ -182,3 +182,56 @@ jobs:
           name: mobeatz-android-${{ github.run_number }}
           path: mobeatz.apk
           if-no-files-found: error
+
+  # TEMPORARY for ticket 01
+  side-by-side:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobeatz-android-${{ github.run_number }}
+          path: new
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50898671948 -R "$GITHUB_REPOSITORY" -n mobeatz-android-1 -D old
+          curl -fsSL -o qz.apk https://github.com/cagnulein/qdomyos-zwift/releases/download/nightly-2026-12-21/android-debug.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir out
+          cat > t.sh <<'S'
+          set -x
+          adb shell getprop ro.product.cpu.abilist
+          adb install qz.apk
+          adb install old/mobeatz.apk
+          adb install -r new/mobeatz.apk
+          adb shell pm list packages | grep -E 'mobeatz|qdomyos'
+          adb shell dumpsys package app.mobeatz | grep -E 'versionCode|versionName|primaryCpuAbi'
+          for p in $(adb shell dumpsys package app.mobeatz | grep -oE 'android.permission.(BLUETOOTH_[A-Z]+|POST_NOTIFICATIONS)' | sort -u); do adb shell pm grant app.mobeatz $p; done
+          adb logcat -c
+          adb shell monkey -p app.mobeatz -c android.intent.category.LAUNCHER 1
+          for i in 1 2 3 4; do sleep 20; adb exec-out screencap -p > out/start-$i.png; adb shell pidof app.mobeatz; done
+          adb shell ls -a /sdcard/Documents /sdcard/Documents/Mobeatz
+          adb shell input keyevent HOME; sleep 3
+          adb shell input swipe 500 1500 500 200 200; sleep 3
+          adb exec-out screencap -p > out/drawer.png
+          adb logcat -d > out/logcat.txt
+          adb logcat -d -b crash > out/crash.txt; cat out/crash.txt | head -60
+          S
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          script: bash t.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: side-by-side
+          path: out
