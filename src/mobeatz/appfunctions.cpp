@@ -24,7 +24,7 @@ const QVector<AppFunction> &AppFunctions::table() {
     // {id, group, name, text, on at first, restart, menu, metrics, sections, settings, off}
     static const QVector<AppFunction> functions = {
         {"elliptical", devices, "Crosstrainer", "Auch Trainer, die sich als Laufband melden", true, true, {}, {},
-         {"Elliptical Options"},
+         {"Elliptical Options", "iConcept Elliptical Options", "Life Fitness 95xi (CSAFE)"},
          {"proform_elliptical_ip", "csafe_elliptical_port", "iconsole_elliptical"},
          {{Q::ftms_elliptical, disabled}, {Q::proform_elliptical_ip, ""}, {Q::csafe_elliptical_port, ""}}},
         // ftms_treadmill stays: a crosstrainer that reports itself as a treadmill may be chosen with it
@@ -71,8 +71,7 @@ const QVector<AppFunction> &AppFunctions::table() {
          {"heart", "averageHeart", "maximumHeart", "heartZone", "zoneTime1", "zoneTime2", "zoneTime3", "zoneTime4",
           "zoneTime5", "heartVariability", "efficiency"},
          {"Heart Rate Options"},
-         {"ant_heart*", "tile_heart_*", "tile_hr_time_in_zone_*", "tile_hrv_*", "tts_act_heart", "tts_avg_heart",
-          "tts_max_heart", "ios_cache_heart_device"},
+         {"ant_heart*", "tile_heart_*", "tile_hr_time_in_zone_*", "tile_hrv_*"},
          {{Q::heart_rate_belt_name, disabled}, {Q::ant_heart, false}}},
         {"cadenceSensor", sensors, "Trittfrequenz- und Temposensor", "Für Geräte, die selbst nichts melden", false,
          true, {}, {},
@@ -111,8 +110,7 @@ const QVector<AppFunction> &AppFunctions::table() {
          {"pelotonResistance"},
          {"Peloton Options", "Peloton"},
          {"peloton_*", "pzp_*", "tile_peloton_*", "tile_target_peloton_resistance_*", "shortcut_peloton_*",
-          "tts_act_peloton_resistance", "tts_avg_peloton_resistance", "tts_max_peloton_resistance",
-          "tts_act_target_peloton_resistance", "bike_cadence_sensor", "ios_peloton_workaround", "tacx_neo2_peloton"},
+          "bike_cadence_sensor", "tacx_neo2_peloton", "history_chart_peloton_resistance_order"},
          {{Q::peloton_username, "username"},
           {Q::peloton_password, "password"},
           {Q::peloton_current_user_id, ""},
@@ -147,7 +145,7 @@ const QVector<AppFunction> &AppFunctions::table() {
          {"Training Program Options"},
          {"tile_target*", "tile_pid_hr_*", "tile_remainingtimetrainprogramrow_*", "tile_nextrowstrainprogram_*",
           "treadmill_pid_heart_*", "trainprogram_*", "pid_heart_zone_erg_mode_watt_step", "shortcut_target_*",
-          "shortcut_pid_hr_*", "shortcut_remaining_time_*", "tts_act_target_*"},
+          "shortcut_pid_hr_*", "shortcut_remaining_time_*"},
          {{Q::treadmill_pid_heart_zone, disabled},
           {Q::treadmill_pid_heart_min, 0},
           {Q::treadmill_pid_heart_max, 0},

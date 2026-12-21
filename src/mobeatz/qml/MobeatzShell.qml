@@ -12,6 +12,7 @@ Item {
     property real insetBottom: 0
     signal startPauseRequested()
     signal stopRequested()
+    signal settingRequested(string key) // a setting of QZ, on its page
 
     property bool classic: false // the home page of QZ is shown
     readonly property QtObject live: app ? app.live : null
@@ -21,8 +22,38 @@ Item {
     readonly property bool training: connected || (live !== null && live.seconds > 0 && !ended)
     property bool ended: false
     property bool menuOpen: false // asked for while the connection is broken
-    property bool zonesOpen: false // the page of the heart rate zones
-    onRunningChanged: if (running) { ended = false; menuOpen = false; zonesOpen = false }
+    property bool firstStart: false // the wizard was not there yet
+    property var openPages: []      // files, the last one is shown
+    onFirstStartChanged: if (firstStart) openPage("WizardPage.qml")
+    onRunningChanged: if (running) {
+        ended = false
+        menuOpen = false
+        // The choice in the wizard is not lost because somebody pedals
+        openPages = openPages.indexOf("WizardPage.qml") >= 0 ? ["WizardPage.qml"] : []
+    }
+
+    // The menu is not kept below its pages
+    function openPage(source) {
+        openPages = openPages.filter(function (page) { return page !== "MainMenu.qml" }).concat(source)
+    }
+    function closePage() {
+        if (openPages[openPages.length - 1] === "WizardPage.qml" && app.functions.firstStart)
+            app.functions.skip()
+        openPages = openPages.slice(0, -1)
+    }
+    // The back button of Android: false when there is nothing to close
+    function goBack() {
+        if (classic)
+            classic = false
+        else if (openPages.length > 0) {
+            if (!pageLoader.item || typeof pageLoader.item.goBack !== "function" || !pageLoader.item.goBack())
+                closePage()
+        } else if (menuOpen)
+            menuOpen = false
+        else
+            return false
+        return true
+    }
 
     function endSimulation() {
         ended = false
@@ -115,25 +146,36 @@ Item {
                     }
                 }
             }
-
-            FrameButton {
-                objectName: "zonesButton"
-                anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
-                text: "Pulszonen"
-                onClicked: shell.zonesOpen = true
-            }
         }
+    }
 
-        Loader {
-            anchors.fill: parent
-            active: shell.zonesOpen
-            sourceComponent: HeartZonesPage {
-                zones: shell.app.zones
-                insetLeft: shell.insetLeft; insetRight: shell.insetRight
-                insetTop: shell.insetTop; insetBottom: shell.insetBottom
-                onCloseRequested: shell.zonesOpen = false
-            }
+    FrameButton {
+        objectName: "menuButton"
+        visible: !shell.classic && !shell.running && (shell.connected || !shell.training || shell.menuOpen)
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
+        text: "Menü"
+        onClicked: shell.openPage("MainMenu.qml")
+    }
+
+    Loader {
+        id: pageLoader
+        anchors.fill: parent
+        visible: !shell.classic
+        readonly property string page: shell.openPages.length > 0 ? shell.openPages[shell.openPages.length - 1] : ""
+        onPageChanged: page === "" ? source = "" : setSource(page, { app: shell.app })
+        onLoaded: {
+            item.insetLeft = Qt.binding(function () { return shell.insetLeft })
+            item.insetRight = Qt.binding(function () { return shell.insetRight })
+            item.insetTop = Qt.binding(function () { return shell.insetTop })
+            item.insetBottom = Qt.binding(function () { return shell.insetBottom })
         }
+    }
+    Connections {
+        target: pageLoader.item
+        ignoreUnknownSignals: true
+        function onCloseRequested() { shell.closePage() }
+        function onPageRequested(source) { shell.openPage(source) }
+        function onSettingRequested(key) { shell.settingRequested(key) }
     }
 
     FrameButton {

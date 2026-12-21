@@ -5,15 +5,20 @@
         <file>fonts/FamiljenGrotesk-Medium.ttf</file>
         <file>fonts/Lexend-ExtraBold.ttf</file>
         <file>qml/FrameButton.qml</file>
+        <file>qml/FunctionRow.qml</file>
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
         <file>qml/HeartZonesPage.qml</file>
         <file>qml/LandscapeView.qml</file>
         <file>qml/LiveFrame.qml</file>
         <file>qml/LiveView.qml</file>
+        <file>qml/MainMenu.qml</file>
         <file>qml/MetricField.qml</file>
+        <file>qml/MobeatzPage.qml</file>
         <file>qml/MobeatzShell.qml</file>
+        <file>qml/SettingsPage.qml</file>
         <file>qml/Style.qml</file>
+        <file>qml/WizardPage.qml</file>
         <file>qml/qmldir</file>
         <file>qml/RawRecordings.qml</file>
     </qresource>
