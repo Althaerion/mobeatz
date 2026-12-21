@@ -3,11 +3,36 @@
 
 #include "devices/ypooelliptical/ypooelliptical.h"
 
+// The driver with its writes recorded instead of sent.
+class RecordingElliptical : public ypooelliptical {
+  public:
+    QList<QByteArray> written;
+
+  private:
+    void writeCharacteristic(QLowEnergyCharacteristic *, QLowEnergyService *, uint8_t *data, uint8_t data_len,
+                             const QString &, bool, bool) override {
+        written.append(QByteArray(reinterpret_cast<const char *>(data), data_len));
+    }
+};
+
 // Friend of the driver, the name comes from tst/Devices/TestTreadmillHeartRate.cpp. Extend this class instead of
 // defining it in a second file: the test program may contain only one.
 class TreadmillHeartRateTestAccess {
   public:
     static void selectMatrix(ypooelliptical &device) { device.MX_AS = true; }
+    // Every mode besides MX_AS in which forceResistance() sends the FTMS op code.
+    static QList<bool ypooelliptical::*> otherFtmsModes() {
+        return {&ypooelliptical::E35,       &ypooelliptical::SCH_590E,         &ypooelliptical::SCH_411_510E,
+                &ypooelliptical::KETTLER,   &ypooelliptical::CARDIOPOWER_EEGO, &ypooelliptical::MYELLIPTICAL,
+                &ypooelliptical::SKANDIKA,  &ypooelliptical::DOMYOS,           &ypooelliptical::FEIER,
+                &ypooelliptical::FTMS,      &ypooelliptical::SOLE_E25,         &ypooelliptical::TRUE_ELLIPTICAL};
+    }
+    static void select(ypooelliptical &device, bool ypooelliptical::*mode) { device.*mode = true; }
+    static void forceResistance(ypooelliptical &device, resistance_t level) { device.forceResistance(level); }
+    // The value of the Supported Resistance Level Range characteristic.
+    static void feedResistanceRange(ypooelliptical &device, const QByteArray &value) {
+        device.processCharacteristic(QBluetoothUuid((quint16)0x2AD6), value);
+    }
     static void feed(ypooelliptical &device, const QByteArray &packet) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2ACE), packet);
     }

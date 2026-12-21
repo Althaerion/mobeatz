@@ -41,6 +41,7 @@ class ypooelliptical : public elliptical {
                    double bikeResistanceGain = 1.0);
     bool connected() override;
     double minStepInclination() override;
+    resistance_t maxResistance() override;
     bool inclinationSeparatedFromResistance() override;
     bool inclinationAvailableByHardware() override;
 
@@ -50,7 +51,8 @@ class ypooelliptical : public elliptical {
     friend class TreadmillHeartRateTestAccess;
     void processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue);
 
-    void writeCharacteristic(QLowEnergyCharacteristic* characteristic, QLowEnergyService *service, uint8_t *data, uint8_t data_len, const QString &info, bool disable_log = false,
+    // virtual: the Mobeatz tests record the sent bytes
+    virtual void writeCharacteristic(QLowEnergyCharacteristic* characteristic, QLowEnergyService *service, uint8_t *data, uint8_t data_len, const QString &info, bool disable_log = false,
                              bool wait_for_response = false);
     void startDiscover();
     uint16_t watts();
@@ -79,6 +81,9 @@ class ypooelliptical : public elliptical {
     const uint8_t max_resistance = 72; // 24;
     const uint8_t default_resistance = 6;
     metric instantCadence;
+    // MX_AS: the levels the trainer accepts, as far as it reports them
+    resistance_t mxMinResistance = 1;
+    resistance_t mxMaxResistance = max_resistance;
 
     bool initDone = false;
     bool initRequest = false;
