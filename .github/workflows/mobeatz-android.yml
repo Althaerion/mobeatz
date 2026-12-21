@@ -1,0 +1,183 @@
+# Builds the signed Mobeatz app, see docs/mobeatz-build.md.
+# Based on the job android-build in main.yml; keep Qt, NDK, SDK and Gradle versions in step with it.
+name: Mobeatz Android
+
+on:
+  push:
+    branches: [mobeatz, mobeatz-integration, ticket/01]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SDK_ROOT: /usr/local/lib/android/sdk
+  NDK_ROOT: /usr/local/lib/android/sdk/ndk/21.1.6352462
+  BUILD_TOOLS: /usr/local/lib/android/sdk/build-tools/36.0.0
+  QT_DIR: ${{ github.workspace }}/output/android/Qt/5.15.0/android
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Check signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MOBEATZ_SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.MOBEATZ_SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Signing secrets MOBEATZ_SIGNING_KEYSTORE and MOBEATZ_SIGNING_PASSWORD are missing in this repository. Without the fixed key the app could not update an installed Mobeatz. See docs/mobeatz-build.md."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install host packages
+        run: sudo apt-get update -y && sudo apt-get install -y ccache qttools5-dev-tools
+
+      - name: Install Qt Android
+        uses: jdpurcell/install-qt-action@v5
+        with:
+          version: '5.15.0'
+          host: 'linux'
+          target: 'android'
+          arch: 'android'
+          modules: 'qtcharts qtnetworkauth qtpurchasing'
+          dir: '${{ github.workspace }}/output/android/'
+          cache: 'false'
+
+      - name: Install custom 16K-page-size Qt (overlay onto stock Qt install)
+        run: |
+          curl -fsSL -o /tmp/qt-page16.zip https://github.com/cagnulein/qt-5.15.0-android-page16k/releases/download/1.0.1/qt5.15.0-android-page16-1.0.1.zip
+          unzip -q /tmp/qt-page16.zip -d /tmp/qt-page16k
+          # The host tools in bin/ of the overlay are for macOS, keep the Linux ones.
+          rsync -a --exclude='bin/' "/tmp/qt-page16k/qt5.15.0-android-page16/usr/local/Qt-5.15.0/" "$QT_DIR/"
+          sed -i 's/darwin-x86_64/linux-x86_64/' "$QT_DIR/mkspecs/qdevice.pri"
+          rm -rf /tmp/qt-page16.zip /tmp/qt-page16k
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Patch Qt Bluetooth, add 3rd party files for qthttpserver
+        run: |
+          cp qt-patches/android/5.15.0/jar/*.* "$QT_DIR/jar/"
+          cp qHttpServerBin/5.15.2/headers/* src/qthttpserver/src/3rdparty/http-parser/
+
+      - name: Cache Android NDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NDK_ROOT }}
+          key: android-ndk-21.1.6352462-${{ runner.os }}
+
+      - name: Install Android SDK packages
+        run: |
+          echo "y" | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;21.1.6352462" "platforms;android-37.0" "build-tools;36.0.0" --channel=3
+          # API 37 is published under android-37.0; some tools still resolve android-37.
+          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s android-37.0 "$SDK_ROOT/platforms/android-37"
+          fi
+          QT_BT_JAR="$QT_DIR/jar/QtAndroidBluetooth.jar"
+          bash qt-patches/android/5.15.0/build_qtandroid_bluetooth_jar.sh "$QT_BT_JAR" "$SDK_ROOT/platforms/android-37.0/android.jar" "$QT_BT_JAR"
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-mobeatz-arm64-${{ github.sha }}
+          restore-keys: ccache-mobeatz-arm64-
+
+      - name: Set up NDK environment with ccache
+        run: |
+          echo "CCACHE_DIR=${{ github.workspace }}/.ccache" >> "$GITHUB_ENV"
+          export CCACHE_DIR="${{ github.workspace }}/.ccache"
+          ccache --set-config=max_size=1G
+          ccache --set-config=compression=true
+          ccache --set-config=base_dir="${{ github.workspace }}"
+          ccache --set-config=sloppiness=pch_defines,time_macros,include_file_mtime,file_macro
+          ccache --zero-stats
+          ln -sfn "$NDK_ROOT" "$SDK_ROOT/ndk-bundle"
+          echo "ANDROID_NDK=$SDK_ROOT/ndk-bundle" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk-bundle" >> "$GITHUB_ENV"
+          NDK_BIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          for tool in clang clang++; do
+            [ -f "$NDK_BIN/$tool.real" ] || mv "$NDK_BIN/$tool" "$NDK_BIN/$tool.real"
+            printf '#!/bin/bash\nexec /usr/bin/ccache %s/%s.real "$@"\n' "$NDK_BIN" "$tool" > "$NDK_BIN/$tool"
+            chmod +x "$NDK_BIN/$tool"
+          done
+
+      - name: Build qthttpserver
+        run: |
+          cd src/qthttpserver
+          qmake ANDROID_ABIS=arm64-v8a
+          make -j4
+          make install
+
+      # No src/secret.h here: it would only hold the keys of the QZ web services and LICENSE,
+      # the define that switches on the license check and the trial time limit of QZ.
+      - name: Build native code
+        run: |
+          lrelease src/qdomyos-zwift.pri
+          qmake -spec android-clang ANDROID_ABIS=arm64-v8a "ANDROID_NDK_ROOT=$NDK_ROOT" 'CONFIG-=debug' 'CONFIG+=release' 'DEFINES+=QT_MESSAGELOGCONTEXT QT_FORCE_ASSERTS'
+          make qmake_all
+          make -j4
+          make INSTALL_ROOT="${{ github.workspace }}/output/android/" install
+          python3 -c 'import json; d=json.load(open("src/android-qdomyos-zwift-deployment-settings.json")); assert not d.get("android-extra-libs"), "Unexpected android-extra-libs in 16K build"'
+          ccache --show-stats
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            .gradle-android/caches
+            .gradle-android/wrapper
+          key: gradle-mobeatz-${{ hashFiles('src/android/build.gradle') }}
+          restore-keys: gradle-mobeatz-
+
+      - name: Build Android package
+        env:
+          # Grows with every run of this workflow, so each build installs over the one before.
+          MOBEATZ_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          OUT="${{ github.workspace }}/output/android"
+          export GRADLE_USER_HOME="${{ github.workspace }}/.gradle-android"
+          mkdir -p "$GRADLE_USER_HOME"
+          rsync -a --exclude build --exclude .gradle src/android/ "$OUT/"
+          androiddeployqt --input src/android-qdomyos-zwift-deployment-settings.json --output "$OUT/" --android-platform android-37.0 --gradle --aux-mode
+          # Written by androiddeployqt, no longer accepted by the Android Gradle plugin
+          sed -i '/android\.bundle\.enableUncompressedNativeLibs/d' "$OUT/gradle.properties"
+          printf '\nqt5AndroidDir=%s/src/android/java\n' "$QT_DIR" >> "$OUT/gradle.properties"
+          curl -fsSL https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          /tmp/gradle-9.3.1/bin/gradle -g "$GRADLE_USER_HOME" --no-daemon -p "$OUT" assembleRelease
+
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MOBEATZ_SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.MOBEATZ_SIGNING_PASSWORD }}
+        run: |
+          KEYSTORE="$RUNNER_TEMP/mobeatz-signing.p12"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias mobeatz --ks-pass env:KEYSTORE_PASSWORD \
+            --out mobeatz.apk output/android/build/outputs/apk/release/android-release-unsigned.apk
+
+      - name: Check APK
+        run: python3 .github/scripts/mobeatz_check_apk.py mobeatz.apk --build-tools "$BUILD_TOOLS" --version-code ${{ github.run_number }}
+
+      - name: Archive APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobeatz-android-${{ github.run_number }}
+          path: mobeatz.apk
+          if-no-files-found: error
