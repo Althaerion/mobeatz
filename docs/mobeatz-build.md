@@ -4,6 +4,8 @@
 
 `.github/workflows/mobeatz-android.yml` baut bei jedem Push auf `mobeatz` und `mobeatz-integration` ein signiertes APK (nur 64-Bit-ARM). Es liegt danach als Artefakt `mobeatz-android-<Nummer>` am Lauf und lässt sich über die vorige Version installieren.
 
+- **Von Hand starten:** `gh workflow run mobeatz-android.yml -R Althaerion/mobeatz --ref mobeatz`. Den Knopf „Run workflow“ zeigt GitHub nur für Workflows auf dem Standard-Branch. Weil `master` unverändert bleibt, fehlt er dort. Wer ihn haben will, stellt in den Einstellungen des Forks `mobeatz` als Standard-Branch ein; `master` ändert sich dadurch nicht.
+- **Architektur:** `ANDROID_ABIS` in `defaults.pri` und `abiFilters` in `src/android/build.gradle`.
 - **Versionsnummer:** `versionCode` ist die laufende Nummer des Workflows, `versionName` ist `0.1.<Nummer>`. Die Datei des Workflows nicht umbenennen, sonst beginnt die Zählung von vorn.
 - **Prüfung:** `.github/scripts/mobeatz_check_apk.py` prüft jedes APK auf App-ID, Name, Architektur, Signatur, Lizenz-Kennzeichen und alles, was mit einem installierten QZ kollidieren würde. Lokal: `python .github/scripts/mobeatz_check_apk.py mobeatz.apk --build-tools <Android-SDK>/build-tools/36.0.0`
 - **Lizenz:** `src/secret.h` wird bewusst nicht erzeugt. Darin stünden nur `LICENSE` und die Schlüssel der QZ-Webdienste (Strava, Peloton und andere), die Mobeatz nicht hat.
@@ -34,6 +36,6 @@ Bringt eine Neuerung von QZ einen weiteren Workflow mit, muss er ebenso abgescha
 
 Danach prüfen:
 
-- Konflikte entstehen am ehesten in `src/android/AndroidManifest.xml` und `src/android/build.gradle`. App-ID, Name, Symbol und Versionsnummer von Mobeatz behalten.
+- Konflikte entstehen am ehesten in `src/android/AndroidManifest.xml`, `src/android/build.gradle` und `defaults.pri`. App-ID, Name, Symbol und Versionsnummer und Architektur von Mobeatz behalten.
 - Neue feste Kennungen von QZ (Provider, Broadcasts) meldet das Prüfskript im nächsten Build.
 - Ändert QZ Versionen von Qt, NDK, SDK oder Gradle im Job `android-build` von `main.yml`, dieselbe Änderung in `mobeatz-android.yml` nachziehen.
