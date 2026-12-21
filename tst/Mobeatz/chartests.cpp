@@ -1,16 +1,7 @@
 #include "Tools/testsettings.h"
-#include "devices/ypooelliptical/ypooelliptical.h"
+#include "driveraccess.h"
 
 #include <gtest/gtest.h>
-
-// Friend of the driver, the name comes from tst/Devices/TestTreadmillHeartRate.cpp
-class TreadmillHeartRateTestAccess {
-  public:
-    static void selectMatrix(ypooelliptical &device) { device.MX_AS = true; }
-    static void feed(ypooelliptical &device, const QByteArray &packet) {
-        device.processCharacteristic(QBluetoothUuid((quint16)0x2ACE), packet);
-    }
-};
 
 // The phone (arm64) has an unsigned char, x86 a signed one. The driver builds the flags of a packet from chars:
 // with a signed one, a flag byte from 0x80 on switches on all flags above it.
