@@ -1,0 +1,103 @@
+import QtQuick 2.15
+import "."
+
+// Plakat: a huge pulse on the color of its zone
+LiveView {
+    id: view
+    objectName: "posterView"
+    gliding: false
+
+    // Without a pulse, then the zones 1 to 5
+    readonly property var papers: ["#d3d3cd", "#bfe3f2", "#8fdc7c", "#ffd91f", "#ff7a1f", "#ff2f3f"]
+    readonly property color ink: "#111111"
+
+    readonly property QtObject heart: live ? live.metric("heart") : null
+    readonly property bool beating: heart !== null && heart.available
+    property color paper: Style.zoneColor(papers, live ? live.zone : 0, heart ? heart.value : 0, live ? live.zoneLimits : [])
+    Behavior on paper { enabled: view.animated; ColorAnimation { duration: 800 } }
+
+    // Of the font, in parts of its size
+    readonly property real digitHeight: 0.87
+    readonly property real threeDigits: widest.advanceWidth / widest.font.pixelSize
+    TextMetrics { id: widest; font { family: Style.posterFont; pixelSize: 100 } text: "444" }
+
+    // Landscape: the pulse on the left, the rest in a column. Portrait: one below the other
+    readonly property real columnX: landscape ? Math.max(width * 0.665, marginLeft + width * 0.6) : marginLeft
+    readonly property real columnWidth: width - marginRight - columnX
+    readonly property real pulseTop: landscape ? marginTop : controlsHeight + height * 0.02
+    readonly property real pulseSize: landscape ? Math.min((columnX - 24 - marginLeft) / threeDigits, (height - marginTop - marginBottom) / digitHeight)
+                                                : Math.min((width - marginLeft - marginRight) / threeDigits, height * 0.36)
+
+    Rectangle {
+        anchors.fill: parent
+        color: view.paper
+    }
+
+    HeartBeat {
+        id: heartBeat
+        objectName: "heartBeat"
+        heart: view.beating ? view.heart.value : 0
+        active: !view.reducedMotion
+    }
+    Text {
+        id: pulse
+        objectName: "pulse"
+        x: view.marginLeft
+        y: view.landscape ? (view.height - height) / 2 : view.pulseTop
+        width: view.pulseSize * view.threeDigits
+        height: view.pulseSize * view.digitHeight
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: view.landscape ? Text.AlignLeft : Text.AlignHCenter
+        text: view.heart ? view.heart.text : "–"
+        color: view.ink
+        scale: 1 + 0.012 * heartBeat.beat
+        font { family: Style.posterFont; pixelSize: view.pulseSize }
+        Accessible.name: "Puls: " + text
+    }
+
+    Text {
+        id: zoneName
+        objectName: "zoneName"
+        x: view.columnX
+        y: view.landscape ? view.marginTop : pulse.y + pulse.height + view.height * 0.03
+        width: view.landscape ? view.width - view.controlsWidth - 8 - x : view.columnWidth * 0.56
+        height: view.landscape ? 48 : view.height * 0.062
+        verticalAlignment: Text.AlignVCenter
+        text: view.beating ? view.live.zoneName : "kein Puls"
+        color: view.ink
+        font { family: Style.posterFont; pixelSize: height }
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: 20
+    }
+
+    // ---- Display fields
+    MetricField { // time left of the section, as soon as there is a target
+        id: time
+        objectName: "fieldTime"
+        host: view; name: "time"; standard: "elapsed"
+        x: view.landscape ? view.columnX : zoneName.x + zoneName.width + 12
+        y: view.landscape ? Math.max(view.height * 0.23, view.controlsHeight + 4) : zoneName.y
+        width: view.width - view.marginRight - x
+        size: view.landscape ? 40 : zoneName.height
+        standardLabel: false
+        family: Style.posterFont
+        alignment: view.landscape ? Text.AlignLeft : Text.AlignRight
+        ink: view.ink
+    }
+    Repeater {
+        model: ["power", "cadence", "resistance", "efficiency"]
+        MetricField {
+            objectName: "field" + index
+            host: view; name: "value" + (index + 1); standard: modelData
+            readonly property real firstRow: view.landscape ? time.y + 40 + 24 : zoneName.y + zoneName.height + 36
+            readonly property real rowSpace: (view.height - view.marginBottom - firstRow + 14) / 2 // of a row with the gap below
+            x: view.columnX + index % 2 * (view.columnWidth + 14) / 2
+            y: firstRow + Math.floor(index / 2) * rowSpace
+            width: (view.columnWidth - 14) / 2
+            size: Math.min(rowSpace - 14 - 26, view.landscape ? view.height * 0.18 : view.height * 0.115)
+            labelSize: 20
+            family: Style.posterFont
+            ink: view.ink
+        }
+    }
+}

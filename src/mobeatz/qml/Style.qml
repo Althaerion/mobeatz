@@ -10,7 +10,9 @@ QtObject {
     readonly property string numberFont: numberLoader.name
     readonly property string textFont: textLoader.name
     readonly property string boldFont: boldLoader.name
+    readonly property string posterFont: posterLoader.name // narrow and very bold, only for the view Plakat
 
+    readonly property FontLoader posterLoader: FontLoader { source: "../fonts/Anton-Regular.ttf" }
     readonly property FontLoader numberLoader: FontLoader { source: "../fonts/Lexend-ExtraBold.ttf" }
     readonly property FontLoader textLoader: FontLoader { source: "../fonts/FamiljenGrotesk-Medium.ttf" }
     readonly property FontLoader boldLoader: FontLoader { source: "../fonts/FamiljenGrotesk-Bold.ttf" }
