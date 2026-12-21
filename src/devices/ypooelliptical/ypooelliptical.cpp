@@ -122,7 +122,7 @@ void ypooelliptical::forceResistance(resistance_t requestResistance) {
 }
 
 void ypooelliptical::evaluateStepCount() {
-    StepCount += (Cadence.lastChanged().msecsTo(QDateTime::currentDateTime())) * (Cadence.value() / 60000) * 2.0;
+    StepCount += (Cadence.lastChanged().msecsTo(QDateTime::currentDateTime())) * (Cadence.value() / evaluation.cadenceFactor() / 60000) * 2.0;
 }
 
 void ypooelliptical::update() {
@@ -276,6 +276,13 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
         gymstick_gx60_elliptical;
     double cadence_gain = settings.value(QZSettings::cadence_gain, QZSettings::default_cadence_gain).toDouble();
     double cadence_offset = settings.value(QZSettings::cadence_offset, QZSettings::default_cadence_offset).toDouble();
+    double peloton_gain = settings.value(QZSettings::peloton_gain, QZSettings::default_peloton_gain).toDouble();
+    double peloton_offset = settings.value(QZSettings::peloton_offset, QZSettings::default_peloton_offset).toDouble();
+    if (evaluation.rawValues()) {
+        cadence_gain = peloton_gain = 1;
+        cadence_offset = peloton_offset = 0;
+    }
+    bool stepRateUsed = false; // Mobeatz: Cadence comes from the step rate in this packet
 
     qDebug() << uuid << QStringLiteral("<<") << newvalue.toHex(' ');
 
@@ -434,7 +441,8 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
                                          (uint16_t)((uint8_t)lastPacket.at(index));
   
                   if(!TRUE_ELLIPTICAL || readCadence != 0xFFFF) {
-                       Cadence = ((double)readCadence / divisor) * cadence_gain + cadence_offset;
+                       Cadence = evaluation.sentCadence(readCadence, ((double)readCadence / divisor) * cadence_gain + cadence_offset);
+                       stepRateUsed = true;
                   }
               }
             }
@@ -476,8 +484,9 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
                             // strides per minute, then divide by 2 to get RPM
                             double stridesPerMinute = stridesDiff / timeInMinutes;
                             instantCadence = stridesPerMinute / 2.0;
-                            if(instantCadence.value() < 120 && instantCadence.average5s() < 200) // sanity check: reject spikes > 120 RPM
-                                Cadence = instantCadence.average5s() * cadence_gain + cadence_offset;
+                            if(instantCadence.value() < 120 && instantCadence.average5s() < 200 // sanity check: reject spikes > 120 RPM
+                               && !(stepRateUsed && evaluation.correctsCadence())) // Mobeatz: keep the corrected rate
+                                Cadence = evaluation.calculatedCadence(instantCadence.average5s() * cadence_gain + cadence_offset);
                             emit debug(QStringLiteral("Current Cadence (from strideCount): ") + QString::number(Cadence.value()) +
                                       QStringLiteral(" (diff: ") + QString::number(stridesDiff) + QStringLiteral(")"));
 
@@ -520,8 +529,8 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
         
         if (Flags.resistanceLvl) {
             if (!ensurePacketBytes(2, "resistanceLvl")) return;
-            Resistance = ((double)(((uint16_t)((uint8_t)lastPacket.at(index + 1)) << 8) |
-                                   (uint16_t)((uint8_t)lastPacket.at(index))));
+            Resistance = evaluation.sentResistance((double)(((uint16_t)((uint8_t)lastPacket.at(index + 1)) << 8) |
+                                                   (uint16_t)((uint8_t)lastPacket.at(index))));
             
             // FTMS Spec Compliant Machines (0.1 Resolution, so 50 = 5.0)
             if(TRUE_ELLIPTICAL) {
@@ -547,9 +556,10 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
                                                       (ac * pow(Cadence.value(), 2.0) + bc * Cadence.value() + cc)))) -
                        br) /
                       (2.0 * ar)) *
-                     settings.value(QZSettings::peloton_gain, QZSettings::default_peloton_gain).toDouble()) +
-                    settings.value(QZSettings::peloton_offset, QZSettings::default_peloton_offset).toDouble();
+                     peloton_gain) +
+                    peloton_offset;
                 Resistance = m_pelotonResistance;
+                evaluation.resistanceEstimated();
                 // emit resistanceRead(Resistance.value());
             }
         }
@@ -564,9 +574,9 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
                 if(TRUE_ELLIPTICAL || E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || MX_AS || FTMS || SOLE_E25)
                     divisor = 1.0;
 
-                m_watt = ((double)(((uint16_t)((uint8_t)lastPacket.at(index + 1)) << 8) |
-                                   (uint16_t)((uint8_t)lastPacket.at(index)))) /
-                         divisor;
+                const double sent = ((uint16_t)((uint8_t)lastPacket.at(index + 1)) << 8) |
+                                    (uint16_t)((uint8_t)lastPacket.at(index));
+                m_watt = evaluation.sentPower(sent, sent / divisor);
             }
 
             index += 2;
@@ -708,8 +718,9 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
             if (settings.value(QZSettings::cadence_sensor_name, QZSettings::default_cadence_sensor_name)
                     .toString()
                     .startsWith(QStringLiteral("Disabled"))) {
-                Cadence = (((double)(((uint16_t)((uint8_t)newvalue.at(index + 1)) << 8) |
-                                   (uint16_t)((uint8_t)newvalue.at(index)))) / 2.0) * cadence_gain + cadence_offset;
+                const double sent = ((double)(((uint16_t)((uint8_t)newvalue.at(index + 1)) << 8) |
+                                              (uint16_t)((uint8_t)newvalue.at(index)))) / 2.0;
+                Cadence = evaluation.sentCadence(sent, sent * cadence_gain + cadence_offset);
                 emit debug(QStringLiteral("Current Cadence (2AD2): ") + QString::number(Cadence.value()));
             }
             index += 2;
@@ -738,8 +749,8 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
 
         // Resistance Level (if resistanceLvl flag)
         if (Flags2AD2.resistanceLvl) {
-            Resistance = ((double)(((uint16_t)((uint8_t)newvalue.at(index + 1)) << 8) |
-                                  (uint16_t)((uint8_t)newvalue.at(index))));
+            Resistance = evaluation.sentResistance((double)(((uint16_t)((uint8_t)newvalue.at(index + 1)) << 8) |
+                                                   (uint16_t)((uint8_t)newvalue.at(index))));
             emit debug(QStringLiteral("Current Resistance (2AD2): ") + QString::number(Resistance.value()));
             index += 2;
         } else {
@@ -757,9 +768,10 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
                                                 (cr - (m_watt.value() * 132.0 /
                                                        (ac * pow(Cadence.value(), 2.0) + bc * Cadence.value() + cc)))) - br) /
                                        (2.0 * ar)) *
-                                      settings.value(QZSettings::peloton_gain, QZSettings::default_peloton_gain).toDouble()) +
-                                     settings.value(QZSettings::peloton_offset, QZSettings::default_peloton_offset).toDouble();
+                                      peloton_gain) +
+                                     peloton_offset;
                 Resistance = m_pelotonResistance;
+                evaluation.resistanceEstimated();
             }
         }
 
@@ -768,8 +780,8 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
             if (settings.value(QZSettings::power_sensor_name, QZSettings::default_power_sensor_name)
                     .toString()
                     .startsWith(QStringLiteral("Disabled")))
-                m_watt = ((double)(((uint16_t)((uint8_t)newvalue.at(index + 1)) << 8) |
-                                  (uint16_t)((uint8_t)newvalue.at(index))));
+                m_watt = evaluation.sentPower((double)(((uint16_t)((uint8_t)newvalue.at(index + 1)) << 8) |
+                                              (uint16_t)((uint8_t)newvalue.at(index))));
             emit debug(QStringLiteral("Current Watt (2AD2): ") + QString::number(m_watt.value()));
             index += 2;
         }
@@ -842,7 +854,7 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
     } else if (iconsole_elliptical) {
         if (newvalue.length() == 15) {
             Speed = (double)((((uint8_t)newvalue.at(10)) << 8) | ((uint8_t)newvalue.at(9))) / 100.0;
-            Cadence = newvalue.at(6) * cadence_gain + cadence_offset;
+            Cadence = evaluation.sentCadence(newvalue.at(6), newvalue.at(6) * cadence_gain + cadence_offset);
             m_watt = elliptical::watts();
 
             Distance += ((Speed.value() / 3600000.0) *
@@ -1149,6 +1161,7 @@ void ypooelliptical::deviceDiscovered(const QBluetoothDeviceInfo &device) {
                device.address().toString() + ')');
     {
         bluetoothDevice = device;
+        evaluation.enable();
         if(device.name().toUpper().startsWith(QStringLiteral("SCH_590E"))) {
             SCH_590E = true;
             qDebug() << "SCH_590E workaround ON!";

@@ -5,6 +5,8 @@
         <file>fonts/FamiljenGrotesk-Medium.ttf</file>
         <file>fonts/Lexend-ExtraBold.ttf</file>
         <file>qml/Choice.qml</file>
+        <file>qml/EvaluationPage.qml</file>
+        <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
@@ -13,6 +15,7 @@
         <file>qml/LiveFrame.qml</file>
         <file>qml/LiveView.qml</file>
         <file>qml/MetricField.qml</file>
+        <file>qml/MetricPicker.qml</file>
         <file>qml/MobeatzShell.qml</file>
         <file>qml/Question.qml</file>
         <file>qml/Style.qml</file>

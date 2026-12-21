@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_MOBEATZAPP_H
 #define MOBEATZ_MOBEATZAPP_H
 
+#include "evaluationstate.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
 #include "trainingstore.h"
@@ -14,6 +15,7 @@ class bluetooth;
 class MobeatzApp : public QObject {
     Q_OBJECT
     Q_PROPERTY(LiveState *live READ live CONSTANT)
+    Q_PROPERTY(EvaluationState *evaluation READ evaluation CONSTANT)
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
     /** Null in tests without stored trainings. */
     Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
@@ -24,6 +26,7 @@ class MobeatzApp : public QObject {
     explicit MobeatzApp(bluetooth *manager, QObject *parent = nullptr);
 
     LiveState *live() { return &m_live; }
+    EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
     TrainingStore *trainings() { return m_trainings; }
     /** Before the pages are loaded. */
@@ -43,6 +46,7 @@ class MobeatzApp : public QObject {
 
     bluetooth *m_manager;
     LiveState m_live;
+    EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
     TrainingStore *m_trainings = nullptr;
     QTimer m_timer;

@@ -58,9 +58,10 @@ double power(bluetoothdevice &device) {
 } // namespace
 
 // The list of metrics. Based on the tiles of QZ for an elliptical, without buttons and training programs.
+// The first metric of a group names it at the end of its entry, the following ones belong to it.
 const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
     static const QVector<LiveMetricDefinition> definitions{
-        {"power", "Leistung", "Watt", "W", 0, READ(power(device))},
+        {"power", "Leistung", "Watt", "W", 0, READ(power(device)), "Leistung"},
         {"averagePower", "Mittlere Leistung", "Ø Watt", "W", 0, READ(positive(device.wattsMetric().average()))},
         {"maximumPower", "Höchste Leistung", "Max. Watt", "W", 0, READ(positive(device.wattsMetric().max()))},
         {"lapPower", "Mittlere Leistung der Runde", "Ø Watt Runde", "W", 0,
@@ -69,7 +70,7 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
          READ(qIsFinite(power(device)) ? device.wattKg().value() : qQNaN())},
         {"work", "Arbeit", "kJ", "kJ", 0, READ(total(device.jouls()) / 1000)},
 
-        {"heart", "Puls", "Puls", "bpm", 0, READ(heart(device))},
+        {"heart", "Puls", "Puls", "bpm", 0, READ(heart(device)), "Puls"},
         {"averageHeart", "Mittlerer Puls", "Ø Puls", "bpm", 0, READ(positive(device.currentHeart().average()))},
         {"maximumHeart", "Höchster Puls", "Max. Puls", "bpm", 0, READ(positive(device.currentHeart().max()))},
         {"heartZone", "Pulszone", "Pulszone", "", 0, READ(positive(live.zone()))},
@@ -85,7 +86,7 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
                         live.history().average(QStringLiteral("heart"), 30)
                   : qQNaN())},
 
-        {"cadence", "Trittfrequenz", "UPM", "UPM", 0, READ(now(device, device.currentCadence()))},
+        {"cadence", "Trittfrequenz", "UPM", "UPM", 0, READ(now(device, device.currentCadence())), "Tritt und Widerstand"},
         {"averageCadence", "Mittlere Trittfrequenz", "Ø UPM", "UPM", 0,
          READ(positive(device.currentCadence().average()))},
         {"targetCadence", "Vorgegebene Trittfrequenz", "Ziel-UPM", "UPM", 0,
@@ -100,23 +101,23 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
         {"elevation", "Höhengewinn", "Höhenmeter", "m", 0,
          READ(device.currentInclination().updateSequence() > 0 ? device.elevationGain().value() : qQNaN())},
 
-        {"speed", "Tempo", "km/h", "km/h", 1, READ(now(device, device.currentSpeed()))},
+        {"speed", "Tempo", "km/h", "km/h", 1, READ(now(device, device.currentSpeed())), "Tempo und Strecke"},
         {"averageSpeed", "Mittleres Tempo", "Ø km/h", "km/h", 1, READ(positive(device.currentSpeed().average()))},
         {"pace", "Zeit pro Kilometer", "min pro km", "min/km", duration,
          READ(3600 / positive(now(device, device.currentSpeed())))},
         {"distance", "Strecke", "km", "km", 2, READ(total(device.currentDistance()))},
 
-        {"elapsed", "Trainingszeit", "Zeit", "", duration, READ(seconds(device.elapsedTime()))},
+        {"elapsed", "Trainingszeit", "Zeit", "", duration, READ(seconds(device.elapsedTime())), "Zeit"},
         {"moving", "Zeit in Bewegung", "In Bewegung", "", duration, READ(seconds(device.movingTime()))},
         {"lapElapsed", "Zeit der Runde", "Runde", "", duration, READ(seconds(device.lapElapsedTime()))},
 
-        {"calories", "Energie", "kcal", "kcal", 0, READ(total(device.calories()))},
+        {"calories", "Energie", "kcal", "kcal", 0, READ(total(device.calories())), "Energie"},
         {"weightLoss", "Fettverbrennung", "g Fett", "g", 0, READ(positive(device.weightLoss() * 1000))},
         {"mets", "Metabolische Einheiten", "METs", "MET", 1,
          READ(qIsFinite(power(device)) ? now(device, device.currentMETS()) : qQNaN())},
 
         {"coreTemperature", "Körpertemperatur", "Körper °C", "°C", 1,
-         READ(positive(device.CoreBodyTemperature.value()))},
+         READ(positive(device.CoreBodyTemperature.value())), "Körper"},
         {"skinTemperature", "Hauttemperatur", "Haut °C", "°C", 1, READ(positive(device.SkinTemperature.value()))},
         {"heatStrain", "Hitzebelastung", "Hitze", "", 1, READ(positive(device.HeatStrainIndex.value()))},
     };

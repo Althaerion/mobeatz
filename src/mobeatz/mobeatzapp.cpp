@@ -18,6 +18,7 @@ const QString simulating = QStringLiteral("mobeatz/simulating");
 
 MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m_manager(manager) {
     QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
 
     // The app was closed during a simulation: the next start searches for a real trainer
@@ -33,6 +34,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
         m_live.update(device);
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString());
+        m_evaluation.update(device);
         HeartZones::current().applyToQz(); // the settings of QZ may change them
     });
     HeartZones::current().applyToQz();
