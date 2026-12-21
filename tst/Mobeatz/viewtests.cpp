@@ -264,7 +264,7 @@ class MobeatzShellTest : public MobeatzViewTest {
 TEST_F(MobeatzShellTest, StartsASimulatedTrainingAndGoesBackToTheSearch) {
     MobeatzApp app(&manager);
     Page page("MobeatzShell.qml", {{QStringLiteral("app"), QVariant::fromValue(&app)}}, portrait);
-    EXPECT_EQ(QStringLiteral("Kein Trainer verbunden"), page.text("cardTitle"));
+    EXPECT_EQ(QStringLiteral("Trainer wählen"), page.text("pageTitle"));
     EXPECT_FALSE(page["landscapeView"]);
 
     page.click("simulationButton");
@@ -285,8 +285,8 @@ TEST_F(MobeatzShellTest, StartsASimulatedTrainingAndGoesBackToTheSearch) {
     page.click("stopButton");
     EXPECT_EQ(1, stop.count());
     EXPECT_EQ(QStringLiteral("Training beendet"), page.text("cardTitle"));
-    page.click("simulationButton");
-    EXPECT_TRUE(QTest::qWaitFor([&] { return page.text("cardTitle") == QStringLiteral("Kein Trainer verbunden"); }, 2000));
+    page.click("endSimulationButton");
+    EXPECT_TRUE(QTest::qWaitFor([&] { return page["devicesPage"]; }, 2000));
     EXPECT_FALSE(manager.device());
 }
 
@@ -303,10 +303,10 @@ TEST_F(MobeatzShellTest, SearchesForARealTrainerAfterTheAppWasClosedInASimulatio
 TEST_F(MobeatzShellTest, LeavesTheHomePageOfQzReachable) {
     MobeatzApp app(&manager);
     Page page("MobeatzShell.qml", {{QStringLiteral("app"), QVariant::fromValue(&app)}}, landscape);
-    page.click("classicButton");
-    EXPECT_FALSE(page["card"]->isVisible());
+    page.click("openClassicButton");
+    EXPECT_FALSE(page["devicesPage"]);
     page.click("backButton");
-    EXPECT_TRUE(page["card"]->isVisible());
+    EXPECT_TRUE(page["devicesPage"]);
 }
 
 // ---- Pictures to look at, see tools/mobeatz/test.sh shots

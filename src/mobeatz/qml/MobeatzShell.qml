@@ -21,7 +21,16 @@ Item {
     readonly property bool training: connected || (live !== null && live.seconds > 0 && !ended)
     property bool ended: false
     property bool menuOpen: false // asked for while the connection is broken
+    property bool devicesOpen: false // asked for during a training
+    readonly property bool choosing: !classic && (devicesOpen || !training)
+    onConnectedChanged: if (connected) devicesOpen = false
     onRunningChanged: if (running) { ended = false; menuOpen = false }
+
+    Binding {
+        target: shell.app ? shell.app.devices : null
+        property: "open"
+        value: shell.choosing && shell.visible && Qt.application.state === Qt.ApplicationActive
+    }
 
     function endSimulation() {
         ended = false
@@ -43,14 +52,15 @@ Item {
                 reducedMotion: shell.app.reducedMotion
                 insetLeft: shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                onDevicesClicked: shell.devicesOpen = true
                 onPauseClicked: shell.running ? shell.startPauseRequested() : shell.menuOpen = true
             }
         }
 
-        // Before the training, in a pause and without a trainer
+        // Before the training, in a pause and in a break of the connection
         Rectangle {
             anchors.fill: parent
-            visible: !shell.running && (shell.connected || !shell.training || shell.menuOpen)
+            visible: !shell.running && (shell.connected || (shell.training && shell.menuOpen))
             color: shell.training ? "#99100a12" : "transparent"
             MouseArea { anchors.fill: parent; onClicked: shell.menuOpen = false }
 
@@ -69,16 +79,18 @@ Item {
                     Text {
                         objectName: "cardTitle"
                         width: parent.width
-                        text: !shell.connected ? (shell.training ? "Verbindung unterbrochen" : "Kein Trainer verbunden") : shell.ended ? "Training beendet"
+                        text: !shell.connected ? "Verbindung unterbrochen" : shell.ended ? "Training beendet"
                               : shell.live.seconds > 0 ? "Pause" : "Bereit"
                         color: Style.text
                         wrapMode: Text.WordWrap
                         font { family: Style.numberFont; pixelSize: 26 }
                     }
                     Text {
+                        objectName: "cardDevices"
                         width: parent.width
-                        text: !shell.connected ? "Die Suche läuft. Schalte den Trainer ein und tritt kurz an."
-                              : shell.live.simulated ? "Simulierter Trainer" : "Trainer verbunden"
+                        text: shell.live === null ? "" : !shell.connected ? "Mobeatz verbindet sich wieder mit " + (shell.live.trainerName || "dem Trainer") + "."
+                              : shell.live.simulated ? "Simulierter Trainer"
+                              : (shell.live.trainerName || "Trainer") + " · " + (shell.live.pulseSource ? "Puls: " + shell.live.pulseSource : "Kein Puls")
                         color: Style.dimText
                         wrapMode: Text.WordWrap
                         font { family: Style.textFont; pixelSize: 17 }
@@ -99,11 +111,17 @@ Item {
                         onClicked: { shell.ended = true; shell.menuOpen = false; shell.stopRequested() }
                     }
                     FrameButton {
-                        objectName: "simulationButton"
+                        objectName: "endSimulationButton"
                         width: parent.width
-                        visible: !shell.training || (shell.connected && shell.live.simulated && (shell.ended || shell.live.seconds === 0))
-                        text: shell.connected ? "Simulation beenden" : "Training simulieren"
-                        onClicked: shell.connected ? shell.endSimulation() : shell.app.startSimulation()
+                        visible: shell.connected && shell.live.simulated && (shell.ended || shell.live.seconds === 0)
+                        text: "Simulation beenden"
+                        onClicked: shell.endSimulation()
+                    }
+                    FrameButton {
+                        objectName: "cardDevicesButton"
+                        width: parent.width
+                        text: "Trainer und Pulsgurt"
+                        onClicked: shell.devicesOpen = true
                     }
                     FrameButton {
                         objectName: "classicButton"
@@ -114,6 +132,24 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    Loader {
+        objectName: "devicesLoader"
+        anchors.fill: parent
+        active: shell.choosing && shell.app !== null
+        sourceComponent: DevicesPage {
+            objectName: "devicesPage"
+            devices: shell.app.devices
+            connected: shell.connected
+            simulated: shell.connected && shell.live.simulated
+            canClose: shell.training
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onCloseRequested: shell.devicesOpen = false
+            onSimulationRequested: shell.app.startSimulation()
+            onClassicRequested: shell.classic = true
         }
     }
 
