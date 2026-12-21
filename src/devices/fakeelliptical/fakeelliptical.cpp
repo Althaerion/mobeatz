@@ -38,20 +38,15 @@ fakeelliptical::fakeelliptical(bool noWriteResistance, bool noHeartService, bool
 }
 
 void fakeelliptical::update() {
-    QSettings settings;
-    QString heartRateBeltName =
-        settings.value(QZSettings::heart_rate_belt_name, QZSettings::default_heart_rate_belt_name).toString();
-
-    update_metrics(true, watts());
+    const double speedUp = qBound(0.0, QSettings().value(QStringLiteral("mobeatz/simulation_speed"), 1).toDouble(), 100.0);
+    const QDateTime now = QDateTime::currentDateTime();
+    advance(lastRefreshCharacteristicChanged.msecsTo(now) / 1000.0 * speedUp);
+    lastRefreshCharacteristicChanged = now;
 
     if (Cadence.value() > 0) {
         CrankRevs++;
         LastCrankEventTime += (uint16_t)(1024.0 / (((double)(Cadence.value())) / 60.0));
     }
-
-    Distance += ((Speed.value() / (double)3600.0) /
-                 ((double)1000.0 / (double)(lastRefreshCharacteristicChanged.msecsTo(QDateTime::currentDateTime()))));
-    lastRefreshCharacteristicChanged = QDateTime::currentDateTime();
 
     // ******************************************* virtual bike init *************************************
     if (!firstStateChanged && !this->hasVirtualDevice() && !noVirtualDevice
@@ -92,16 +87,6 @@ void fakeelliptical::update() {
     // ********************************************************************************************************
 
     if (!noVirtualDevice) {
-#ifdef Q_OS_ANDROID
-        if (settings.value(QZSettings::ant_heart, QZSettings::default_ant_heart).toBool()) {
-            Heart = (uint8_t)KeepAwakeHelper::heart();
-            debug("Current Heart: " + QString::number(Heart.value()));
-        }
-#endif
-        if (heartRateBeltName.startsWith(QStringLiteral("Disabled"))) {
-            update_hr_from_external();
-        }
-
 #ifdef Q_OS_IOS
 #ifndef IO_UNDER_QT
         bool cadence =
@@ -115,17 +100,46 @@ void fakeelliptical::update() {
 #endif
 #endif
     }
+}
 
-    if (Heart.value()) {
-        static double lastKcal = 0;
-        if (KCal.value() < 0) // if the user pressed stop, the KCAL resets the accumulator
-            lastKcal = abs(KCal.value());
-        KCal = metric::calculateKCalfromHR(Heart.average(), elapsed.value()) + lastKcal;
+void fakeelliptical::advance(double seconds) {
+    simulationTime += seconds;
+    while (simulationTime >= 1) {
+        simulationTime -= 1;
+        simulateSecond();
     }
+}
 
-    if (requestResistance != -1 && requestResistance != currentResistance().value()) {
-        Resistance = requestResistance;
+// Sets what a driver takes from the packets and what elliptical::update_metrics() counts by the real clock
+void fakeelliptical::simulateSecond() {
+    if (requestResistance != -1) {
+        simulation.setResistance(requestResistance);
+        requestResistance = -1;
     }
+    simulation.advance(paused);
+
+    Resistance = simulation.resistance();
+    Cadence = simulation.cadence();
+    Speed = simulation.speed();
+    m_watt = simulation.power();
+    Heart = qRound(simulation.heart());
+    METS = calculateMETS();
+    WattKg = m_watt.value() / QSettings().value(QZSettings::weight, QZSettings::default_weight).toFloat();
+    if (paused)
+        return;
+
+    elapsed += 1;
+    moving += 1;
+    Distance += Speed.value() / 3600.0;
+    m_jouls += m_watt.value();
+    // As QZ does with the pulse, but added up: a new training starts at 0 without a special case
+    KCal += metric::calculateKCalfromHR(Heart.value(), 1);
+    WeightLoss = metric::calculateWeightLoss(KCal.value());
+}
+
+void fakeelliptical::clearStats() {
+    elliptical::clearStats();
+    simulation.restart();
 }
 
 void fakeelliptical::ftmsCharacteristicChanged(const QLowEnergyCharacteristic &characteristic,
