@@ -58,7 +58,7 @@ ensure_image() { # ensure_image <target>: builds the image unless this version o
     git ls-files -z src/android | tar -c --null -T - 2> /dev/null | tar -x -C "$context/android" --strip-components=2
     # MOBEATZ_BUILD_OPTIONS: options for the cache on GitHub, split into words on purpose
     # shellcheck disable=SC2086
-    docker build ${MOBEATZ_BUILD_OPTIONS:-} --target "$target" -t "$image" \
+    docker buildx build ${MOBEATZ_BUILD_OPTIONS:-} --target "$target" -t "$image" \
         --build-arg "${commits[0]}" --build-arg "${commits[1]}" --build-arg "${commits[2]}" "$(native "$context")"
     status=$?
     rm -rf "$context"

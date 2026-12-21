@@ -1,5 +1,6 @@
 #include "screenshot.h"
 
+#include <QDir>
 #include <QFontInfo>
 #include <QTemporaryDir>
 #include <gtest/gtest.h>
@@ -36,11 +37,15 @@ TEST(MobeatzScreenshotTest, ShowsTheStateFilledInCpp) {
 }
 
 TEST(MobeatzScreenshotTest, SavesBothOrientationsUnderTheGivenName) {
-    const QByteArray folderBefore = qgetenv("MOBEATZ_SHOTS");
-    QTemporaryDir folder;
-    qputenv("MOBEATZ_SHOTS", folder.path().toLocal8Bit());
+    // test.sh shots names a folder, the pictures then stay there
+    QTemporaryDir temporary;
+    const bool named = qEnvironmentVariableIsSet("MOBEATZ_SHOTS");
+    if (!named)
+        qputenv("MOBEATZ_SHOTS", temporary.path().toLocal8Bit());
+    const QDir folder(qEnvironmentVariable("MOBEATZ_SHOTS"));
     const bool saved = Screenshot().save(page, QStringLiteral("probe"));
-    folderBefore.isNull() ? qunsetenv("MOBEATZ_SHOTS") : qputenv("MOBEATZ_SHOTS", folderBefore);
+    if (!named)
+        qunsetenv("MOBEATZ_SHOTS");
 
     EXPECT_TRUE(saved);
     EXPECT_EQ(QSize(2856, 1280), QImage(folder.filePath(QStringLiteral("probe-quer.png"))).size());
