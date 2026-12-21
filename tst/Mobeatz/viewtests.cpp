@@ -1,0 +1,321 @@
+#include "Tools/testsettings.h"
+#include "devices/bluetooth.h"
+#include "devices/fakeelliptical/fakeelliptical.h"
+#include "mobeatzapp.h"
+#include "screenshot.h"
+#include "statictrainer.h"
+
+#include <QElapsedTimer>
+#include <QQmlComponent>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSignalSpy>
+#include <QTest>
+#include <gtest/gtest.h>
+
+namespace {
+
+const QSize landscape(952, 427), portrait(427, 952);
+
+// Also finds items that a Repeater or Loader has created
+QQuickItem *find(QQuickItem *parent, const QString &name) {
+    if (!parent || parent->objectName() == name)
+        return parent;
+    for (QQuickItem *child : parent->childItems()) {
+        if (QQuickItem *found = find(child, name))
+            return found;
+    }
+    return nullptr;
+}
+
+QString textOf(QQuickItem *page, const char *name) {
+    QQuickItem *item = find(page, QLatin1String(name));
+    return item ? item->property("text").toString() : QStringLiteral("not found");
+}
+
+/** A page of Mobeatz in a window. */
+class Page {
+  public:
+    Page(const char *file, const QVariantMap &properties, const QSize &size) {
+        QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/mobeatz/qml/") + QLatin1String(file)));
+        item.reset(component.isReady() ? qobject_cast<QQuickItem *>(component.createWithInitialProperties(properties)) : nullptr);
+        if (!item) {
+            qFatal("%s", qPrintable(component.errorString()));
+        }
+        window.resize(size);
+        item->setParentItem(window.contentItem());
+        item->setSize(size);
+        window.show();
+        EXPECT_TRUE(QTest::qWaitForWindowExposed(&window));
+    }
+    QQuickItem *operator[](const char *name) const { return find(item.data(), QLatin1String(name)); }
+    QString text(const char *name) const { return textOf(item.data(), name); }
+    void click(const char *name) {
+        QQuickItem *target = (*this)[name];
+        ASSERT_TRUE(target && target->isVisible()) << name;
+        const QPointF center = target->mapToScene(QPointF(target->width() / 2, target->height() / 2));
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
+    }
+
+    QQmlEngine engine;
+    QQuickWindow window;
+    QScopedPointer<QQuickItem> item;
+};
+
+} // namespace
+
+class MobeatzViewTest : public testing::Test {
+  protected:
+    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzView")};
+    LiveState live;
+    MobeatzViewTest() {
+        settings.qsettings.clear();
+        settings.qsettings.sync();
+        settings.activate();
+    }
+    QVariantMap properties() { return {{QStringLiteral("live"), QVariant::fromValue(&live)}}; }
+    void train(fakeelliptical &device, int seconds) {
+        for (int i = 0; i < seconds; i++) {
+            device.advance(1);
+            live.update(&device);
+        }
+    }
+};
+
+TEST_F(MobeatzViewTest, LandscapeShowsTheValuesOfTheLiveState) {
+    fakeelliptical device(false, false, true);
+    train(device, 400);
+    Page page("LiveFrame.qml", properties(), landscape);
+    EXPECT_EQ(QStringLiteral("6:40"), page.text("fieldTime"));
+    EXPECT_EQ(live.metric(QStringLiteral("power"))->text(), page.text("fieldMain"));
+    EXPECT_EQ(live.metric(QStringLiteral("heart"))->text(), page.text("sunPulse"));
+    EXPECT_EQ(live.metric(QStringLiteral("cadence"))->text(), page.text("field0"));
+    EXPECT_EQ(QStringLiteral("14"), page.text("field1"));
+    EXPECT_EQ(live.zoneName(), page.text("zoneName"));
+    EXPECT_EQ(QStringLiteral("Simuliert"), page.text("badge"));
+}
+
+TEST_F(MobeatzViewTest, LandscapeShowsMissingValuesAsMissing) {
+    StaticTrainer trainer(qQNaN(), qQNaN(), qQNaN(), 7);
+    live.update(&trainer);
+    Page page("LiveFrame.qml", properties(), portrait);
+    EXPECT_EQ(QStringLiteral("–"), page.text("fieldMain"));
+    EXPECT_EQ(QStringLiteral("–"), page.text("sunPulse"));
+    EXPECT_EQ(QStringLiteral("kein Puls"), page.text("zoneName"));
+    EXPECT_EQ(QStringLiteral("7"), page.text("field1"));
+    EXPECT_EQ(QString(), page.text("badge"));
+
+    trainer.online = false;
+    live.update(&trainer);
+    EXPECT_EQ(QStringLiteral("–"), page.text("field1"));
+    EXPECT_EQ(QStringLiteral("Keine Verbindung"), page.text("badge"));
+}
+
+TEST_F(MobeatzViewTest, LandscapeKeepsItsPartsApart) {
+    const QStringList names{QStringLiteral("fieldTime"), QStringLiteral("fieldMain"), QStringLiteral("field0"),
+                            QStringLiteral("field1"),    QStringLiteral("field2"),    QStringLiteral("sun"),
+                            QStringLiteral("controls")};
+    // power, heart, cadence, resistance with one to three digits, the heart from the lowest to the highest place
+    for (const QVector<double> &v : {QVector<double>{5, 5, 5, 5}, {45, 95, 45, 45}, {999, 230, 188, 100}}) {
+        for (const QSize &size : {landscape, portrait}) {
+            LiveState state;
+            StaticTrainer trainer(v.at(0), v.at(1), v.at(2), v.at(3));
+            trainer.setProperty(LiveState::simulatedProperty, true);
+            trainer.setSeconds(35999); // 9:59:59
+            state.update(&trainer);
+            Page page("LiveFrame.qml", {{QStringLiteral("live"), QVariant::fromValue(&state)}}, size);
+            QTest::qWait(50);
+            const QRectF all(QPointF(0, 0), size);
+            QVector<QRectF> boxes;
+            for (const QString &name : names) {
+                QQuickItem *item = find(page.item.data(), name);
+                ASSERT_TRUE(item) << qPrintable(name);
+                const QRectF box = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+                EXPECT_TRUE(all.contains(box)) << qPrintable(name) << " of " << size.width();
+                for (int i = 0; i < boxes.size(); i++)
+                    EXPECT_FALSE(boxes.at(i).intersects(box))
+                        << qPrintable(name) << " over " << qPrintable(names.at(i)) << ", power " << v.at(0)
+                        << ", width " << size.width();
+                boxes.append(box);
+                if (QQuickItem *number = find(item, QStringLiteral("number")))
+                    EXPECT_LE(number->property("contentWidth").toReal(), item->width()) << qPrintable(name);
+            }
+        }
+    }
+}
+
+TEST_F(MobeatzViewTest, TimeWindowGoesThroughItsChoicesAndIsRemembered) {
+    {
+        Page page("LiveFrame.qml", properties(), landscape);
+        EXPECT_EQ(QStringLiteral("5 min"), page.text("timeWindowButton"));
+        QStringList seen;
+        for (int i = 0; i < 3; i++) {
+            page.click("timeWindowButton");
+            seen << page.text("timeWindowButton");
+        }
+        EXPECT_EQ(QStringList({QStringLiteral("15 min"), QStringLiteral("Alles"), QStringLiteral("1 min")}), seen);
+        page.click("timeWindowButton"); // 5
+        page.click("timeWindowButton"); // 15
+    }
+    Page again("LiveFrame.qml", properties(), landscape);
+    EXPECT_EQ(QStringLiteral("15 min"), again.text("timeWindowButton"));
+}
+
+TEST_F(MobeatzViewTest, StartsWithTheLastView) {
+    QVariantMap two = properties();
+    const auto view = [](const char *id) {
+        return QVariantMap{{QStringLiteral("id"), QLatin1String(id)},
+                           {QStringLiteral("name"), QLatin1String(id)},
+                           {QStringLiteral("source"), QStringLiteral("LandscapeView.qml")}};
+    };
+    two.insert(QStringLiteral("views"), QVariantList{view("landscape"), view("other")});
+    {
+        Page page("LiveFrame.qml", two, landscape);
+        EXPECT_EQ(QStringLiteral("landscape"), page.item->property("currentView").toString());
+        // Wipe to the left
+        QTest::mousePress(&page.window, Qt::LeftButton, Qt::NoModifier, QPoint(700, 200));
+        for (int x = 680; x >= 100; x -= 20) {
+            QTest::mouseMove(&page.window, QPoint(x, 200));
+            QTest::qWait(8);
+        }
+        QTest::mouseRelease(&page.window, Qt::LeftButton, Qt::NoModifier, QPoint(100, 200));
+        EXPECT_TRUE(QTest::qWaitFor([&] { return page.item->property("currentView") == QStringLiteral("other"); }, 3000));
+        QTest::qWait(600);
+    }
+    Page again("LiveFrame.qml", two, landscape);
+    EXPECT_EQ(QStringLiteral("other"), again.item->property("currentView").toString());
+    EXPECT_TRUE(again["landscapeView"]);
+}
+
+TEST_F(MobeatzViewTest, FallsBackToTheFirstViewWhenTheLastOneIsUnknown) {
+    settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QStringLiteral("gone"));
+    settings.qsettings.sync();
+    Page page("LiveFrame.qml", properties(), landscape);
+    EXPECT_EQ(QStringLiteral("landscape"), page.item->property("currentView").toString());
+    EXPECT_TRUE(page["landscapeView"]);
+}
+
+TEST_F(MobeatzViewTest, GlidesAndBeatsUnlessMotionIsReduced) {
+    for (const bool reduced : {false, true}) {
+        LiveState state;
+        fakeelliptical device(false, false, true);
+        for (int i = 0; i < 300; i++) {
+            device.advance(1);
+            state.update(&device);
+        }
+        Page page("LiveFrame.qml",
+                  {{QStringLiteral("live"), QVariant::fromValue(&state)}, {QStringLiteral("reducedMotion"), reduced}},
+                  landscape);
+        QTest::qWait(1000);
+        device.advance(1);
+        state.update(&device);
+        double beat = 0;
+        bool between = false;
+        for (int i = 0; i < 60; i++) {
+            QTest::qWait(15);
+            beat = qMax(beat, page["heartBeat"]->property("beat").toDouble());
+            const double shown = page["landscapeView"]->property("shownSeconds").toDouble();
+            between = between || (shown > 300.05 && shown < 300.95);
+        }
+        EXPECT_EQ(!reduced, beat > 0.5);
+        EXPECT_EQ(!reduced, between);
+        EXPECT_TRUE(QTest::qWaitFor([&] { return page["landscapeView"]->property("shownSeconds").toDouble() == state.seconds(); }, 2000));
+    }
+}
+
+// ---- Start page
+
+class MobeatzShellTest : public MobeatzViewTest {
+  protected:
+    bluetooth manager{false, QString(), true, true, 200, true, false, 4, 1.0, false};
+    MobeatzShellTest() { manager.homeformLoaded = true; }
+};
+
+TEST_F(MobeatzShellTest, StartsASimulatedTrainingAndGoesBackToTheSearch) {
+    MobeatzApp app(&manager);
+    Page page("MobeatzShell.qml", {{QStringLiteral("app"), QVariant::fromValue(&app)}}, portrait);
+    EXPECT_EQ(QStringLiteral("Kein Trainer verbunden"), page.text("cardTitle"));
+    EXPECT_FALSE(page["landscapeView"]);
+
+    page.click("simulationButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 2; }, 5000));
+    EXPECT_TRUE(app.live()->simulated());
+    EXPECT_TRUE(page["landscapeView"]);
+    EXPECT_FALSE(page["card"]->isVisible());
+
+    QSignalSpy startPause(page.item.data(), SIGNAL(startPauseRequested())), stop(page.item.data(), SIGNAL(stopRequested()));
+    page.click("pauseButton");
+    EXPECT_EQ(1, startPause.count());
+    manager.device()->setPaused(true); // what homeform does then
+    EXPECT_TRUE(QTest::qWaitFor([&] { return page["card"]->isVisible(); }, 2000));
+    EXPECT_EQ(QStringLiteral("Pause"), page.text("cardTitle"));
+    page.click("startButton");
+    EXPECT_EQ(2, startPause.count());
+
+    page.click("stopButton");
+    EXPECT_EQ(1, stop.count());
+    EXPECT_EQ(QStringLiteral("Training beendet"), page.text("cardTitle"));
+    page.click("simulationButton");
+    EXPECT_TRUE(QTest::qWaitFor([&] { return page.text("cardTitle") == QStringLiteral("Kein Trainer verbunden"); }, 2000));
+    EXPECT_FALSE(manager.device());
+}
+
+TEST_F(MobeatzShellTest, SearchesForARealTrainerAfterTheAppWasClosedInASimulation) {
+    {
+        MobeatzApp app(&manager);
+        app.startSimulation();
+        EXPECT_TRUE(QSettings().value(QZSettings::fakedevice_elliptical).toBool());
+    }
+    MobeatzApp next(&manager);
+    EXPECT_FALSE(QSettings().value(QZSettings::fakedevice_elliptical).toBool());
+}
+
+TEST_F(MobeatzShellTest, LeavesTheHomePageOfQzReachable) {
+    MobeatzApp app(&manager);
+    Page page("MobeatzShell.qml", {{QStringLiteral("app"), QVariant::fromValue(&app)}}, landscape);
+    page.click("classicButton");
+    EXPECT_FALSE(page["card"]->isVisible());
+    page.click("backButton");
+    EXPECT_TRUE(page["card"]->isVisible());
+}
+
+// ---- Pictures to look at, see tools/mobeatz/test.sh shots
+
+TEST_F(MobeatzViewTest, ScreenshotsOfLandscape) {
+    // name, seconds of the simulation, time window
+    const QVector<std::tuple<const char *, int, int>> pictures{
+        {"landschaft-start", 25, 300},       {"landschaft-intervall-5min", 655, 300},
+        {"landschaft-intervall-1min", 655, 60}, {"landschaft-erholung-15min", 1125, 900},
+        {"landschaft-2h-alles", 7200, 0}};
+    for (const auto &[name, seconds, window] : pictures) {
+        LiveState state;
+        fakeelliptical device(false, false, true);
+        for (int i = 0; i < seconds; i++) {
+            device.advance(1);
+            state.update(&device);
+        }
+        QSettings().setValue(QStringLiteral("mobeatz/time_window"), window);
+        EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")), QLatin1String(name),
+                                      {{QStringLiteral("live"), QVariant::fromValue(&state)}}));
+    }
+    StaticTrainer missing(qQNaN(), qQNaN(), 62, qQNaN()), high(888, 188, 188, 72);
+    high.setSeconds(4000);
+    live.update(&missing);
+    EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")),
+                                  QStringLiteral("landschaft-fehlende-werte"), properties()));
+    live.update(&high);
+    EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")),
+                                  QStringLiteral("landschaft-dreistellig-maximum"), properties()));
+}
+
+TEST_F(MobeatzShellTest, ScreenshotsOfTheStartPage) {
+    MobeatzApp app(&manager);
+    const QUrl shell(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml"));
+    const QVariantMap properties{{QStringLiteral("app"), QVariant::fromValue(&app)}};
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("start-ohne-trainer"), properties));
+    app.startSimulation();
+    ASSERT_TRUE(manager.device());
+    static_cast<fakeelliptical *>(manager.device())->advance(500);
+    manager.device()->setPaused(true);
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("start-pause"), properties));
+}

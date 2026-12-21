@@ -1,0 +1,41 @@
+#ifndef MOBEATZ_MOBEATZAPP_H
+#define MOBEATZ_MOBEATZAPP_H
+
+#include "livestate.h"
+
+#include <QObject>
+#include <QTimer>
+
+class bluetooth;
+
+/** What the pages of Mobeatz get from the app, in QML the context property "mobeatz". */
+class MobeatzApp : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(LiveState *live READ live CONSTANT)
+    /** Animations are switched off in the settings of the phone. */
+    Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
+
+  public:
+    explicit MobeatzApp(bluetooth *manager, QObject *parent = nullptr);
+
+    LiveState *live() { return &m_live; }
+    bool reducedMotion() const { return m_reducedMotion; }
+
+    /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
+    Q_INVOKABLE void startSimulation();
+    Q_INVOKABLE void stopSimulation();
+
+  signals:
+    void reducedMotionChanged();
+
+  private:
+    void readReducedMotion();
+    void keepScreenOn();
+
+    bluetooth *m_manager;
+    LiveState m_live;
+    QTimer m_timer;
+    bool m_reducedMotion = false;
+};
+
+#endif // MOBEATZ_MOBEATZAPP_H

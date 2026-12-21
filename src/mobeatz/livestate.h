@@ -52,6 +52,8 @@ class LiveState : public QObject {
 
     /** Reads the device, null without one. Called some times a second by MobeatzApp. */
     void update(bluetoothdevice *device);
+    /** Forgets the training. A new one on the same device does that by itself. */
+    void clear();
 
   signals:
     void statusChanged();

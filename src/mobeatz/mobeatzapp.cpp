@@ -1,0 +1,97 @@
+#include "mobeatzapp.h"
+
+#include "devices/bluetooth.h"
+#include "qzsettings.h"
+
+#include <QGuiApplication>
+#include <QQmlEngine>
+#include <QSettings>
+#ifdef Q_OS_ANDROID
+#include <QAndroidJniEnvironment>
+#include <QtAndroid>
+#endif
+
+namespace {
+// Set while the simulator was switched on here and not in the settings of QZ
+const QString simulating = QStringLiteral("mobeatz/simulating");
+} // namespace
+
+MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m_manager(manager) {
+    QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
+
+    // The app was closed during a simulation: the next start searches for a real trainer
+    QSettings settings;
+    if (settings.value(simulating).toBool()) {
+        settings.remove(simulating);
+        settings.setValue(QZSettings::fakedevice_elliptical, false);
+    }
+
+    // More than once a second: no second is lost by jitter, and a pause or a break shows at once
+    connect(&m_timer, &QTimer::timeout, this, [this] { m_live.update(m_manager->device()); });
+    m_timer.start(200);
+
+    connect(&m_live, &LiveState::statusChanged, this, &MobeatzApp::keepScreenOn);
+
+    readReducedMotion();
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive)
+            readReducedMotion();
+    });
+}
+
+void MobeatzApp::startSimulation() {
+    QSettings settings;
+    settings.setValue(simulating, true);
+    settings.setValue(QZSettings::fakedevice_elliptical, true);
+    m_manager->restart();
+    m_live.clear();
+    // QZ creates its simulated devices for any found device, an empty one is enough
+    m_manager->deviceDiscovered(QBluetoothDeviceInfo());
+}
+
+void MobeatzApp::stopSimulation() {
+    QSettings settings;
+    settings.remove(simulating);
+    settings.setValue(QZSettings::fakedevice_elliptical, false);
+    m_manager->restart();
+    m_live.clear();
+}
+
+void MobeatzApp::readReducedMotion() {
+#ifdef Q_OS_ANDROID
+    // "Remove animations" in the accessibility settings of Android sets this scale to 0
+    const QAndroidJniObject resolver =
+        QtAndroid::androidContext().callObjectMethod("getContentResolver", "()Landroid/content/ContentResolver;");
+    const QAndroidJniObject name = QAndroidJniObject::fromString(QStringLiteral("animator_duration_scale"));
+    const float scale = QAndroidJniObject::callStaticMethod<jfloat>(
+        "android/provider/Settings$Global", "getFloat", "(Landroid/content/ContentResolver;Ljava/lang/String;F)F",
+        resolver.object(), name.object<jstring>(), 1.0f);
+    QAndroidJniEnvironment environment;
+    if (environment->ExceptionCheck())
+        environment->ExceptionClear();
+    if (m_reducedMotion != (scale == 0)) {
+        m_reducedMotion = scale == 0;
+        emit reducedMotionChanged();
+    }
+#endif
+}
+
+// QZ keeps the screen on all the time, unless that is switched off (android_wakelock). Mobeatz then still does it
+// during a training.
+void MobeatzApp::keepScreenOn() {
+#ifdef Q_OS_ANDROID
+    if (QSettings().value(QZSettings::android_wakelock, QZSettings::default_android_wakelock).toBool())
+        return;
+    const bool on = m_live.running();
+    QtAndroid::runOnAndroidThread([on] {
+        const QAndroidJniObject window =
+            QtAndroid::androidActivity().callObjectMethod("getWindow", "()Landroid/view/Window;");
+        constexpr jint flagKeepScreenOn = 128;
+        if (window.isValid())
+            window.callMethod<void>(on ? "addFlags" : "clearFlags", "(I)V", flagKeepScreenOn);
+        QAndroidJniEnvironment environment;
+        if (environment->ExceptionCheck())
+            environment->ExceptionClear();
+    });
+#endif
+}

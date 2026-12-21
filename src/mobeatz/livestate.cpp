@@ -9,6 +9,7 @@ const QStringList courses{QStringLiteral("power"), QStringLiteral("heart"), QStr
 } // namespace
 
 LiveState::LiveState(QObject *parent) : QObject(parent) {
+    qRegisterMetaType<LiveMetric *>(); // else QML gets undefined from metric()
     for (const LiveMetricDefinition &definition : liveMetricDefinitions())
         m_metrics.append(new LiveMetric(definition, this));
 }
@@ -82,4 +83,10 @@ void LiveState::update(bluetoothdevice *device) {
         emit zoneChanged();
     if (secondsAreNew)
         emit secondsChanged();
+}
+
+void LiveState::clear() {
+    m_history.clear();
+    m_seconds = 0;
+    emit secondsChanged();
 }
