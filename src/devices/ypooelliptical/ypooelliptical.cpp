@@ -80,7 +80,14 @@ void ypooelliptical::forceInclination(double inclination) {
 
 void ypooelliptical::forceResistance(resistance_t requestResistance) {
 
-    if(E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || MX_AS || FTMS || SOLE_E25 || TRUE_ELLIPTICAL) {
+    if (MX_AS) {
+        // Tenths in 16 bit: from level 26 on they do not fit into the one byte below (docs/specs/FTMS_v1.0.pdf)
+        const uint16_t tenths = requestResistance * 10;
+        uint8_t write[] = {FTMS_SET_TARGET_RESISTANCE_LEVEL, static_cast<uint8_t>(tenths & 0xFF),
+                           static_cast<uint8_t>(tenths >> 8)};
+        writeCharacteristic(&gattFTMSWriteCharControlPointId, gattFTMSService, write, sizeof(write),
+                            QStringLiteral("forceResistance ") + QString::number(requestResistance));
+    } else if(E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || FTMS || SOLE_E25 || TRUE_ELLIPTICAL) {
         uint8_t write[] = {FTMS_SET_TARGET_RESISTANCE_LEVEL, 0x00};
         write[1] = ((uint16_t)requestResistance * 10) & 0xFF;
         writeCharacteristic(&gattFTMSWriteCharControlPointId, gattFTMSService, write, sizeof(write),

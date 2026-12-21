@@ -43,3 +43,27 @@ TEST_F(MobeatzResistanceTest, KeepsTheCommandOfTheCustomProtocol) {
 }
 
 } // namespace
+
+namespace {
+
+class MobeatzMatrixResistanceTest : public MobeatzResistanceTest {
+  protected:
+    RecordingElliptical matrix;
+
+    void SetUp() override {
+        MobeatzResistanceTest::SetUp();
+        TreadmillHeartRateTestAccess::selectMatrix(matrix);
+    }
+};
+
+// Above 25 the level in tenths does not fit into one byte.
+TEST_F(MobeatzMatrixResistanceTest, SendsLevel26InFull) { EXPECT_EQ("04 04 01", sent(matrix, 26)); }
+
+// 72 is the highest level the driver asks for while the trainer reports no range.
+TEST_F(MobeatzMatrixResistanceTest, SendsEveryLevelAsSixteenBitTenths) {
+    EXPECT_EQ("04 0a 00", sent(matrix, 1));
+    EXPECT_EQ("04 fa 00", sent(matrix, 25));
+    EXPECT_EQ("04 d0 02", sent(matrix, 72));
+}
+
+} // namespace
