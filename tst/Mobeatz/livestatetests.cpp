@@ -2,6 +2,7 @@
 #include "devices/fakeelliptical/fakeelliptical.h"
 #include "driveraccess.h"
 #include "livestate.h"
+#include "statictrainer.h"
 
 #include <QSet>
 #include <QSignalSpy>
@@ -180,4 +181,60 @@ TEST_F(MobeatzLiveStateTest, ReportsAMetricOnlyWhenItChanges) {
     live.update(&device);
     EXPECT_EQ(0, resistance.count());
     EXPECT_EQ(1, elapsed.count());
+}
+
+TEST_F(MobeatzLiveStateTest, CountsTheTimeInEveryZoneWithAPulse) {
+    // Without own values: limits 92, 110, 129, 147, 166
+    StaticTrainer trainer(100, 80, 60, 10);
+    const auto at = [&](int seconds, int heart) {
+        trainer.setSeconds(seconds);
+        trainer.heartRate(heart);
+        live.update(&trainer);
+    };
+    live.update(&trainer);
+    EXPECT_EQ(QStringLiteral("0:00"), text("zoneTime1"));
+    for (int i = 1; i <= 3; i++)
+        at(i, 80); // below the first limit, counts as zone 1
+    for (int i = 4; i <= 5; i++)
+        at(i, 100);
+    for (int i = 6; i <= 9; i++)
+        at(i, 130);
+    at(10, 0); // without a pulse
+    at(18, 170); // a late update
+    at(100, 150); // a break that long counts for no zone
+    at(101, 150);
+    EXPECT_EQ(QStringLiteral("0:05"), text("zoneTime1"));
+    EXPECT_EQ(QStringLiteral("0:00"), text("zoneTime2"));
+    EXPECT_EQ(QStringLiteral("0:04"), text("zoneTime3"));
+    EXPECT_EQ(QStringLiteral("0:01"), text("zoneTime4"));
+    EXPECT_EQ(QStringLiteral("0:08"), text("zoneTime5"));
+    EXPECT_EQ(5, live.zoneSeconds(1));
+
+    at(1, 150); // a new training
+    EXPECT_EQ(0, live.zoneSeconds(1));
+    EXPECT_EQ(0, live.zoneSeconds(3));
+}
+
+TEST_F(MobeatzLiveStateTest, CountsNoZoneTimeInAPause) {
+    fakeelliptical device(false, false, true);
+    const auto total = [&] {
+        int sum = 0;
+        for (int zone = 1; zone <= 5; zone++)
+            sum += live.zoneSeconds(zone);
+        return sum;
+    };
+    const auto train = [&](int seconds) {
+        for (int i = 0; i < seconds; i++) {
+            device.advance(1);
+            live.update(&device);
+        }
+    };
+    train(60);
+    EXPECT_EQ(60, total());
+    device.setPaused(true);
+    train(30);
+    EXPECT_EQ(60, total());
+    device.setPaused(false);
+    train(10);
+    EXPECT_EQ(70, total());
 }

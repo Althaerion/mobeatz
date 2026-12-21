@@ -2,6 +2,8 @@
 
 #include "devices/bluetoothdevice.h"
 
+#include <algorithm>
+
 namespace {
 // The metrics with a course over time
 const QStringList courses{QStringLiteral("power"), QStringLiteral("heart"), QStringLiteral("cadence"),
@@ -56,8 +58,11 @@ void LiveState::update(bluetoothdevice *device) {
     // The course first and the zone next: other metrics are derived from them
     bool secondsAreNew = false;
     const int seconds = device ? QTime(0, 0).msecsTo(device->elapsedTime()) / 1000 : m_seconds;
-    if (seconds < m_seconds) // a new training
+    if (seconds < m_seconds) { // a new training
         m_history.clear();
+        std::fill_n(m_zoneSeconds, 5, 0);
+    }
+    const int passed = seconds - m_seconds;
     if (seconds != m_seconds || (running && m_history.seconds() == 0)) {
         QHash<QString, double> values;
         for (const QString &id : courses) {
@@ -74,6 +79,9 @@ void LiveState::update(bluetoothdevice *device) {
     const int zone = m_zones.zoneOf(heart->value());
     const bool zoneIsNew = zone != m_zone;
     m_zone = zone;
+    // The time of the device stands still in a pause
+    if (zone > 0 && passed > 0 && passed <= LiveHistory::maximumDelay)
+        m_zoneSeconds[zone - 1] += passed;
 
     for (QObject *object : m_metrics)
         static_cast<LiveMetric *>(object)->update(*this, device);
@@ -88,5 +96,6 @@ void LiveState::update(bluetoothdevice *device) {
 void LiveState::clear() {
     m_history.clear();
     m_seconds = 0;
+    std::fill_n(m_zoneSeconds, 5, 0);
     emit secondsChanged();
 }
