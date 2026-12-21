@@ -1,0 +1,236 @@
+#include "Tools/testsettings.h"
+#include "driveraccess.h"
+#include "driverdatetime.h"
+#include "qzsettings.h"
+#include "rawrecorder.h"
+#include "rawrecording.h"
+#include "treadmillaccess.h"
+
+#include <QBluetoothAddress>
+#include <QCoreApplication>
+#include <QDir>
+#include <QJsonDocument>
+#include <QLowEnergyController>
+#include <QScopedPointer>
+#include <QTemporaryDir>
+#include <gtest/gtest.h>
+
+namespace {
+
+const qint64 startTime = 1750000000000;
+const QBluetoothUuid crossTrainerData((quint16)0x2ACE);
+const QBluetoothUuid controlPoint((quint16)0x2AD9);
+
+// Speed 8.00 km/h, 110 steps/min, resistance 12, 148 W, 131 bpm. Made up, as all data in these tests.
+const QByteArray packet = QByteArray::fromHex("88 09 00 20 03 6e 00 6e 00 0c 00 94 00 83 00");
+
+class MobeatzRawRecordingTest : public testing::Test {
+  protected:
+    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzRawRecording")};
+    QTemporaryDir folder;
+    qint64 now = startTime;
+
+    void SetUp() override {
+        settings.qsettings.clear();
+        settings.activate();
+        DriverDateTime::setReplayTime(now);
+        RawRecorder::setFolder(folder.path());
+    }
+    void TearDown() override {
+        RawRecorder::setFolder(QString());
+        DriverDateTime::setReplayTime(0);
+    }
+
+    void wait(qint64 ms) { DriverDateTime::setReplayTime(now += ms); }
+
+    static void connectAs(bluetoothdevice &device, const QString &name) {
+        device.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(QStringLiteral("11:22:33:AB:CD:EF")), name, 0);
+    }
+
+    QStringList files() {
+        RawRecorder::waitForWrites();
+        return QDir(folder.path()).entryList(QDir::Files, QDir::Name);
+    }
+    RawRecording read(int index = 0) { return RawRecording::read(folder.filePath(files().value(index))); }
+
+    static QList<RawEvent> events(const RawRecording &recording, RawEvent::Type type) {
+        QList<RawEvent> found;
+        for (const RawEvent &event : recording.events)
+            if (event.type == type)
+                found.append(event);
+        return found;
+    }
+};
+
+TEST_F(MobeatzRawRecordingTest, KeepsTimeCharacteristicAndBytesOfEveryPacket) {
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        wait(700);
+        TreadmillHeartRateTestAccess::feed(device, packet);
+        wait(1003);
+        TreadmillHeartRateTestAccess::feed(device, packet.left(9));
+    }
+
+    const QList<RawEvent> packets = events(read(), RawEvent::Packet);
+    ASSERT_EQ(2, packets.size());
+    EXPECT_EQ(700, packets.at(0).ms);
+    EXPECT_EQ(crossTrainerData, packets.at(0).characteristic);
+    EXPECT_EQ(packet, packets.at(0).data);
+    EXPECT_EQ(1703, packets.at(1).ms);
+    EXPECT_EQ(packet.left(9), packets.at(1).data);
+}
+
+TEST_F(MobeatzRawRecordingTest, LosesOnlyTheLastSecondsInACrash) {
+    ypooelliptical device;
+    connectAs(device, QStringLiteral("MX-AS 1"));
+    TreadmillHeartRateTestAccess::selectMatrix(device);
+    for (int second = 1; second <= 60; ++second) {
+        wait(1000);
+        TreadmillHeartRateTestAccess::feed(device, packet);
+    }
+
+    // The driver is still there, as it is when the app is killed: what is in the file now is what remains
+    const RawRecording recording = read();
+    ASSERT_TRUE(recording.isValid());
+    ASSERT_FALSE(recording.events.isEmpty());
+    EXPECT_GE(recording.events.constLast().ms, 55000);
+}
+
+TEST_F(MobeatzRawRecordingTest, ReadsAFileWhoseLastBlockIsCutOff) {
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        for (int second = 1; second <= 60; ++second) {
+            wait(1000);
+            TreadmillHeartRateTestAccess::feed(device, packet);
+        }
+    }
+    const int complete = read().events.size();
+    QFile file(folder.filePath(files().value(0)));
+    ASSERT_TRUE(file.resize(file.size() - 1));
+
+    EXPECT_EQ(60, complete);
+    EXPECT_GE(read().events.size(), 54);
+    EXPECT_LT(read().events.size(), 60);
+}
+
+// A service with an FTMS control point that accepts writes. It belongs to a controller in the peripheral role: one that
+// is connected to a trainer needs a trainer.
+class ControlPoint {
+  public:
+    QScopedPointer<QLowEnergyController> controller{QLowEnergyController::createPeripheral()};
+    QScopedPointer<QLowEnergyService> service;
+
+    ControlPoint() {
+        QLowEnergyCharacteristicData characteristic;
+        characteristic.setUuid(controlPoint);
+        characteristic.setProperties(QLowEnergyCharacteristic::Write | QLowEnergyCharacteristic::Indicate);
+        characteristic.setValue(QByteArray(1, 0));
+        QLowEnergyServiceData data;
+        data.setType(QLowEnergyServiceData::ServiceTypePrimary);
+        data.setUuid(QBluetoothUuid((quint16)0x1826));
+        data.addCharacteristic(characteristic);
+        service.reset(controller->addService(data));
+    }
+};
+
+TEST_F(MobeatzRawRecordingTest, KeepsCommandsToTheEllipticalAsSent) {
+    ControlPoint trainer;
+    ASSERT_TRUE(trainer.service);
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        TreadmillHeartRateTestAccess::feed(device, packet);
+        TreadmillHeartRateTestAccess::forceResistance(device, 7); // no connection: nothing is sent
+        TreadmillHeartRateTestAccess::setControlPoint(device, trainer.service.data());
+        wait(2000);
+        TreadmillHeartRateTestAccess::forceResistance(device, 12);
+    }
+
+    const QList<RawEvent> commands = events(read(), RawEvent::Command);
+    ASSERT_EQ(1, commands.size());
+    EXPECT_EQ(2000, commands.at(0).ms);
+    EXPECT_EQ(controlPoint, commands.at(0).characteristic);
+    EXPECT_EQ("04 78", commands.at(0).data.left(2).toHex(' '));
+}
+
+TEST_F(MobeatzRawRecordingTest, KeepsPacketsAndCommandsOfAnEllipticalConnectedAsATreadmill) {
+    ControlPoint trainer;
+    ASSERT_TRUE(trainer.service);
+    {
+        horizontreadmill device(false, false);
+        connectAs(device, QStringLiteral("Trainer"));
+        HorizonTreadmillHeartRateTestAccess::feed(device, packet);
+        HorizonTreadmillHeartRateTestAccess::setControlPoint(device, trainer.service.data());
+        wait(2000);
+        device.forceSpeed(8.5);
+    }
+
+    const RawRecording recording = read();
+    EXPECT_EQ("horizontreadmill", recording.header[QStringLiteral("driver")].toString().toStdString());
+    ASSERT_EQ(1, events(recording, RawEvent::Packet).size());
+    EXPECT_EQ(packet, events(recording, RawEvent::Packet).at(0).data);
+    const QList<RawEvent> commands = events(recording, RawEvent::Command);
+    ASSERT_FALSE(commands.isEmpty());
+    EXPECT_EQ(controlPoint, commands.at(0).characteristic);
+    EXPECT_EQ("02 52 03", commands.constLast().data.toHex(' '));
+}
+
+TEST_F(MobeatzRawRecordingTest, NamesTrainerVersionModeAndGainsButNoAddress) {
+    settings.qsettings.setValue(QZSettings::watt_gain, 0.5);
+    settings.qsettings.setValue(QZSettings::heart_rate_belt_name, QStringLiteral("Belt of Anna"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.2.3"));
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        device.rawRecorder.setMode(QStringLiteral("rohwerte"));
+        TreadmillHeartRateTestAccess::feed(device, packet);
+        wait(100);
+        device.rawRecorder.setMode(QStringLiteral("automatik"));
+    }
+
+    const RawRecording recording = read();
+    EXPECT_EQ("ypooelliptical", recording.header[QStringLiteral("driver")].toString().toStdString());
+    EXPECT_EQ("MX-AS 1", recording.header[QStringLiteral("trainer")].toString().toStdString());
+    EXPECT_EQ("1.2.3", recording.header[QStringLiteral("app")].toString().toStdString());
+    EXPECT_EQ("rohwerte", recording.header[QStringLiteral("mode")].toString().toStdString());
+    EXPECT_EQ(startTime, QDateTime::fromString(recording.header[QStringLiteral("start")].toString(), Qt::ISODateWithMs)
+                             .toMSecsSinceEpoch());
+    const QJsonObject used = recording.header[QStringLiteral("settings")].toObject();
+    EXPECT_EQ(0.5, used[QZSettings::watt_gain].toDouble());
+    EXPECT_EQ(1.0, used[QZSettings::cadence_gain].toDouble());
+
+    const QList<RawEvent> modes = events(recording, RawEvent::Mode);
+    ASSERT_EQ(1, modes.size());
+    EXPECT_EQ(100, modes.at(0).ms);
+    EXPECT_EQ("automatik", modes.at(0).data);
+
+    const QByteArray everything = QJsonDocument(recording.header).toJson().toUpper();
+    EXPECT_FALSE(everything.contains("AB:CD:EF"));
+    EXPECT_FALSE(everything.contains("ANNA"));
+}
+
+TEST_F(MobeatzRawRecordingTest, NotesASettingChangedDuringTheTraining) {
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        TreadmillHeartRateTestAccess::feed(device, packet);
+        wait(6000);
+        TreadmillHeartRateTestAccess::feed(device, packet);
+        settings.qsettings.setValue(QZSettings::watt_gain, 0.5);
+        wait(6000);
+        TreadmillHeartRateTestAccess::feed(device, packet);
+    }
+
+    const RawRecording recording = read();
+    EXPECT_EQ(1.0, recording.header[QStringLiteral("settings")].toObject()[QZSettings::watt_gain].toDouble());
+    const QList<RawEvent> changes = events(recording, RawEvent::Settings);
+    ASSERT_EQ(1, changes.size());
+    EXPECT_EQ(0.5, QJsonDocument::fromJson(changes.at(0).data).object()[QZSettings::watt_gain].toDouble());
+}
+
+} // namespace

@@ -396,6 +396,7 @@ uint16_t treadmill::watts(double weight) {
 }
 
 void treadmill::clearStats() {
+    rawRecorder.trainingStarted();
 
     moving.clear(true);
     elapsed.clear(true);
@@ -426,6 +427,7 @@ void treadmill::clearStats() {
 }
 
 void treadmill::setPaused(bool p) {
+    rawRecorder.paused(p);
 
     if (p) m_runnController.reset();
     paused = p;
