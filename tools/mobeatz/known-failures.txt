@@ -1,0 +1,3 @@
+# Tests that already fail in the original QZ code. They still run: test.sh names them in every
+# report and does not count them as an error. One name (Suite.test) per line, the reason above it.
+# At the start of Mobeatz (QZ 2.22.0) there were none, neither with signed nor with unsigned char.
