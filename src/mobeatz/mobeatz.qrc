@@ -9,6 +9,7 @@
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
         <file>qml/HeartZonesPage.qml</file>
+        <file>qml/LadderView.qml</file>
         <file>qml/LandscapeView.qml</file>
         <file>qml/LiveFrame.qml</file>
         <file>qml/LiveView.qml</file>
