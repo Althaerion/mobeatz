@@ -40,7 +40,6 @@ class TreadmillHeartRateTestAccess {
         device.gattFTMSService = service;
         device.gattFTMSWriteCharControlPointId = service->characteristics().constFirst();
     }
-    static void forceResistance(ypooelliptical &device, resistance_t level) { device.forceResistance(level); }
 };
 
 #endif // MOBEATZ_DRIVERACCESS_H

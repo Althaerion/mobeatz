@@ -62,6 +62,8 @@ Rectangle {
             width: list.width - 2 * page.margin
             spacing: 4
             topPadding: 24; bottomPadding: 20
+            // Another width breaks the text elsewhere. The list would keep its first card in place and cut the title
+            onHeightChanged: Qt.callLater(list.positionViewAtBeginning)
             Text { text: "Rohdaten"; color: page.text; font { pixelSize: 28; bold: true } }
             Text {
                 objectName: "space"
