@@ -8,12 +8,15 @@
 #include <QTimer>
 
 class bluetooth;
+class TrainingStore;
 
 /** What the pages of Mobeatz get from the app, in QML the context property "mobeatz". */
 class MobeatzApp : public QObject {
     Q_OBJECT
     Q_PROPERTY(LiveState *live READ live CONSTANT)
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
+    /** Null in tests without stored trainings. */
+    Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
     /** Animations are switched off in the settings of the phone. */
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
 
@@ -22,6 +25,9 @@ class MobeatzApp : public QObject {
 
     LiveState *live() { return &m_live; }
     HeartZoneEditor *zones() { return &m_zones; }
+    TrainingStore *trainings() { return m_trainings; }
+    /** Before the pages are loaded. */
+    void setTrainings(TrainingStore *trainings);
     bool reducedMotion() const { return m_reducedMotion; }
 
     /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
@@ -38,6 +44,7 @@ class MobeatzApp : public QObject {
     bluetooth *m_manager;
     LiveState m_live;
     HeartZoneEditor m_zones;
+    TrainingStore *m_trainings = nullptr;
     QTimer m_timer;
     bool m_reducedMotion = false;
 };
