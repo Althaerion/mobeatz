@@ -75,7 +75,7 @@ MobeatzPage {
                 color: Style.text
                 font { family: Style.textFont; pixelSize: 17 }
                 Accessible.role: Accessible.EditableText
-                Accessible.name: "Einstellung suchen"
+                Accessible.name: "Einstellung suchen" + (displayText !== "" ? ": " + displayText : "")
                 onDisplayTextChanged: { page.notice = ""; searchDelay.restart() }
                 onAccepted: Qt.inputMethod.hide()
                 Text {

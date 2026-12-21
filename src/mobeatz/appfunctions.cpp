@@ -223,7 +223,7 @@ void AppFunctions::skip() {
     emit changed();
 }
 
-bool AppFunctions::isMetricVisible(const QString &id) const {
+bool AppFunctions::isMetricVisible(const QString &id) {
     for (const AppFunction &function : table())
         if (function.metrics.contains(id) && !isOn(function.id))
             return false;

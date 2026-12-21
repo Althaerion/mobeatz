@@ -35,6 +35,10 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
         HeartZones::current().applyToQz(); // the settings of QZ may change them
         m_functions.enforce();
     });
+    connect(&m_functions, &AppFunctions::changed, this, [this] {
+        for (QObject *metric : m_live.metrics())
+            emit static_cast<LiveMetric *>(metric)->changed(); // offered
+    });
     HeartZones::current().applyToQz();
     m_functions.enforce(); // before homeform starts the services
     m_timer.start(200);

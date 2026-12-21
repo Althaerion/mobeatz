@@ -1,6 +1,8 @@
 #ifndef MOBEATZ_LIVEMETRIC_H
 #define MOBEATZ_LIVEMETRIC_H
 
+#include "appfunctions.h"
+
 #include <QObject>
 #include <QVector>
 #include <QtNumeric>
@@ -20,6 +22,7 @@ struct LiveMetricDefinition {
     int decimals;
     /** The value now, NaN when it is not available. */
     double (*read)(const LiveState &live, bluetoothdevice &device);
+    const char *group = nullptr; ///< German name of the group. In the list only at the first metric of a group
 };
 
 const QVector<LiveMetricDefinition> &liveMetricDefinitions();
@@ -31,7 +34,10 @@ class LiveMetric : public QObject {
     Q_PROPERTY(QString name READ name CONSTANT)
     Q_PROPERTY(QString label READ label CONSTANT)
     Q_PROPERTY(QString unit READ unit CONSTANT)
+    Q_PROPERTY(QString group READ group CONSTANT)
     Q_PROPERTY(bool available READ available NOTIFY changed)
+    /** False when it belongs to a function that is off: not offered and not shown. */
+    Q_PROPERTY(bool offered READ offered NOTIFY changed)
     /** NaN when not available. */
     Q_PROPERTY(double value READ value NOTIFY changed)
     /** The formatted value without the unit, an en dash when not available. */
@@ -44,7 +50,9 @@ class LiveMetric : public QObject {
     QString name() const { return QString::fromUtf8(m_definition.name); }
     QString label() const { return QString::fromUtf8(m_definition.label); }
     QString unit() const { return QString::fromUtf8(m_definition.unit); }
+    QString group() const { return QString::fromUtf8(m_definition.group); }
     bool available() const { return qIsFinite(m_value); }
+    bool offered() const { return AppFunctions::isMetricVisible(id()); }
     double value() const { return m_value; }
     QString text() const;
 

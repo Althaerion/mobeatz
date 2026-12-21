@@ -56,7 +56,7 @@ class AppFunctions : public QObject {
     Q_INVOKABLE void skip();
 
     /** False if the metric (id of livemetric.cpp) belongs to a function that is off. */
-    Q_INVOKABLE bool isMetricVisible(const QString &id) const;
+    Q_INVOKABLE static bool isMetricVisible(const QString &id);
     /** The same for an entry of the menu. */
     Q_INVOKABLE bool isMenuVisible(const QString &id) const;
 
