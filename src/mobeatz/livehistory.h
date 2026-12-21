@@ -12,6 +12,9 @@
  */
 class LiveHistory {
   public:
+    /** A longer delay between two values is a break in the training. */
+    static constexpr int maximumDelay = 10;
+
     /** Values of the given second of the training. A delay of up to maximumDelay seconds since the last call
         is filled in between, a longer one stays open. */
     void append(int second, const QHash<QString, double> &values);
@@ -29,7 +32,6 @@ class LiveHistory {
     double average(const QString &metric, int lastSeconds) const;
 
   private:
-    static constexpr int maximumDelay = 10;
     QHash<QString, QVector<float>> m_values;
     QHash<QString, float> m_highest;
     int m_seconds = 0;
