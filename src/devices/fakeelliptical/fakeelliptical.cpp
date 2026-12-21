@@ -1,6 +1,7 @@
 #include "fakeelliptical.h"
 #include "virtualdevices/virtualbike.h"
 #include "homeform.h"
+#include "livestate.h"
 #include <QBluetoothLocalDevice>
 #include <QCoreApplication>
 #include <QDateTime>
@@ -25,6 +26,7 @@ fakeelliptical::fakeelliptical(bool noWriteResistance, bool noHeartService, bool
     this->noHeartService = noHeartService;
     this->noVirtualDevice = noVirtualDevice;
     initDone = false;
+    setProperty(LiveState::simulatedProperty, true);
     connect(refresh, &QTimer::timeout, this, &fakeelliptical::update);
     refresh->start(200ms);
 

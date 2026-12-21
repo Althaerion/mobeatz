@@ -1,0 +1,73 @@
+#ifndef MOBEATZ_LIVESTATE_H
+#define MOBEATZ_LIVESTATE_H
+
+#include "heartzones.h"
+#include "livehistory.h"
+#include "livemetric.h"
+
+#include <QObject>
+#include <QVariantList>
+
+/**
+ * The live state: all that the views, and later the notification and the floating window, know about the running
+ * training. Trainer, simulator and replay are all a bluetoothdevice and fill it through update().
+ */
+class LiveState : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
+    /** The training runs: connected and not paused. */
+    Q_PROPERTY(bool running READ running NOTIFY statusChanged)
+    Q_PROPERTY(bool simulated READ simulated NOTIFY statusChanged)
+    /** Seconds of the training without pauses. Changes about once a second, the series have new points then. */
+    Q_PROPERTY(int seconds READ seconds NOTIFY secondsChanged)
+    /** Heart rate zone 1 to 5, 0 without a pulse. */
+    Q_PROPERTY(int zone READ zone NOTIFY zoneChanged)
+    Q_PROPERTY(QString zoneName READ zoneName NOTIFY zoneChanged)
+    /** Six numbers in bpm: the lower limits of the zones 1 to 5 and the maximum heart rate. */
+    Q_PROPERTY(QVariantList zoneLimits READ zoneLimits NOTIFY zoneLimitsChanged)
+    /** All metrics (LiveMetric) in the order of the list. */
+    Q_PROPERTY(QList<QObject *> metrics READ metrics CONSTANT)
+
+  public:
+    /** A device with this property set to true is no real training: simulator or replay. */
+    static constexpr const char *simulatedProperty = "mobeatzSimulated";
+
+    explicit LiveState(QObject *parent = nullptr);
+
+    bool connected() const { return m_connected; }
+    bool running() const { return m_running; }
+    bool simulated() const { return m_simulated; }
+    int seconds() const { return m_seconds; }
+    int zone() const { return m_zone; }
+    QString zoneName() const { return HeartZones::name(m_zone); }
+    QVariantList zoneLimits() const;
+    QList<QObject *> metrics() const { return m_metrics; }
+    const LiveHistory &history() const { return m_history; }
+
+    /** The metric with this id, null for an unknown one. */
+    Q_INVOKABLE LiveMetric *metric(const QString &id) const;
+    /** Course of power, heart, cadence or resistance, see LiveHistory::series(). */
+    Q_INVOKABLE QVariantList series(const QString &metric, double from, double to, int maximumPoints) const;
+    Q_INVOKABLE double highest(const QString &metric) const { return m_history.highest(metric); }
+
+    /** Reads the device, null without one. Called some times a second by MobeatzApp. */
+    void update(bluetoothdevice *device);
+
+  signals:
+    void statusChanged();
+    void secondsChanged();
+    void zoneChanged();
+    void zoneLimitsChanged();
+
+  private:
+    HeartZones m_zones = HeartZones::current();
+    LiveHistory m_history;
+    QList<QObject *> m_metrics;
+    bool m_connected = false;
+    bool m_running = false;
+    bool m_simulated = false;
+    int m_seconds = 0;
+    int m_zone = 0;
+};
+
+#endif // MOBEATZ_LIVESTATE_H
