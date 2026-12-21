@@ -125,13 +125,14 @@ jobs:
 
       # No src/secret.h here: it would only hold the keys of the QZ web services and LICENSE,
       # the define that switches on the license check and the trial time limit of QZ.
+      # Built for the ANDROID_ABIS in defaults.pri, that line overrides the qmake command line.
       - name: Build native code
         run: |
           lrelease src/qdomyos-zwift.pri
-          qmake -spec android-clang ANDROID_ABIS=arm64-v8a "ANDROID_NDK_ROOT=$NDK_ROOT" 'CONFIG-=debug' 'CONFIG+=release' 'DEFINES+=QT_MESSAGELOGCONTEXT QT_FORCE_ASSERTS'
+          qmake -spec android-clang "ANDROID_NDK_ROOT=$NDK_ROOT" 'CONFIG-=debug' 'CONFIG+=release' 'DEFINES+=QT_MESSAGELOGCONTEXT QT_FORCE_ASSERTS'
           make qmake_all
-          make -j4
-          make INSTALL_ROOT="${{ github.workspace }}/output/android/" install
+          # In one go, a separate make install links the library a second time (about 5 minutes)
+          make -j4 INSTALL_ROOT="${{ github.workspace }}/output/android/" install
           python3 -c 'import json; d=json.load(open("src/android-qdomyos-zwift-deployment-settings.json")); assert not d.get("android-extra-libs"), "Unexpected android-extra-libs in 16K build"'
           ccache --show-stats
 
