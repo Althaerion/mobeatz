@@ -41,6 +41,7 @@ Item {
             app.functions.skip()
         openPages = openPages.slice(0, -1)
     }
+    readonly property bool canGoBack: classic || menuOpen || openPages.length > 0
     // The back button of Android: false when there is nothing to close
     function goBack() {
         if (classic)

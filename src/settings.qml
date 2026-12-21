@@ -908,6 +908,9 @@ import AndroidStatusBar 1.0
                     continue
                 if (settingsPane.isTileOrderSetting(persistentSettings[j]))
                     continue
+                // Of a function that is off: the search of Mobeatz finds it and offers to switch it on
+                if (typeof mobeatz !== "undefined" && !mobeatz.settings.showsSetting(persistentSettings[j].key))
+                    continue
                 persistentSettings[j].catalogKind = "setting"
                 items.push(persistentSettings[j])
             }

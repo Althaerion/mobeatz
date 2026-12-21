@@ -532,6 +532,8 @@ HomeForm {
     Timer {
         interval: 200; running: true; repeat: false
         onTriggered: {
+            if (typeof mobeatz !== "undefined")
+                return // Mobeatz has its own wizard and its own look
             if(rootItem.firstRun()) {
                 stackView.push("Wizard.qml")
             } else {

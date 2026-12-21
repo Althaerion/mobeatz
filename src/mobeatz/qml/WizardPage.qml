@@ -99,8 +99,8 @@ MobeatzPage {
         objectName: "restartText"
         visible: page.done
         width: Math.min(parent.width, 560)
-        text: "Deine Auswahl gilt. " + page.restart.join(", ") + (page.restart.length === 1 ? " folgt" : " folgen")
-              + " vollständig, sobald du die App schließt und neu öffnest."
+        text: "Deine Auswahl ist gespeichert. Schließe die App und öffne sie neu, damit sie überall wirkt.\n\nBetroffen: "
+              + page.restart.join(", ")
         color: Style.text
         wrapMode: Text.WordWrap
         lineHeight: 1.2

@@ -10,9 +10,11 @@
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlExpression>
 #include <QQuickWindow>
 #include <QTest>
 #include <cstdlib>
+#include <functional>
 #include <gtest/gtest.h>
 #include <iostream>
 
@@ -22,34 +24,21 @@ void qml_register_types_org_cagnulein_qdomyoszwift();
 // The whole app as main.cpp builds it: main.qml, homeform and the start page of Mobeatz on top
 // Runs in a process of its own that ends without cleaning up: homeform is made for one app per process, its timers
 // would go on in the tests after this one.
-TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
-    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST")) {
-        QProcess process;
-        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-        environment.insert(QStringLiteral("MOBEATZ_APP_TEST"), QStringLiteral("1"));
-        process.setProcessEnvironment(environment);
-        process.setProcessChannelMode(QProcess::MergedChannels);
-        process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--gtest_filter=MobeatzAppTest.*")});
-        ASSERT_TRUE(process.waitForFinished(60000));
-        EXPECT_TRUE(process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0)
-            << process.readAll().right(6000).constData();
-        return;
-    }
+static void runAlone(const char *test) {
+    QProcess process;
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("MOBEATZ_APP_TEST"), QStringLiteral("1"));
+    process.setProcessEnvironment(environment);
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--gtest_filter=MobeatzAppTest.") + test});
+    ASSERT_TRUE(process.waitForFinished(60000));
+    EXPECT_TRUE(process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0)
+        << process.readAll().right(6000).constData();
+}
 
-    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzApp"));
-    settings.qsettings.clear();
-    // Not the first start: the wizard would come first
-    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
-    settings.qsettings.sync();
-    settings.activate();
-    AndroidStatusBar::registerQmlType();
-    qml_register_types_org_cagnulein_qdomyoszwift();
-
-    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
-    FileSearcher fileSearcher;
-    MobeatzApp app(&manager);
-    QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty(QStringLiteral("OS_VERSION"), QStringLiteral("Other"));
+static void load(QQmlApplicationEngine &engine, bluetooth &manager, MobeatzApp &app, FileSearcher &fileSearcher,
+                 const char *system) {
+    engine.rootContext()->setContextProperty(QStringLiteral("OS_VERSION"), QLatin1String(system));
     engine.rootContext()->setContextProperty(QStringLiteral("CHARTJS"), false);
     engine.rootContext()->setContextProperty(QStringLiteral("qzBuildCommit"), QString());
     engine.rootContext()->setContextProperty(QStringLiteral("qzBuildUtc"), QString());
@@ -59,6 +48,27 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
     ASSERT_FALSE(engine.rootObjects().isEmpty());
     new homeform(&engine, &manager);
     manager.homeformLoaded = true;
+}
+
+TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzApp"));
+    settings.qsettings.clear();
+    // Not the first start: the wizard would come first
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, "Other"));
 
     QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
     ASSERT_TRUE(window);
@@ -97,6 +107,100 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
     EXPECT_FALSE(item("card")->isVisible());
     click("backButton");
     EXPECT_TRUE(item("card")->isVisible());
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}
+
+TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppStart"));
+    settings.qsettings.clear();
+    // QZ would ask for the new Peloton login
+    settings.qsettings.setValue(QZSettings::peloton_password, QStringLiteral("secret"));
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+    homeform::loadAppTranslation(QStringLiteral("de"));
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, "Android")); // with the back button
+
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window);
+    const auto item = [&](const QString &name) { return findItem(window->contentItem(), name); };
+    const auto shown = [&](const QString &name) { return item(name) && item(name)->isVisible(); };
+    const auto click = [&](const QString &name) {
+        QTest::qWait(100);
+        ASSERT_TRUE(shown(name)) << name.toStdString();
+        QQuickItem *target = item(name);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          target->mapToScene(QPointF(target->width() / 2, target->height() / 2)).toPoint());
+    };
+    const auto evaluate = [&](const char *expression) {
+        return QQmlExpression(qmlContext(window), window, QLatin1String(expression)).evaluate();
+    };
+    const auto picture = [&](const char *name) {
+        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+            window->grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS")).filePath(QLatin1String(name)));
+    };
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(window));
+    QTest::qWait(2000); // QZ opens its wizard after 0.2 s, its question about Peloton after 1 s
+    picture("app-erster-start.png");
+    EXPECT_EQ(1, evaluate("stackView.depth").toInt());
+    EXPECT_FALSE(evaluate("popupPelotonAuth.visible").toBool());
+    EXPECT_FALSE(evaluate("rootItem.modernOfferRequested").toBool());
+    ASSERT_TRUE(shown("wizardPage"));
+
+    window->close(); // what the back button does
+    EXPECT_TRUE(window->isVisible());
+    EXPECT_TRUE(QTest::qWaitFor([&] { return !item("wizardPage"); }, 1000));
+    EXPECT_FALSE(evaluate("backToExitTimer.running").toBool());
+
+    click("menuButton");
+    click("menu_settings");
+    click("section_General Options");
+    click("setting_weight");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return evaluate("stackView.depth").toInt() == 2; }, 3000));
+    QTest::qWait(3000);
+    picture("app-einstellung.png");
+    EXPECT_FALSE(shown("settingsPage"));
+    // The page of QZ leaves out what is off
+    QStringList titles;
+    std::function<void(QQuickItem *)> collect = [&](QQuickItem *parent) {
+        for (QQuickItem *child : parent->childItems()) {
+            if (child->isVisible() && child->property("accordionContent").isValid())
+                titles << child->property("title").toString();
+            collect(child);
+        }
+    };
+    collect(window->contentItem());
+    const auto title = [](const char *name) { return QCoreApplication::translate("settings", name); };
+    EXPECT_TRUE(titles.contains(title("General Options"))) << titles.join(", ").toStdString();
+    EXPECT_FALSE(titles.contains(title("Bike Options")));
+    EXPECT_FALSE(titles.contains(title("Treadmill Options")));
+    EXPECT_TRUE(titles.filter("Peloton").isEmpty());
+
+    window->close();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown("settingsPage"); }, 3000));
+    window->close();
+    EXPECT_TRUE(QTest::qWaitFor([&] { return !item("settingsPage"); }, 1000));
+
+    // QZ keeps a copy of these two in main.qml and writes it back
+    app.functions()->switchOn("peloton");
+    evaluate("pelotonLoginSettings.peloton_username = 'me@example.org'");
+    QTest::qWait(1000);
+    EXPECT_EQ(QStringLiteral("secret"), QSettings().value(QZSettings::peloton_password).toString());
+
+    window->close(); // nothing left to close: QZ asks to press again
+    EXPECT_TRUE(window->isVisible());
+    EXPECT_TRUE(evaluate("backToExitTimer.running").toBool());
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);

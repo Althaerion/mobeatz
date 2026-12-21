@@ -972,10 +972,12 @@ ApplicationWindow {
             toolButtonLockTiles.clicked()
             return
         }
-        if (backToExitTimer.running) {
+        if (backToExitTimer.running && !mobeatzShell.canGoBack) {
             return  // second press within the interval: let the app close
         }
         close.accepted = false
+        if (stackView.depth === 1 && mobeatzShell.goBack())
+            return
         backToExitTimer.start()
         toast.show(qsTr("Press back again to exit"), backToExitTimer.interval)
     }
@@ -2727,9 +2729,6 @@ ApplicationWindow {
             stackView.push("WorkoutsHistory.qml")
             stackView.currentItem.fitfile_preview_clicked.connect(fitfile_preview_clicked)
             break
-        case "rawrecordings":
-            stackView.push("qrc:/mobeatz/qml/RawRecordings.qml")
-            break
         case "swagbag":
             stackView.push("SwagBagView.qml")
             break
@@ -2964,11 +2963,6 @@ ApplicationWindow {
                 width: parent.width
                 onClicked: drawerAction("history")
             }
-            ItemDelegate {
-                text: "Rohdaten"
-                width: parent.width
-                onClicked: drawerAction("rawrecordings")
-            }
                 ItemDelegate {
                     text: qsTr("Swag Bag")
                     width: parent.width
@@ -3076,6 +3070,7 @@ ApplicationWindow {
                         width: parent.width
                     }
                     width: parent.width
+                    visible: mobeatz.functions.list && mobeatz.functions.isMenuVisible("strava")
                     onClicked: drawerAction("strava")
                 }
 
@@ -3089,6 +3084,7 @@ ApplicationWindow {
                         width: parent.width
                     }
                     width: parent.width
+                    visible: mobeatz.functions.list && mobeatz.functions.isMenuVisible("peloton")
                     onClicked: drawerAction("peloton")
                 }
 
@@ -3103,6 +3099,7 @@ ApplicationWindow {
                         height: 48
                     }
                     width: parent.width
+                    visible: mobeatz.functions.list && mobeatz.functions.isMenuVisible("garmin")
                     onClicked: drawerAction("garmin")
                 }
 
@@ -3116,6 +3113,7 @@ ApplicationWindow {
                         width: parent.width
                     }
                     width: parent.width
+                    visible: mobeatz.functions.list && mobeatz.functions.isMenuVisible("intervals")
                     onClicked: drawerAction("intervals")
                 }
 
@@ -3307,7 +3305,6 @@ ApplicationWindow {
                 UiDrawerItem { text: qsTr("Open GPX"); iconName: "route"; onClicked: drawerAction("opengpx") }
                 UiDrawerItem { text: qsTr("Charts"); iconName: "bar_chart"; onClicked: drawerAction("charts") }
                 UiDrawerItem { text: qsTr("Workouts History"); iconName: "history"; onClicked: drawerAction("history") }
-                UiDrawerItem { text: "Rohdaten"; iconName: "download"; onClicked: drawerAction("rawrecordings") }
                 UiDrawerItem { text: qsTr("Save FIT"); iconName: "download"; onClicked: drawerAction("savefit") }
                 UiDrawerItem { text: qsTr("Save GPX"); iconName: "download"; onClicked: drawerAction("savegpx") }
 
@@ -3341,7 +3338,7 @@ ApplicationWindow {
                             // its logo in its own light theme
                             { key: "intervals", image: "icons/icons/intervals-logo-with-name.png",
                               lightImage: "icons/icons/intervals-logo-with-name-light.png" }
-                        ]
+                        ].filter(function (entry) { return mobeatz.functions.list && mobeatz.functions.isMenuVisible(entry.key) })
                         delegate: Rectangle {
                             width: (parent.width - 8) / 2
                             height: 52
@@ -3396,6 +3393,7 @@ ApplicationWindow {
     // Mobeatz: its start page lies over the home page and the toolbar (popups and the menu stay above it).
     // The home page stays loaded, homeform is connected to its signals. Pages pushed on the stack hide Mobeatz
     Mobeatz.MobeatzShell {
+        id: mobeatzShell
         parent: headerToolbar.parent
         anchors.fill: parent
         z: 1
@@ -3407,6 +3405,16 @@ ApplicationWindow {
         insetRight: getRightPadding()
         onStartPauseRequested: stackView.get(0).start_clicked()
         onStopRequested: stackView.get(0).inner_stop()
+        firstStart: mobeatz.functions.firstStart
+        onSettingRequested: window.openSetting(key)
+    }
+    // The copy above holds what was read at the start and would write it back
+    Connections {
+        target: mobeatz.functions
+        function onSettingWritten(key, value) {
+            if (pelotonLoginSettings[key] !== undefined)
+                pelotonLoginSettings[key] = value
+        }
     }
 
     // Wrapper Item to prevent ApplicationWindow from capturing all VoiceOver focus
