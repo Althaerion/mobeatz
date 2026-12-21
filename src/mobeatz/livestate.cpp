@@ -1,0 +1,92 @@
+#include "livestate.h"
+
+#include "devices/bluetoothdevice.h"
+
+namespace {
+// The metrics with a course over time
+const QStringList courses{QStringLiteral("power"), QStringLiteral("heart"), QStringLiteral("cadence"),
+                          QStringLiteral("resistance")};
+} // namespace
+
+LiveState::LiveState(QObject *parent) : QObject(parent) {
+    qRegisterMetaType<LiveMetric *>(); // else QML gets undefined from metric()
+    for (const LiveMetricDefinition &definition : liveMetricDefinitions())
+        m_metrics.append(new LiveMetric(definition, this));
+}
+
+LiveMetric *LiveState::metric(const QString &id) const {
+    for (QObject *object : m_metrics) {
+        LiveMetric *metric = static_cast<LiveMetric *>(object);
+        if (metric->id() == id)
+            return metric;
+    }
+    return nullptr;
+}
+
+QVariantList LiveState::zoneLimits() const {
+    QVariantList limits;
+    for (const int limit : m_zones.limits())
+        limits.append(limit);
+    limits.append(m_zones.maximum());
+    return limits;
+}
+
+QVariantList LiveState::series(const QString &metric, double from, double to, int maximumPoints) const {
+    QVariantList points;
+    for (const QPointF &point : m_history.series(metric, from, to, maximumPoints))
+        points.append(point);
+    return points;
+}
+
+void LiveState::update(bluetoothdevice *device) {
+    const bool connected = device && device->connected();
+    const bool running = connected && !device->isPaused();
+    const bool simulated = device && device->property(simulatedProperty).toBool();
+    const bool statusIsNew = connected != m_connected || running != m_running || simulated != m_simulated;
+    m_connected = connected;
+    m_running = running;
+    m_simulated = simulated;
+
+    const HeartZones zones = HeartZones::current();
+    if (!(zones == m_zones)) {
+        m_zones = zones;
+        emit zoneLimitsChanged();
+    }
+
+    // The course first and the zone next: other metrics are derived from them
+    bool secondsAreNew = false;
+    const int seconds = device ? QTime(0, 0).msecsTo(device->elapsedTime()) / 1000 : m_seconds;
+    if (seconds < m_seconds) // a new training
+        m_history.clear();
+    if (seconds != m_seconds || (running && m_history.seconds() == 0)) {
+        QHash<QString, double> values;
+        for (const QString &id : courses) {
+            LiveMetric *value = metric(id);
+            value->update(*this, device);
+            values.insert(id, value->value());
+        }
+        m_history.append(seconds, values);
+        m_seconds = seconds;
+        secondsAreNew = true;
+    }
+    LiveMetric *heart = metric(QStringLiteral("heart"));
+    heart->update(*this, device);
+    const int zone = m_zones.zoneOf(heart->value());
+    const bool zoneIsNew = zone != m_zone;
+    m_zone = zone;
+
+    for (QObject *object : m_metrics)
+        static_cast<LiveMetric *>(object)->update(*this, device);
+    if (statusIsNew)
+        emit statusChanged();
+    if (zoneIsNew)
+        emit zoneChanged();
+    if (secondsAreNew)
+        emit secondsChanged();
+}
+
+void LiveState::clear() {
+    m_history.clear();
+    m_seconds = 0;
+    emit secondsChanged();
+}

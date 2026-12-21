@@ -20,6 +20,7 @@
 #include "devices/domyostreadmill/domyostreadmill.h"
 #include "homeform.h"
 #include "mainwindow.h"
+#include "mobeatz/mobeatzapp.h"
 #include "qfit.h"
 #include "virtualdevices/virtualtreadmill.h"
 #include <QDir>
@@ -2046,6 +2047,8 @@ int main(int argc, char *argv[]) {
         // Expose FileSearcher for fast recursive file searching
         FileSearcher fileSearcher;
         engine.rootContext()->setContextProperty("fileSearcher", &fileSearcher);
+        MobeatzApp mobeatz(&bl);
+        engine.rootContext()->setContextProperty("mobeatz", &mobeatz);
 
 #if defined(Q_OS_ANDROID) && QT_VERSION < QT_VERSION_CHECK(5, 15, 9)
         androidAccessibility::registerOverQt();

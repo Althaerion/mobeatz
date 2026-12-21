@@ -27,6 +27,7 @@
 #include <QString>
 
 #include "devices/elliptical.h"
+#include "mobeatz/ellipticalsimulation.h"
 
 #ifdef Q_OS_IOS
 #include "ios/lockscreen.h"
@@ -37,8 +38,20 @@ class fakeelliptical : public elliptical {
   public:
     fakeelliptical(bool noWriteResistance, bool noHeartService, bool noVirtualDevice);
     bool connected() override;
+    void clearStats() override;
+
+    /** Mobeatz: lets the simulated person train for the given time, however long that takes in reality. */
+    void advance(double seconds);
+
+  public Q_SLOTS:
+    // Mobeatz: the pulse comes from the simulation, not from a belt
+    void heartRate(uint8_t heart) override { Q_UNUSED(heart) }
 
   private:
+    void simulateSecond();
+    EllipticalSimulation simulation;
+    double simulationTime = 0; // passed, but not simulated yet
+
     QTimer *refresh;
 
     uint8_t sec1Update = 0;

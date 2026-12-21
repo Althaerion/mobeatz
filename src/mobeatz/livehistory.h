@@ -1,0 +1,38 @@
+#ifndef MOBEATZ_LIVEHISTORY_H
+#define MOBEATZ_LIVEHISTORY_H
+
+#include <QHash>
+#include <QPointF>
+#include <QString>
+#include <QVector>
+
+/**
+ * Course of the running training: one value per second and metric, 4 bytes each (2 hours with
+ * 4 metrics: 115 kB). NaN is a missing value.
+ */
+class LiveHistory {
+  public:
+    /** Values of the given second of the training. A delay of up to maximumDelay seconds since the last call
+        is filled in between, a longer one stays open. */
+    void append(int second, const QHash<QString, double> &values);
+    void clear();
+    int seconds() const { return m_seconds; }
+
+    /**
+     * Points (second, value) from second to second, condensed to at most maximumPoints means. The latest value is
+     * always the last point. A point keeps its place while the window moves on, y is NaN in a gap.
+     */
+    QVector<QPointF> series(const QString &metric, double from, double to, int maximumPoints) const;
+    /** Highest value so far, 0 without values. */
+    double highest(const QString &metric) const;
+    /** Mean of the last seconds without the gaps, NaN without values. */
+    double average(const QString &metric, int lastSeconds) const;
+
+  private:
+    static constexpr int maximumDelay = 10;
+    QHash<QString, QVector<float>> m_values;
+    QHash<QString, float> m_highest;
+    int m_seconds = 0;
+};
+
+#endif // MOBEATZ_LIVEHISTORY_H
