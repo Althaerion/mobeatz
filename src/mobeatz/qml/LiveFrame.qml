@@ -41,10 +41,7 @@ Item {
         anchors.fill: parent
         transform: [
             Scale { xScale: fieldEditor.viewScale; yScale: xScale },
-            Translate {
-                x: frame.landscape ? 0 : pages.width * (1 - fieldEditor.viewScale) / 2
-                y: frame.landscape ? pages.height * (1 - fieldEditor.viewScale) / 2 : 0
-            }
+            Translate { x: fieldEditor.viewX; y: fieldEditor.viewY }
         ]
         orientation: ListView.Horizontal
         snapMode: ListView.SnapOneItem

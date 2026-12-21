@@ -270,7 +270,7 @@ LiveView {
         y: view.marginTop
         width: view.landscape ? 180 : Math.max(60, view.width - x - view.controlsWidth - 8)
         size: 34
-        labelSize: 0
+        standardLabel: false
         ink: Style.inkOn(view.topColor)
     }
     MetricField {

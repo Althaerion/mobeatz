@@ -12,9 +12,15 @@ Item {
 
     readonly property Item editor: host && host.frame ? host.frame.fieldEditor : null
     readonly property QtObject live: host ? host.live : null
-    readonly property string metricId: standard
+    readonly property string metricId: {
+        var id = editor ? editor.assigned(field) : ""
+        return id !== "" && live && live.metric(id) ? id : standard
+    }
+    readonly property bool configuring: editor !== null && editor.active
+    readonly property bool selected: configuring && editor.selected === field
     property real size: 40 // of the digits
-    property real labelSize: 15 // 0 without a name
+    property real labelSize: 15
+    property bool standardLabel: true // false: the standard metric needs no name here, all others show it
     property color ink: "#ffffff"
     property color labelInk: ink
     property int alignment: Text.AlignLeft
@@ -24,11 +30,18 @@ Item {
     readonly property string text: metric ? metric.text : "–"
 
     readonly property real numberWidth: number.contentWidth
-    height: number.height + (labelSize > 0 ? label.height : 0)
+    height: number.height + (label.visible ? label.height : 0)
 
     Accessible.role: Accessible.StaticText
     Accessible.name: metric ? metric.name + ": " + (available ? text + " " + metric.unit : "nicht verfügbar") : ""
 
+    Rectangle {
+        anchors { fill: parent; leftMargin: -6; rightMargin: -6; topMargin: -3; bottomMargin: -3 }
+        visible: field.configuring
+        radius: 10
+        color: field.selected ? Qt.rgba(field.ink.r, field.ink.g, field.ink.b, 0.25) : "transparent"
+        border { width: field.selected ? 4 : 1.5; color: field.ink }
+    }
     Text {
         id: number
         objectName: "number"
@@ -45,12 +58,15 @@ Item {
     }
     Text {
         id: label
-        visible: field.labelSize > 0
+        objectName: "label"
+        visible: field.standardLabel || field.metricId !== field.standard
         anchors.top: number.bottom
         width: parent.width
         horizontalAlignment: field.alignment
         text: field.metric ? field.metric.label : ""
         color: field.labelInk
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: 11
         elide: Text.ElideRight
         font { family: Style.textFont; pixelSize: field.labelSize }
     }
@@ -63,6 +79,7 @@ Item {
         property bool moved
         onPressed: { start = Qt.point(mouse.x, mouse.y); moved = false }
         onPositionChanged: if (Math.hypot(mouse.x - start.x, mouse.y - start.y) > Qt.styleHints.startDragDistance) moved = true
+        onClicked: if (!moved) field.editor.tap(field)
         onPressAndHold: if (!moved) field.editor.open(field)
     }
 }
