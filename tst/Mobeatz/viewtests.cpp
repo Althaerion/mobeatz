@@ -213,6 +213,46 @@ TEST_F(MobeatzViewTest, GlidesAndBeatsUnlessMotionIsReduced) {
     }
 }
 
+// Once a second the curves are drawn anew, in between only the finished picture moves. Both must not become slower
+// with the length of the training. The numbers are for this computer without a GPU, not for the phone
+TEST_F(MobeatzViewTest, StaysAsFastAfterTwoHoursAsAtTheStart) {
+    double drawing[2] = {}, frames[2] = {};
+    const int lengths[2] = {600, 7200};
+    settings.qsettings.setValue(QStringLiteral("mobeatz/time_window"), 0);
+    settings.qsettings.sync();
+    for (int run = 0; run < 2; run++) {
+        LiveState state;
+        fakeelliptical device(false, false, true);
+        for (int i = 0; i < lengths[run]; i++) {
+            device.advance(1);
+            state.update(&device);
+        }
+        Page page("LiveFrame.qml", {{QStringLiteral("live"), QVariant::fromValue(&state)}}, landscape);
+        QTest::qWait(500);
+
+        QElapsedTimer clock;
+        clock.start();
+        for (int i = 0; i < 50; i++)
+            QMetaObject::invokeMethod(page["landscapeView"], "draw");
+        drawing[run] = clock.nsecsElapsed() / 50 / 1e6;
+
+        // 5 seconds of training with beating heart and a new value every second
+        QSignalSpy swapped(&page.window, &QQuickWindow::frameSwapped);
+        clock.start();
+        for (int i = 0; i < 5; i++) {
+            device.advance(1);
+            state.update(&device);
+            QTest::qWait(1000);
+        }
+        frames[run] = swapped.count() * 1000.0 / clock.elapsed();
+    }
+    std::cout << "Landscape, curves prepared after 10 min: " << drawing[0] << " ms, after 2 h: " << drawing[1]
+              << " ms; frames per second " << frames[0] << " and " << frames[1] << std::endl;
+    EXPECT_LT(drawing[1], 5 * drawing[0] + 5);
+    EXPECT_LT(drawing[1], 200); // of 1000 until the next value
+    EXPECT_GT(frames[1], 0.6 * frames[0]);
+}
+
 // ---- Start page
 
 class MobeatzShellTest : public MobeatzViewTest {
