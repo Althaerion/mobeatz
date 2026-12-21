@@ -29,6 +29,10 @@ class TreadmillHeartRateTestAccess {
     }
     static void select(ypooelliptical &device, bool ypooelliptical::*mode) { device.*mode = true; }
     static void forceResistance(ypooelliptical &device, resistance_t level) { device.forceResistance(level); }
+    // The value of the Supported Resistance Level Range characteristic.
+    static void feedResistanceRange(ypooelliptical &device, const QByteArray &value) {
+        device.processCharacteristic(QBluetoothUuid((quint16)0x2AD6), value);
+    }
     static void feed(ypooelliptical &device, const QByteArray &packet) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2ACE), packet);
     }

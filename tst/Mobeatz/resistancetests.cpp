@@ -66,4 +66,38 @@ TEST_F(MobeatzMatrixResistanceTest, SendsEveryLevelAsSixteenBitTenths) {
     EXPECT_EQ("04 d0 02", sent(matrix, 72));
 }
 
+// Minimum 5.0, maximum 30.0, increment 1.0
+TEST_F(MobeatzMatrixResistanceTest, StaysWithinTheRangeTheTrainerReports) {
+    TreadmillHeartRateTestAccess::feedResistanceRange(matrix, QByteArray::fromHex("32 00 2c 01 0a 00"));
+
+    EXPECT_EQ("04 32 00", sent(matrix, 1));
+    EXPECT_EQ("04 2c 01", sent(matrix, 30));
+    EXPECT_EQ("04 2c 01", sent(matrix, 40));
+}
+
+TEST_F(MobeatzMatrixResistanceTest, TellsTheHighestLevel) {
+    EXPECT_EQ(72, matrix.maxResistance());
+
+    // Maximum 30.0
+    TreadmillHeartRateTestAccess::feedResistanceRange(matrix, QByteArray::fromHex("0a 00 2c 01 0a 00"));
+    EXPECT_EQ(30, matrix.maxResistance());
+
+    // Maximum 100.0: the driver does not ask for more than 72
+    TreadmillHeartRateTestAccess::feedResistanceRange(matrix, QByteArray::fromHex("0a 00 e8 03 0a 00"));
+    EXPECT_EQ(72, matrix.maxResistance());
+
+    RecordingElliptical other;
+    TreadmillHeartRateTestAccess::feedResistanceRange(other, QByteArray::fromHex("0a 00 2c 01 0a 00"));
+    EXPECT_EQ(100, other.maxResistance());
+}
+
+TEST_F(MobeatzMatrixResistanceTest, IgnoresAnUnusableRange) {
+    // empty, too short, maximum below minimum, maximum below level 1
+    for (const char *value : {"", "0a 00 2c 01", "2c 01 0a 00 0a 00", "00 00 05 00 0a 00"}) {
+        TreadmillHeartRateTestAccess::feedResistanceRange(matrix, QByteArray::fromHex(value));
+
+        EXPECT_EQ("04 d0 02", sent(matrix, 72)) << value;
+    }
+}
+
 } // namespace
