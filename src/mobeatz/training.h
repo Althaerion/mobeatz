@@ -30,7 +30,7 @@ struct TrainingInfo {
     QString transferError;
     QString plan;       // the Vorgabe it followed
     QString templateId; // id of the training that ran along (Vorlage)
-    QString recording;  // file name of the raw recording in RawRecorder::folder()
+    QStringList recordings; // file names in RawRecorder::folder(), more than one after a reconnection
 
     /** The own name, else one with the date. */
     QString title() const;

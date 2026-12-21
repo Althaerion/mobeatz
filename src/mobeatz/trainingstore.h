@@ -1,0 +1,113 @@
+#ifndef MOBEATZ_TRAININGSTORE_H
+#define MOBEATZ_TRAININGSTORE_H
+
+#include "training.h"
+
+#include <QObject>
+#include <QSqlDatabase>
+#include <QVariantMap>
+
+class LiveState;
+
+/**
+ * All trainings of Mobeatz. What a FIT file cannot hold is in mobeatz.sqlite, the files are next to it in the folder
+ * "Trainings", one per training. The database of QZ (ddb.sqlite) is not touched, it is only a cache.
+ */
+class TrainingStore : public QObject {
+    Q_OBJECT
+    /** All tags in use, sorted. */
+    Q_PROPERTY(QStringList tags READ tags NOTIFY changed)
+    /** The training a crash cut off: title, seconds, simulated. Empty without one. */
+    Q_PROPERTY(QVariantMap recoverable READ recoverable NOTIFY recoverableChanged)
+
+  public:
+    /** exportFolder: where QZ writes, its backups are read from there. */
+    explicit TrainingStore(const QString &folder = defaultFolder(), const QString &exportFolder = QString(),
+                           QObject *parent = nullptr);
+    ~TrainingStore();
+
+    /** Documents/Mobeatz, where it stays when the app is removed. */
+    static QString defaultFolder();
+
+    /** Newest first, with the simulated ones. */
+    QList<TrainingInfo> all() const;
+    /** Empty id if unknown. */
+    TrainingInfo info(const QString &id) const;
+    /**
+     * The training with its courses, the corrections applied. The only source for whatever evaluates a training.
+     * Not valid if its file is missing.
+     */
+    Training load(const QString &id) const;
+    /** Sets columns of the table trainings, the others stay. */
+    bool set(const QString &id, const QVariantMap &columns);
+
+    /** Called some times a second: notes what finish() and a recovery need to know. recording: file of RawRecorder. */
+    void track(const LiveState &live, const QString &recording);
+
+    QStringList tags() const;
+    QVariantMap recoverable() const;
+
+    /** filter: from, to (dates, both included), kind, tag, simulated (true: also those). All can be left out. */
+    Q_INVOKABLE QVariantList find(const QVariantMap &filter) const;
+    /** All of one training for its page. "valid" is false if its file is missing. */
+    Q_INVOKABLE QVariantMap details(const QString &id) const;
+    /** name, kind, tags (text with commas), note, effort. What is left out stays. */
+    Q_INVOKABLE bool edit(const QString &id, const QVariantMap &values);
+    /** Deletes the training with its files. False if nothing was deleted. */
+    Q_INVOKABLE bool remove(const QString &id, bool withRecording);
+    Q_INVOKABLE void recover();
+    Q_INVOKABLE void discardRecoverable();
+
+    /** Brings a database to the last of the steps. PRAGMA user_version counts them. */
+    static bool migrate(QSqlDatabase &database, const QVector<QStringList> &steps = schema());
+    /** Never change a step that was released, append one. */
+    static QVector<QStringList> schema();
+
+  public slots:
+    /** QZ has exported the training. Every export of a training ends in the same entry. Returns its id. */
+    QString finish(const QString &fitFile);
+
+  signals:
+    void changed();
+    void recoverableChanged();
+    /** A training was added that was not there before. */
+    void finished(const QString &id);
+
+  private:
+    /** What is known of the running training besides its values. */
+    struct Context {
+        bool simulated = false;
+        QVector<int> zoneLimits;
+        QStringList recordings;
+        bool operator==(const Context &other) const {
+            return simulated == other.simulated && zoneLimits == other.zoneLimits && recordings == other.recordings;
+        }
+    };
+    struct Interrupted {
+        qint64 begin = 0;
+        QStringList files; // of the same training, the longest first
+        Context context;
+        TrainingInfo info;
+    };
+
+    void open();
+    void findInterrupted();
+    /** exports: files of QZ with the same training, the first one is taken. */
+    QString add(const QStringList &exports, const Context &context);
+    bool isDeleted(const QString &id) const;
+    QString pathOf(const QString &id) const;
+    void endTracking();
+    void writeContext();
+
+    QString m_folder;
+    QString m_exportFolder;
+    QSqlDatabase m_database;
+    Context m_context;
+    Context m_stored;      // as it is in the table running
+    QString m_oldRecording; // belongs to the training before
+    qint64 m_begin = 0;    // of the running training in ms, 0 without one
+    qint64 m_opened = 0;   // ms, files that are newer belong to this run of the app
+    Interrupted m_interrupted;
+};
+
+#endif // MOBEATZ_TRAININGSTORE_H

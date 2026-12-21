@@ -2,6 +2,9 @@
 #define MOBEATZ_TRAININGFILES_H
 
 #include "qfit.h"
+#include "trainingstore.h"
+
+#include <QTemporaryDir>
 
 #include <functional>
 
@@ -31,6 +34,13 @@ inline QList<SessionLine> trainingLines(const QDateTime &start, int seconds,
 inline QString writeTraining(const QString &file, const QList<SessionLine> &lines) {
     qfit::save(file, lines, ELLIPTICAL);
     return file;
+}
+
+/** Puts a finished training into the store, returns its id. */
+inline QString storeTraining(TrainingStore &store, const QDateTime &start, int seconds = 600,
+                             const std::function<TrainingSecond(int)> &second = {}) {
+    QTemporaryDir folder;
+    return store.finish(writeTraining(folder.filePath(QStringLiteral("export.fit")), trainingLines(start, seconds, second)));
 }
 
 #endif // MOBEATZ_TRAININGFILES_H

@@ -1,0 +1,573 @@
+#include "trainingstore.h"
+
+#include "livestate.h"
+#include "rawrecorder.h"
+
+#include <QDir>
+#include <QSaveFile>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QStandardPaths>
+#include <QtDebug>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+const QStringList kinds{QString(), QStringLiteral("grundlage"), QStringLiteral("intervall"), QStringLiteral("test"),
+                        QStringLiteral("locker")};
+const QString backupFiles = QStringLiteral("*QZ-backup-*.fit");
+constexpr int coursePoints = 300; // of the page of a training
+
+bool run(QSqlQuery &query) {
+    if (query.exec())
+        return true;
+    qWarning() << "training database:" << query.lastError().text() << query.lastQuery();
+    return false;
+}
+
+QSqlQuery prepared(const QSqlDatabase &database, const QString &sql, const QVariantList &values = {}) {
+    QSqlQuery query(database);
+    query.prepare(sql);
+    for (const QVariant &value : values)
+        query.addBindValue(value);
+    return query;
+}
+
+// Lists are text with commas in the database. File names and tags have none.
+QStringList list(const QVariant &text) { return text.toString().split(QLatin1Char(','), Qt::SkipEmptyParts); }
+
+// Never null, the columns are NOT NULL
+QString text(const QStringList &list) { return QStringLiteral("") + list.join(QLatin1Char(',')); }
+
+QString text(const QVector<int> &numbers) {
+    QStringList parts;
+    for (const int number : numbers)
+        parts.append(QString::number(number));
+    return text(parts);
+}
+
+QVector<int> numbers(const QVariant &text) {
+    QVector<int> numbers;
+    for (const QString &part : list(text))
+        numbers.append(part.toInt());
+    return numbers;
+}
+
+QStringList tagsOf(const QString &input) {
+    QStringList tags;
+    for (const QString &part : input.split(QLatin1Char(','))) {
+        const QString tag = part.simplified();
+        if (!tag.isEmpty() && !tags.contains(tag, Qt::CaseInsensitive))
+            tags.append(tag);
+    }
+    return tags;
+}
+
+QVariant orNull(double value) { return std::isnan(value) ? QVariant() : value; }
+double orNaN(const QVariant &value) { return value.isNull() ? qQNaN() : value.toDouble(); }
+
+QVariantMap entry(const TrainingInfo &info) {
+    return {{QStringLiteral("id"), info.id},
+            {QStringLiteral("title"), info.title()},
+            {QStringLiteral("name"), info.name},
+            {QStringLiteral("start"), info.start},
+            {QStringLiteral("seconds"), info.seconds},
+            {QStringLiteral("averagePower"), info.averagePower},
+            {QStringLiteral("averageHeart"), info.averageHeart},
+            {QStringLiteral("efficiency"), info.efficiency()},
+            {QStringLiteral("kind"), info.kind},
+            {QStringLiteral("tags"), info.tags},
+            {QStringLiteral("note"), info.note},
+            {QStringLiteral("effort"), info.effort},
+            {QStringLiteral("simulated"), info.simulated}};
+}
+
+/** One value per step of seconds. */
+QVariantList condensed(const QVector<double> &course, int step, bool average) {
+    QVariantList points;
+    for (int start = 0; start < course.size(); start += step) {
+        double sum = 0;
+        int count = 0;
+        for (int i = start; i < qMin(start + step, course.size()); i++) {
+            if (std::isnan(course.at(i)))
+                continue;
+            sum = average ? sum + course.at(i) : course.at(i); // there is no level between two levels
+            count = average ? count + 1 : 1;
+        }
+        points.append(count ? sum / count : qQNaN());
+    }
+    return points;
+}
+
+bool pedaled(const Training &training) {
+    return training.isValid() &&
+           (!std::isnan(Training::highest(training.power)) || !std::isnan(Training::highest(training.cadence)));
+}
+
+} // namespace
+
+QVector<QStringList> TrainingStore::schema() {
+    return {{
+        QStringLiteral("CREATE TABLE trainings ("
+                       "id TEXT PRIMARY KEY,"           // TrainingInfo::idOf()
+                       "file TEXT NOT NULL,"            // in this folder, or absolute if it could not be copied
+                       "exports TEXT NOT NULL,"         // the files QZ wrote of it, one per line, deleted with it
+                       "start INTEGER NOT NULL,"        // seconds since 1970
+                       "seconds INTEGER NOT NULL,"      // active time
+                       "average_power REAL,"            // both as in the file, without corrections
+                       "average_heart REAL,"            //
+                       "name TEXT NOT NULL DEFAULT ''," // empty: the automatic one
+                       "kind TEXT NOT NULL DEFAULT '',"
+                       "tags TEXT NOT NULL DEFAULT '',"
+                       "note TEXT NOT NULL DEFAULT '',"
+                       "effort INTEGER NOT NULL DEFAULT 0,"
+                       "zone_limits TEXT NOT NULL,"
+                       "power_factor REAL NOT NULL DEFAULT 1,"
+                       "cadence_factor REAL NOT NULL DEFAULT 1,"
+                       "excluded INTEGER NOT NULL DEFAULT 0,"
+                       "simulated INTEGER NOT NULL DEFAULT 0,"
+                       "transfer_state TEXT NOT NULL DEFAULT '',"
+                       "transfer_error TEXT NOT NULL DEFAULT '',"
+                       "plan TEXT NOT NULL DEFAULT '',"
+                       "template TEXT NOT NULL DEFAULT '',"
+                       "recordings TEXT NOT NULL DEFAULT '')"),
+        QStringLiteral("CREATE INDEX trainings_start ON trainings (start)"),
+        // A later export or import does not bring them back
+        QStringLiteral("CREATE TABLE deleted (id TEXT PRIMARY KEY)"),
+        // Trainings that have begun and are not finished. What is in it when the app starts was cut off
+        QStringLiteral("CREATE TABLE running (begin INTEGER PRIMARY KEY, simulated INTEGER NOT NULL,"
+                       "zone_limits TEXT NOT NULL, recordings TEXT NOT NULL)"),
+    }};
+}
+
+bool TrainingStore::migrate(QSqlDatabase &database, const QVector<QStringList> &steps) {
+    QSqlQuery query(database);
+    if (!query.exec(QStringLiteral("PRAGMA user_version")) || !query.next())
+        return false;
+    int version = query.value(0).toInt();
+    query.finish();
+    for (; version < steps.size(); version++) {
+        database.transaction();
+        QStringList step = steps.at(version);
+        step.append(QStringLiteral("PRAGMA user_version = %1").arg(version + 1));
+        for (const QString &sql : step) {
+            if (!query.exec(sql)) {
+                qWarning() << "training database not extended:" << query.lastError().text();
+                query.finish();
+                database.rollback();
+                return false;
+            }
+        }
+        query.finish();
+        if (!database.commit())
+            return false;
+    }
+    return true;
+}
+
+TrainingStore::TrainingStore(const QString &folder, const QString &exportFolder, QObject *parent)
+    : QObject(parent), m_folder(folder), m_exportFolder(exportFolder) {
+    open();
+    m_opened = QDateTime::currentMSecsSinceEpoch();
+    findInterrupted();
+}
+
+TrainingStore::~TrainingStore() {
+    const QString connection = m_database.connectionName();
+    m_database = QSqlDatabase();
+    QSqlDatabase::removeDatabase(connection);
+}
+
+QString TrainingStore::defaultFolder() {
+    return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/Mobeatz");
+}
+
+// After a reinstallation on Android 14 and later the files of the installation before can neither be opened nor
+// replaced. Then another name, as homeform::historyDatabasePath() does it.
+void TrainingStore::open() {
+    if (!QDir().mkpath(m_folder + QStringLiteral("/Trainings"))) {
+        m_folder = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QDir().mkpath(m_folder + QStringLiteral("/Trainings"));
+    }
+    static int connections = 0;
+    m_database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
+                                           QStringLiteral("mobeatz-%1").arg(++connections));
+    for (int i = 0; i < 20; i++) {
+        const QString name = i == 0 ? QStringLiteral("mobeatz.sqlite") : QStringLiteral("mobeatz-%1.sqlite").arg(i);
+        const QString path = QDir(m_folder).filePath(name);
+        if (!QFile(path).open(QIODevice::ReadWrite))
+            continue;
+        m_database.setDatabaseName(path);
+        if (m_database.open() && migrate(m_database))
+            return;
+        break; // never leave a readable database for an empty one
+    }
+    qWarning() << "training database not usable" << m_folder << m_database.lastError().text();
+}
+
+QList<TrainingInfo> TrainingStore::all() const {
+    QList<TrainingInfo> all;
+    QSqlQuery query(m_database);
+    query.exec(QStringLiteral("SELECT * FROM trainings ORDER BY start DESC"));
+    while (query.next()) {
+        const auto value = [&query](const char *column) { return query.value(QLatin1String(column)); };
+        TrainingInfo info;
+        info.id = value("id").toString();
+        info.start = QDateTime::fromSecsSinceEpoch(value("start").toLongLong());
+        info.seconds = value("seconds").toInt();
+        info.powerFactor = value("power_factor").toDouble();
+        info.cadenceFactor = value("cadence_factor").toDouble();
+        info.averagePower = orNaN(value("average_power")) * info.powerFactor;
+        info.averageHeart = orNaN(value("average_heart"));
+        info.name = value("name").toString();
+        info.kind = value("kind").toString();
+        info.tags = list(value("tags"));
+        info.note = value("note").toString();
+        info.effort = value("effort").toInt();
+        info.zoneLimits = numbers(value("zone_limits"));
+        info.excluded = value("excluded").toBool();
+        info.simulated = value("simulated").toBool();
+        info.transferState = value("transfer_state").toString();
+        info.transferError = value("transfer_error").toString();
+        info.plan = value("plan").toString();
+        info.templateId = value("template").toString();
+        info.recordings = list(value("recordings"));
+        all.append(info);
+    }
+    return all;
+}
+
+TrainingInfo TrainingStore::info(const QString &id) const {
+    for (const TrainingInfo &info : all())
+        if (info.id == id)
+            return info;
+    return TrainingInfo();
+}
+
+QString TrainingStore::pathOf(const QString &id) const {
+    QSqlQuery query = prepared(m_database, QStringLiteral("SELECT file FROM trainings WHERE id = ?"), {id});
+    if (!run(query) || !query.next())
+        return QString();
+    return QDir(m_folder).absoluteFilePath(query.value(0).toString());
+}
+
+Training TrainingStore::load(const QString &id) const {
+    const TrainingInfo info = this->info(id);
+    Training training;
+    if (!info.id.isEmpty())
+        training = Training::read(pathOf(id));
+    training.info = info;
+    for (double &value : training.power)
+        value *= info.powerFactor;
+    for (double &value : training.cadence)
+        value *= info.cadenceFactor;
+    return training;
+}
+
+bool TrainingStore::set(const QString &id, const QVariantMap &columns) {
+    if (columns.isEmpty())
+        return false;
+    QVariantList values = columns.values();
+    values.append(id);
+    QSqlQuery query = prepared(m_database,
+                               QStringLiteral("UPDATE trainings SET ") + columns.keys().join(QStringLiteral(" = ?, ")) +
+                                   QStringLiteral(" = ? WHERE id = ?"),
+                               values);
+    if (!run(query) || query.numRowsAffected() != 1)
+        return false;
+    emit changed();
+    return true;
+}
+
+bool TrainingStore::edit(const QString &id, const QVariantMap &values) {
+    QVariantMap columns;
+    for (auto value = values.cbegin(); value != values.cend(); ++value) {
+        if (value.key() == QStringLiteral("name")) {
+            columns[value.key()] = QStringLiteral("") + value->toString().simplified();
+        } else if (value.key() == QStringLiteral("note")) {
+            columns[value.key()] = QStringLiteral("") + value->toString().trimmed();
+        } else if (value.key() == QStringLiteral("tags")) {
+            columns[value.key()] = text(tagsOf(value->toString()));
+        } else if (value.key() == QStringLiteral("kind") && kinds.contains(value->toString())) {
+            columns[value.key()] = QStringLiteral("") + value->toString();
+        } else if (value.key() == QStringLiteral("effort") && value->toInt() >= 0 && value->toInt() <= 10) {
+            columns[value.key()] = value->toInt();
+        } else {
+            return false;
+        }
+    }
+    return set(id, columns);
+}
+
+QStringList TrainingStore::tags() const {
+    QStringList tags;
+    for (const TrainingInfo &info : all())
+        for (const QString &tag : info.tags)
+            if (!tags.contains(tag, Qt::CaseInsensitive))
+                tags.append(tag);
+    std::sort(tags.begin(), tags.end(), [](const QString &a, const QString &b) { return a.localeAwareCompare(b) < 0; });
+    return tags;
+}
+
+QVariantList TrainingStore::find(const QVariantMap &filter) const {
+    const QDate from = filter[QStringLiteral("from")].toDate(), to = filter[QStringLiteral("to")].toDate();
+    const QString kind = filter[QStringLiteral("kind")].toString(), tag = filter[QStringLiteral("tag")].toString();
+    const bool simulated = filter[QStringLiteral("simulated")].toBool();
+    QVariantList found;
+    for (const TrainingInfo &info : all()) {
+        const QDate day = info.start.date();
+        if ((info.simulated && !simulated) || (from.isValid() && day < from) || (to.isValid() && day > to) ||
+            (!kind.isEmpty() && info.kind != kind) || (!tag.isEmpty() && !info.tags.contains(tag, Qt::CaseInsensitive)))
+            continue;
+        found.append(entry(info));
+    }
+    return found;
+}
+
+QVariantMap TrainingStore::details(const QString &id) const {
+    const Training training = load(id);
+    QVariantMap details = entry(training.info);
+    details[QStringLiteral("valid")] = training.isValid();
+    details[QStringLiteral("highestPower")] = Training::highest(training.power);
+    details[QStringLiteral("highestHeart")] = Training::highest(training.heart);
+    details[QStringLiteral("averageCadence")] = Training::average(training.cadence);
+    details[QStringLiteral("averageResistance")] = Training::average(training.resistance);
+    details[QStringLiteral("calories")] = training.calories;
+    QVariantList zones;
+    for (int zone = 1; zone <= 5; zone++)
+        zones.append(training.zoneSeconds(zone));
+    details[QStringLiteral("zoneSeconds")] = zones;
+    QVariantList limits;
+    for (const int limit : training.info.zoneLimits)
+        limits.append(limit);
+    details[QStringLiteral("zoneLimits")] = limits;
+
+    const int step = qMax(1, (training.power.size() + coursePoints - 1) / coursePoints);
+    details[QStringLiteral("power")] = condensed(training.power, step, true);
+    details[QStringLiteral("heart")] = condensed(training.heart, step, true);
+    details[QStringLiteral("resistance")] = condensed(training.resistance, step, false);
+
+    // What a question before deleting has to say
+    int recordings = 0;
+    bool writing = false;
+    for (const QString &file : training.info.recordings) {
+        const QString path = QDir(RawRecorder::folder()).filePath(file);
+        recordings += QFile::exists(path);
+        writing = writing || RawRecorder::isWriting(path);
+    }
+    details[QStringLiteral("recordings")] = recordings;
+    details[QStringLiteral("recordingWriting")] = writing;
+    return details;
+}
+
+void TrainingStore::track(const LiveState &live, const QString &recording) {
+    if (!live.connected())
+        return;
+    m_context.simulated = live.simulated();
+    m_context.zoneLimits.clear();
+    for (const QVariant &limit : live.zoneLimits().mid(0, 5))
+        m_context.zoneLimits.append(limit.toInt());
+    const QString file = QFileInfo(recording).fileName();
+    if (!file.isEmpty() && file != m_oldRecording && !m_context.recordings.contains(file))
+        m_context.recordings.append(file);
+
+    if (m_begin == 0) {
+        if (!live.running() || live.seconds() == 0)
+            return;
+        m_begin = QDateTime::currentMSecsSinceEpoch();
+    } else if (m_context == m_stored) {
+        return;
+    }
+    writeContext();
+}
+
+void TrainingStore::writeContext() {
+    m_stored = m_context;
+    QSqlQuery query = prepared(m_database, QStringLiteral("INSERT OR REPLACE INTO running VALUES (?, ?, ?, ?)"),
+                               {m_begin, m_context.simulated, text(m_context.zoneLimits), text(m_context.recordings)});
+    run(query);
+}
+
+void TrainingStore::endTracking() {
+    QSqlQuery query = prepared(m_database, QStringLiteral("DELETE FROM running WHERE begin = ?"), {m_begin});
+    run(query);
+    m_begin = 0;
+    if (!m_context.recordings.isEmpty())
+        m_oldRecording = m_context.recordings.constLast();
+    m_context.recordings.clear();
+}
+
+QString TrainingStore::finish(const QString &fitFile) {
+    const Context context = m_context;
+    endTracking();
+    return add({fitFile}, context);
+}
+
+bool TrainingStore::isDeleted(const QString &id) const {
+    QSqlQuery query = prepared(m_database, QStringLiteral("SELECT 1 FROM deleted WHERE id = ?"), {id});
+    return run(query) && query.next();
+}
+
+QString TrainingStore::add(const QStringList &exports, const Context &context) {
+    const Training training = Training::read(exports.constFirst());
+    const QString id = training.info.id;
+    if (!m_database.isOpen() || !pedaled(training) || isDeleted(id))
+        return QString();
+
+    QSqlQuery known = prepared(m_database, QStringLiteral("SELECT seconds, exports, file FROM trainings WHERE id = ?"), {id});
+    if (!run(known))
+        return QString();
+    const bool isNew = !known.next();
+    const QStringList allExports = isNew ? exports : known.value(1).toString().split(QLatin1Char('\n')) + exports;
+    if (!isNew && known.value(0).toInt() >= training.info.seconds) {
+        set(id, {{QStringLiteral("exports"), allExports.join(QLatin1Char('\n'))}});
+        return id;
+    }
+    known.finish();
+
+    QString file = QStringLiteral("Trainings/") + id + QStringLiteral(".fit");
+    QFile source(exports.constFirst());
+    QSaveFile target(QDir(m_folder).filePath(file));
+    if (!source.open(QIODevice::ReadOnly) || !target.open(QIODevice::WriteOnly) || target.write(source.readAll()) < 0 ||
+        !target.commit()) {
+        qWarning() << "training not copied" << target.errorString();
+        file = QFileInfo(source).absoluteFilePath(); // better than losing it
+    }
+
+    if (isNew) {
+        QSqlQuery query = prepared(
+            m_database,
+            QStringLiteral("INSERT INTO trainings (id, file, exports, start, seconds, average_power, average_heart, "
+                           "zone_limits, simulated, recordings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+            {id, file, allExports.join(QLatin1Char('\n')), training.info.start.toSecsSinceEpoch(), training.info.seconds,
+             orNull(training.info.averagePower), orNull(training.info.averageHeart),
+             text(context.zoneLimits.isEmpty() ? HeartZones::current().limits() : context.zoneLimits), context.simulated,
+             text(context.recordings)});
+        if (!run(query))
+            return QString();
+        emit changed();
+        emit finished(id);
+    } else {
+        set(id, {{QStringLiteral("file"), file},
+                 {QStringLiteral("exports"), allExports.join(QLatin1Char('\n'))},
+                 {QStringLiteral("seconds"), training.info.seconds},
+                 {QStringLiteral("average_power"), orNull(training.info.averagePower)},
+                 {QStringLiteral("average_heart"), orNull(training.info.averageHeart)}});
+    }
+    return id;
+}
+
+bool TrainingStore::remove(const QString &id, bool withRecording) {
+    const TrainingInfo info = this->info(id);
+    if (info.id.isEmpty())
+        return false;
+    QStringList recordings;
+    if (withRecording) {
+        for (const QString &file : info.recordings)
+            recordings.append(QDir(RawRecorder::folder()).filePath(file));
+        for (const QString &file : qAsConst(recordings))
+            if (RawRecorder::isWriting(file))
+                return false;
+    }
+
+    const QString path = pathOf(id);
+    QSqlQuery query = prepared(m_database, QStringLiteral("SELECT exports FROM trainings WHERE id = ?"), {id});
+    if (!run(query) || !query.next())
+        return false;
+    QStringList files = query.value(0).toString().split(QLatin1Char('\n')) + recordings;
+    query.finish();
+    // The backups QZ wrote in the hours before it was stored
+    const QDateTime stored = QFileInfo(path).lastModified();
+    for (const QFileInfo &backup : QDir(m_exportFolder).entryInfoList({backupFiles}, QDir::Files))
+        if (!m_exportFolder.isEmpty() && qAbs(backup.lastModified().secsTo(stored)) < 24 * 3600 &&
+            Training::read(backup.filePath()).info.id == id)
+            files.append(backup.filePath());
+
+    m_database.transaction();
+    QSqlQuery note = prepared(m_database, QStringLiteral("INSERT OR IGNORE INTO deleted VALUES (?)"), {id});
+    QSqlQuery drop = prepared(m_database, QStringLiteral("DELETE FROM trainings WHERE id = ?"), {id});
+    if (!run(note) || !run(drop) || !m_database.commit()) {
+        m_database.rollback();
+        return false;
+    }
+    files.append(path);
+    for (const QString &file : qAsConst(files))
+        if (QFile::exists(file) && !QFile::remove(file))
+            qWarning() << "file of a deleted training is still there" << file;
+    emit changed();
+    return true;
+}
+
+// The training is in one of the files that QZ wrote after it began: the two backups it replaces in turn every minute,
+// or an export nobody told the store about
+void TrainingStore::findInterrupted() {
+    m_interrupted = Interrupted();
+    QSqlQuery query = prepared(m_database, QStringLiteral("SELECT * FROM running WHERE begin <> ? ORDER BY begin"), {m_begin});
+    QList<Interrupted> all;
+    run(query);
+    while (query.next()) {
+        Interrupted one;
+        one.begin = query.value(0).toLongLong();
+        one.context.simulated = query.value(1).toBool();
+        one.context.zoneLimits = numbers(query.value(2));
+        one.context.recordings = list(query.value(3));
+        all.append(one);
+    }
+    query.finish();
+
+    QFileInfoList written;
+    if (!all.isEmpty() && !m_exportFolder.isEmpty()) {
+        written = QDir(m_exportFolder).entryInfoList({backupFiles}, QDir::Files) +
+                  QDir(m_exportFolder + QStringLiteral("/fit")).entryInfoList({QStringLiteral("*.fit")}, QDir::Files);
+    }
+    for (int i = 0; i < all.size(); i++) {
+        Interrupted &one = all[i];
+        const qint64 next = i + 1 < all.size() ? all.at(i + 1).begin : m_opened;
+        for (const QFileInfo &file : qAsConst(written)) {
+            const qint64 modified = file.lastModified().toMSecsSinceEpoch();
+            if (modified < one.begin || modified >= next)
+                continue;
+            const Training training = Training::read(file.filePath());
+            if (!pedaled(training) || !info(training.info.id).id.isEmpty() || isDeleted(training.info.id))
+                continue;
+            if (training.info.id == one.info.id && training.info.seconds <= one.info.seconds) {
+                one.files.append(file.filePath());
+            } else if (training.info.seconds > one.info.seconds) {
+                if (training.info.id != one.info.id)
+                    one.files.clear();
+                one.files.prepend(file.filePath());
+                one.info = training.info;
+            }
+        }
+        if (!one.files.isEmpty()) {
+            m_interrupted = one;
+            break;
+        }
+        QSqlQuery nothingLeft = prepared(m_database, QStringLiteral("DELETE FROM running WHERE begin = ?"), {one.begin});
+        run(nothingLeft);
+    }
+    emit recoverableChanged();
+}
+
+QVariantMap TrainingStore::recoverable() const {
+    if (m_interrupted.files.isEmpty())
+        return {};
+    return {{QStringLiteral("title"), m_interrupted.info.title()},
+            {QStringLiteral("seconds"), m_interrupted.info.seconds},
+            {QStringLiteral("simulated"), m_interrupted.context.simulated}};
+}
+
+void TrainingStore::recover() {
+    if (m_interrupted.files.isEmpty())
+        return;
+    if (add(m_interrupted.files, m_interrupted.context).isEmpty())
+        return; // still offered
+    discardRecoverable();
+}
+
+void TrainingStore::discardRecoverable() {
+    QSqlQuery query = prepared(m_database, QStringLiteral("DELETE FROM running WHERE begin = ?"), {m_interrupted.begin});
+    run(query);
+    findInterrupted();
+}
