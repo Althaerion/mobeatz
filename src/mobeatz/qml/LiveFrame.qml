@@ -13,7 +13,9 @@ Item {
     property real insetRight: 0
     property real insetTop: 0
     property real insetBottom: 0
+    property bool templates: false // earlier trainings can be chosen to run along
     signal pauseClicked()
+    signal templateClicked()
 
     // The back button of Android closes a page over the view, see MobeatzShell.goBack()
     readonly property bool canGoBack: evaluationPage.active
@@ -25,6 +27,7 @@ Item {
 
     readonly property bool landscape: width > height
     readonly property real controlsWidth: controls.width + Math.max(16, insetRight + 4)
+    readonly property real upperControlsWidth: buttons.width + Math.max(16, insetRight + 4) // of the first row alone
     readonly property real controlsHeight: controls.y + controls.height
 
     Settings {
@@ -95,10 +98,13 @@ Item {
         visible: !fieldEditor.active
         anchors { right: parent.right; rightMargin: Math.max(16, frame.insetRight + 4) }
         y: Math.max(8, frame.insetTop)
-        width: buttons.width + (frame.landscape ? 0 : (evaluationButton.visible ? evaluationButton.width + 8 : 0) + (skipButton.visible ? skipButton.width + 8 : 0))
+        // Of the buttons that are not always there, each with a gap
+        readonly property real more: (evaluationButton.visible ? evaluationButton.width + 8 : 0) + (skipButton.visible ? skipButton.width + 8 : 0)
+                                     + (templateButton.visible ? templateButton.width + 8 : 0)
+        width: frame.landscape ? Math.max(buttons.width, more - 8) : buttons.width + more
         height: badge.visible ? badge.y + badge.height : below - 8
         // Landscape: the button is under the others, beside them it would come too close to the middle of the view
-        readonly property real below: buttons.height + 8 + (frame.landscape && (evaluationButton.visible || skipButton.visible) ? skipButton.height + 8 : 0)
+        readonly property real below: buttons.height + 8 + (frame.landscape && more > 0 ? skipButton.height + 8 : 0)
 
         Row {
             id: buttons
@@ -151,6 +157,33 @@ Item {
                     fillColor: skipButton.ink
                     strokeWidth: -1
                     PathSvg { path: "M0 0 L12 9 L0 18 Z M14 0 H18 V18 H14 Z" }
+                }
+            }
+        }
+        FrameButton { // another training runs along
+            id: templateButton
+            objectName: "templateButton"
+            readonly property bool chosen: frame.live !== null && frame.live.templateTraining.active
+            readonly property real others: (evaluationButton.visible ? evaluationButton.width + 8 : 0) + (skipButton.visible ? skipButton.width + 8 : 0)
+            visible: frame.templates
+            x: frame.landscape ? controls.width - width - others : others
+            y: frame.landscape ? buttons.height + 8 : 0
+            Accessible.name: chosen ? "Vorlage ändern: " + frame.live.templateTraining.title : "Vorlage wählen"
+            fill: chosen ? "#fffbe9" : "#73000000"
+            ink: chosen ? Style.ink : "#ffffff"
+            onClicked: frame.templateClicked()
+            Shape { // a line and a dashed one beside it
+                width: 18; height: 18
+                ShapePath {
+                    strokeColor: templateButton.ink; strokeWidth: 2.5
+                    fillColor: "transparent"
+                    PathSvg { path: "M0 16 L6 8 L11 11 L18 3" }
+                }
+                ShapePath {
+                    strokeColor: templateButton.ink; strokeWidth: 2
+                    fillColor: "transparent"
+                    strokeStyle: ShapePath.DashLine; dashPattern: [1.5, 1.2]
+                    PathSvg { path: "M0 9 L6 1 L11 4 L16 -2" }
                 }
             }
         }

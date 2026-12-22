@@ -86,7 +86,7 @@ LiveView {
         objectName: "zoneName"
         x: view.columnX
         y: view.landscape ? view.marginTop : pulse.y + pulse.height + view.height * 0.03
-        width: view.landscape ? view.width - view.controlsWidth - 8 - x : view.columnWidth * 0.56
+        width: view.landscape ? view.width - view.upperControlsWidth - 8 - x : view.columnWidth * 0.56
         height: view.landscape ? 48 : view.height * 0.062
         verticalAlignment: Text.AlignVCenter
         text: view.beating ? view.live.zoneName : "kein Puls"
@@ -103,8 +103,8 @@ LiveView {
         host: view; name: "time"; standard: view.timeMetric; standardText: view.timeText
         x: view.landscape ? view.columnX : zoneName.x + zoneName.width + 12
         y: view.landscape ? Math.max(view.height * 0.23, zoneName.y + zoneName.height + 4) : zoneName.y
-        // Landscape: left of the badge under the buttons, it is up to 170 wide
-        width: view.width - x - (view.landscape ? view.controlsWidth + 130 : view.marginRight)
+        // Landscape: left of the buttons and of the badge under them, it is up to 170 wide
+        width: view.width - x - (view.landscape ? Math.max(view.controlsWidth + 8, view.marginRight + 170) : view.marginRight)
         size: view.landscape ? 40 : zoneName.height
         standardLabel: false
         family: Style.posterFont

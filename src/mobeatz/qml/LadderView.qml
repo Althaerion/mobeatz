@@ -54,17 +54,29 @@ LiveView {
         if (!live || nowX <= pastX) return
         drawnSecond = live.seconds
         drawnScale = scaleAt(drawnSecond)
-        var points = live.series("heart", timeWindow > 0 ? drawnSecond - timeWindow - 15 : 0, drawnSecond, 260)
-        var all = [], piece = []
-        for (var i = 0; i <= points.length; i++) {
-            if (i < points.length && !isNaN(points[i].y)) {
-                piece.push(Qt.point(curve.width + (points[i].x - drawnSecond) * drawnScale, heartY(points[i].y)))
-            } else { // a gap or the end
-                if (piece.length > 1) all.push(piece)
-                piece = []
+        var from = timeWindow > 0 ? drawnSecond - timeWindow - 15 : 0
+        function place(second, bpm) { return Qt.point(curve.width + (second - drawnSecond) * drawnScale, heartY(bpm)) }
+        line.paths = pieces(live.series("heart", from, drawnSecond, 260), place)
+        templateLine.paths = withTemplate ? dashes(templateTraining.series("heart", from, drawnSecond, 260), place) : []
+    }
+    // Dashes that belong to the time and move along with it. Those of a ShapePath begin anew at the left end each second
+    function dashes(points, place) {
+        var length = Math.max(1, Math.ceil(4 / drawnScale)), all = [] // seconds
+        for (var i = 1; i < points.length; i++) {
+            var a = points[i - 1], b = points[i], last = null
+            if (isNaN(a.y) || isNaN(b.y)) continue
+            for (var start = a.x; start < b.x; start = end) {
+                var number = Math.floor(start / length), end = Math.min(b.x, (number + 1) * length)
+                if (number % 2 !== 0) continue
+                var at = function (second) { return place(second, a.y + (b.y - a.y) * (second - a.x) / (b.x - a.x)) }
+                all.push([at(start), at(end)])
             }
         }
-        line.paths = all
+        return all
+    }
+    Connections {
+        target: view.templateTraining
+        function onChanged() { Qt.callLater(view.draw) }
     }
     Connections {
         target: view.live
@@ -142,6 +154,13 @@ LiveView {
                         joinStyle: ShapePath.RoundJoin
                         capStyle: ShapePath.RoundCap
                         PathMultiline { id: line }
+                    }
+                    ShapePath { // the template
+                        fillColor: "transparent"
+                        strokeColor: view.ink
+                        strokeWidth: 1.7
+                        capStyle: ShapePath.FlatCap
+                        PathMultiline { id: templateLine }
                     }
                 }
             }
@@ -257,7 +276,7 @@ LiveView {
         MetricField {
             objectName: index < 4 ? "field" + index : "fieldTime"
             host: view; name: index < 4 ? "value" + (index + 1) : "time"; standard: index < 4 ? modelData : view.timeMetric
-            standardText: index < 4 ? "" : view.timeText
+            standardText: [view.powerText, "", "", view.efficiencyText, view.timeText][index]
             x: view.places[index].x
             y: view.places[index].y
             width: view.places[index].w
