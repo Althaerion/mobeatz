@@ -101,6 +101,15 @@ class HealthTransferTest {
         assertEquals("Crosstrainer", store.only<ExerciseSessionRecord>().title)
     }
 
+    // Only an import can say so, the driver of QZ does not know (it takes the crosstrainer for a treadmill)
+    @Test
+    fun `an imported training on a treadmill stays one`() {
+        val store = Store()
+        send(training().put("device", "laufband"), store)
+        assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL, store.only<ExerciseSessionRecord>().exerciseType)
+        assertEquals("Laufband", store.only<ExerciseSessionRecord>().title)
+    }
+
     @Test
     fun `sending again replaces everything and doubles nothing`() {
         val store = Store()

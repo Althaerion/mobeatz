@@ -125,6 +125,9 @@ object HealthTransfer {
             recordingMethod = Metadata.RECORDING_METHOD_ACTIVELY_RECORDED
         )
 
+        // Only an import says so. What the driver of QZ says does not count, a crosstrainer can run as treadmill
+        val treadmill = training.optString("device") == "laufband"
+
         // One value per second. Outside of the range the record throws, the value is an error of the sensor
         fun <T> samples(name: String, range: ClosedFloatingPointRange<Double>, sample: (Instant, Double) -> T): List<T> {
             val values = training.getJSONArray(name)
@@ -136,9 +139,9 @@ object HealthTransfer {
         return when (kind.type) {
             ExerciseSessionRecord::class -> ExerciseSessionRecord(
                 startTime = start, startZoneOffset = startOffset, endTime = end, endZoneOffset = endOffset,
-                // Always: the trainer may run through the treadmill driver of QZ
-                exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL,
-                title = training.optString("title").ifBlank { "Crosstrainer" },
+                exerciseType = if (treadmill) ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
+                    else ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL,
+                title = training.optString("title").ifBlank { if (treadmill) "Laufband" else "Crosstrainer" },
                 metadata = metadata
             )
             HeartRateRecord::class -> samples("heart", 1.0..300.0) { time, value ->

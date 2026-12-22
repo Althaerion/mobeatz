@@ -7,6 +7,7 @@
         <file>fonts/Lexend-ExtraBold.ttf</file>
         <file>qml/Choice.qml</file>
         <file>qml/CoreView.qml</file>
+        <file>qml/CorrectionPage.qml</file>
         <file>qml/EvaluationPage.qml</file>
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
@@ -15,6 +16,7 @@
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
         <file>qml/HeartZonesPage.qml</file>
+        <file>qml/ImportPage.qml</file>
         <file>qml/LadderView.qml</file>
         <file>qml/LandscapeView.qml</file>
         <file>qml/LiveFrame.qml</file>

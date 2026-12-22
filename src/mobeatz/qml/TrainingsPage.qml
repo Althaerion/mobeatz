@@ -17,6 +17,7 @@ Rectangle {
     property bool simulated: false
     signal opened(string id)
     signal closeRequested()
+    signal importRequested()
 
     readonly property bool landscape: width > height
     readonly property bool filtered: days > 0 || kind !== "" || tag !== ""
@@ -67,10 +68,18 @@ Rectangle {
             font { family: Style.numberFont; pixelSize: 24 }
         }
         FrameButton {
+            id: importButton
             anchors { right: closeButton.left; rightMargin: 8 }
+            objectName: "importButton"
+            text: "Import"
+            Accessible.name: "Trainings importieren"
+            onClicked: page.importRequested()
+        }
+        FrameButton {
+            anchors { right: importButton.left; rightMargin: 8 }
             objectName: "filterButton"
             visible: !page.landscape
-            text: page.filtersOpen ? "Filter schließen" : page.filtered || page.simulated ? "Filter an" : "Filter"
+            text: page.filtersOpen ? "Zu" : page.filtered || page.simulated ? "Filter an" : "Filter"
             onClicked: page.filtersOpen = !page.filtersOpen
         }
         FrameButton {
@@ -186,7 +195,9 @@ Rectangle {
                     Text {
                         width: parent.width
                         visible: text !== ""
-                        text: [modelData.simulated ? "Simuliert" : "", modelData.transferState === "failed" ? "Nicht in Health Connect" : "", modelData.name !== "" ? Qt.formatDateTime(modelData.start, "dd.MM.yyyy, HH:mm") : "",
+                        text: [modelData.simulated ? "Simuliert" : "", modelData.transferState === "failed" ? "Nicht in Health Connect" : "",
+                               modelData.excluded ? "Nicht im Vergleich" : "",
+                               modelData.corrected ? "Korrigiert" : "", modelData.name !== "" ? Qt.formatDateTime(modelData.start, "dd.MM.yyyy, HH:mm") : "",
                                row.kindName, modelData.tags.join(", ")].filter(function (part) { return part !== "" }).join(" · ")
                         elide: Text.ElideRight
                         color: modelData.simulated ? Style.accent : Style.dimText

@@ -144,6 +144,7 @@ void HealthConnect::onResult(const QString &id, const QString &state, const QStr
 QByteArray HealthConnect::toJson(const Training &training) {
     const QJsonObject object{{QStringLiteral("id"), training.info.id},
                              {QStringLiteral("title"), training.info.name},
+                             {QStringLiteral("device"), training.info.device},
                              {QStringLiteral("simulated"), training.info.simulated},
                              {QStringLiteral("start"), training.info.start.toSecsSinceEpoch()},
                              {QStringLiteral("power"), json(training.power)},

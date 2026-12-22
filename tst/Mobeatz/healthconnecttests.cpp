@@ -4,6 +4,7 @@
 #include "trainingfiles.h"
 
 #include <QJsonArray>
+#include <QTest>
 #include <gtest/gtest.h>
 #include <memory>
 
@@ -40,6 +41,7 @@ TEST_F(MobeatzHealthConnectTest, SendsAFinishedTrainingByItself) {
     EXPECT_EQ(QString(), training["title"].toString());
     EXPECT_FALSE(training["simulated"].toBool());
     EXPECT_EQ(start.toSecsSinceEpoch(), qint64(training["start"].toDouble()));
+    EXPECT_EQ("crosstrainer", training["device"].toString());
     ASSERT_EQ(600, training["power"].toArray().size());
     ASSERT_EQ(600, training["heart"].toArray().size());
     ASSERT_EQ(600, training["cadence"].toArray().size());
@@ -185,6 +187,30 @@ TEST_F(MobeatzHealthConnectTest, DoesNothingByItselfWhileTheFunctionIsOff) {
     EXPECT_FALSE(health->asked.contains("requestAtStart"));
     EXPECT_EQ("", state(id));
     EXPECT_EQ("waiting", state(waiting));
+}
+
+// It may be in Health Connect already, from the app it comes from
+TEST_F(MobeatzHealthConnectTest, AnImportedTrainingGoesOnlyByHand) {
+    const auto import = [this](int seconds) {
+        TrainingImport *importer = store->importer();
+        importer->start({writeTraining(folder.filePath("old.fit"), trainingLines(start, seconds))}, "laufband");
+        ASSERT_TRUE(QTest::qWaitFor([importer] { return !importer->running(); }, 20000));
+    };
+    import(60);
+    import(90); // the longer file of the same training
+    ASSERT_EQ(1, store->all().size());
+    const TrainingInfo imported = store->all().at(0);
+    EXPECT_EQ(90, imported.seconds);
+    EXPECT_EQ(0, health->sent.size());
+    EXPECT_EQ("", imported.transferState);
+    startApp();
+    health->onStatus("missing", {"Trainings"});
+    health->onStatus("ready", {});
+    EXPECT_EQ(0, health->sent.size());
+
+    EXPECT_TRUE(health->send(imported.id));
+    ASSERT_EQ(1, health->sent.size());
+    EXPECT_EQ("laufband", health->sent.at(0)["device"].toString());
 }
 
 TEST_F(MobeatzHealthConnectTest, AnAnswerForADeletedTrainingChangesNothing) {

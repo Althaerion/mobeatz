@@ -17,6 +17,7 @@ Rectangle {
 
     property string kind: training.kind || ""
     property int effort: training.effort || 0
+    property string device: training.device || "crosstrainer"
     readonly property bool landscape: width > height
     readonly property var usedTags: trainings ? trainings.tags : []
     color: Style.ground
@@ -35,7 +36,7 @@ Rectangle {
     function save() {
         Qt.inputMethod.commit()
         Qt.inputMethod.hide()
-        if (trainings.edit(training.id, { name: nameBox.input.text, kind: kind, effort: effort, tags: tagsBox.input.text, note: noteBox.input.text }))
+        if (trainings.edit(training.id, { name: nameBox.input.text, kind: kind, effort: effort, device: device, tags: tagsBox.input.text, note: noteBox.input.text }))
             closeRequested()
         else
             errorText.visible = true
@@ -221,6 +222,21 @@ Rectangle {
                                 text: modelData
                                 selected: tagsBox.input.text !== "" && form.hasTag(modelData)
                                 onClicked: form.toggleTag(modelData)
+                            }
+                        }
+                    }
+                    Label { text: "Gerät"; topPadding: 8; visible: !form.isNew }
+                    Flow {
+                        width: parent.width
+                        spacing: 8
+                        visible: !form.isNew
+                        Repeater {
+                            model: ["crosstrainer", "laufband"]
+                            Choice {
+                                objectName: "device-" + modelData
+                                text: Texts.deviceName(modelData)
+                                selected: form.device === modelData
+                                onClicked: form.device = modelData
                             }
                         }
                     }
