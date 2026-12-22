@@ -1,4 +1,5 @@
 #include "Tools/testsettings.h"
+#include "appfunctions.h"
 #include "devices/fakeelliptical/fakeelliptical.h"
 #include "livestate.h"
 #include "page.h"
@@ -16,6 +17,10 @@ class MobeatzFieldTest : public testing::Test {
         settings.qsettings.clear();
         settings.qsettings.sync();
         settings.activate();
+        QStringList all; // with every metric
+        for (const AppFunction &function : AppFunctions::table())
+            all << function.id;
+        AppFunctions().select(all);
         fakeelliptical device(false, false, true);
         for (int i = 0; i < 400; i++) {
             device.advance(1);
@@ -144,6 +149,33 @@ TEST_F(MobeatzFieldTest, FindsMetricsByNameLabelAndGroup) {
     EXPECT_EQ(live.metrics().size(), found("").size());
     page.click("cancelButton");
     EXPECT_EQ(QStringLiteral("resistance"), metricOf(page, "field1"));
+}
+
+TEST_F(MobeatzFieldTest, LeavesOutMetricsOfFunctionsThatAreOff) {
+    AppFunctions functions;
+    functions.select({"elliptical", "heartBelt"});
+    Page page("LiveFrame.qml", properties(), portrait);
+    hold(page, "field0");
+    page.click("pickButton");
+    QTest::qWait(50);
+    page.click("choice_averageHeart");
+    page.click("doneButton");
+    EXPECT_EQ(QStringLiteral("averageHeart"), metricOf(page, "field0"));
+
+    functions.select({"elliptical"});
+    emit live.metric("averageHeart")->changed(); // MobeatzApp does it
+    EXPECT_EQ(QStringLiteral("cadence"), metricOf(page, "field0"));
+    hold(page, "field0");
+    page.click("pickButton");
+    QTest::qWait(50);
+    EXPECT_FALSE(page["choice_averageHeart"]);
+    EXPECT_TRUE(page["choice_power"]);
+    page.click("cancelButton");
+    page.click("doneButton");
+
+    functions.select({"elliptical", "heartBelt"});
+    emit live.metric("averageHeart")->changed();
+    EXPECT_EQ(QStringLiteral("averageHeart"), metricOf(page, "field0"));
 }
 
 TEST_F(MobeatzFieldTest, RemembersEachViewAndOrientationOnItsOwn) {

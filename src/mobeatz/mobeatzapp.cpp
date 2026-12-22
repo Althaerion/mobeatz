@@ -23,6 +23,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_devices, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_settings, QQmlEngine::CppOwnership);
 
     // The app was closed during a simulation: the next start searches for a real trainer
     QSettings settings;
@@ -40,8 +42,14 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>());
         m_evaluation.update(device);
         HeartZones::current().applyToQz(); // the settings of QZ may change them
+        m_functions.enforce();
+    });
+    connect(&m_functions, &AppFunctions::changed, this, [this] {
+        for (QObject *metric : m_live.metrics())
+            emit static_cast<LiveMetric *>(metric)->changed(); // offered
     });
     HeartZones::current().applyToQz();
+    m_functions.enforce(); // before homeform starts the services
     m_timer.start(200);
 
     connect(&m_devicesTimer, &QTimer::timeout, this, [this] {

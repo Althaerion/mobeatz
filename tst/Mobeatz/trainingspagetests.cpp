@@ -128,6 +128,15 @@ TEST_F(MobeatzTrainingsPageTest, AsksForEntriesAfterATrainingAndTakesNoForAnAnsw
     EXPECT_EQ(QString(), store->info(id).kind);
 }
 
+TEST_F(MobeatzTrainingsPageTest, StoresWithoutAskingWhenTheHistoryIsOff) {
+    app->functions()->select({"elliptical"});
+    ShellWindow page(*app, landscape);
+    storeTraining(*store, today);
+    QTest::qWait(100);
+    EXPECT_EQ(1, store->all().size());
+    EXPECT_FALSE(page.shows("trainingForm"));
+}
+
 TEST_F(MobeatzTrainingsPageTest, StoresTheEntries) {
     storeTraining(*store, today.addDays(-1));
     store->edit(store->all().at(0).id, {{"tags", "Keller"}});
@@ -159,9 +168,8 @@ TEST_F(MobeatzTrainingsPageTest, ListsFiltersAndShowsATraining) {
     store->set(hard, {{"modes", "0 automatik,312 watt-halbiert"}});
     store->set(simulated, {{"simulated", 1}});
     ShellWindow page(*app, landscape);
-    if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
-        page.window.grabWindow().save(qEnvironmentVariable("MOBEATZ_SHOTS") + QStringLiteral("/start-trainings-quer.png"));
-    page.click("trainingsButton");
+    page.click("menuButton");
+    page.click("menu_history");
     ASSERT_TRUE(page.shows("trainingsPage"));
     const auto row = [&](const QString &id) { return page.shows(qPrintable("training-" + id)); };
     EXPECT_TRUE(row(old) && row(hard));
@@ -207,9 +215,8 @@ TEST_F(MobeatzTrainingsPageTest, DeletesOnlyAfterAnAnswer) {
     const QString id = storeTraining(*store, today);
     withRecording(id);
     ShellWindow page(*app, portrait);
-    if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
-        page.window.grabWindow().save(qEnvironmentVariable("MOBEATZ_SHOTS") + QStringLiteral("/start-trainings-hochkant.png"));
-    page.click("trainingsButton");
+    page.click("menuButton");
+    page.click("menu_history");
     page.click(qPrintable("training-" + id));
     page.click("deleteButton");
     ASSERT_TRUE(page.shows("question"));

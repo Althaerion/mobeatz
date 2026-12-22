@@ -12,6 +12,7 @@ Item {
     property real insetBottom: 0
     signal startPauseRequested()
     signal stopRequested()
+    signal settingRequested(string key) // a setting of QZ, on its page
 
     property bool classic: false // the home page of QZ is shown
     readonly property QtObject live: app ? app.live : null
@@ -24,9 +25,54 @@ Item {
     property bool devicesOpen: false // asked for during a training
     readonly property bool choosing: !classic && (devicesOpen || !training)
     onConnectedChanged: if (connected) devicesOpen = false
-    property bool zonesOpen: false // the page of the heart rate zones
-    property bool viewsOpen: false // the page for order and visibility of the views
-    onRunningChanged: if (running) { ended = false; menuOpen = false; zonesOpen = false; viewsOpen = false; trainingsLayer.closePages() }
+    property bool firstStart: false // the wizard was not there yet
+    property var openPages: []      // files, the last one is shown
+    onFirstStartChanged: if (firstStart) openPage("WizardPage.qml")
+    onRunningChanged: if (running) {
+        ended = false
+        menuOpen = false
+        devicesOpen = false
+        // The choice in the wizard is not lost because somebody pedals
+        openPages = openPages.indexOf("WizardPage.qml") >= 0 ? ["WizardPage.qml"] : []
+        trainingsLayer.closePages()
+    }
+
+    // The menu is not kept below its pages
+    function openPage(source) {
+        openPages = openPages.filter(function (page) { return page !== "MainMenu.qml" })
+        if (source === "TrainingsPage.qml")
+            trainingsLayer.listOpen = true // with its own pages over the list
+        else if (source === "DevicesPage.qml")
+            devicesOpen = training // else it is the start page
+        else
+            openPages = openPages.concat(source)
+    }
+    function closePage() {
+        if (openPages[openPages.length - 1] === "WizardPage.qml" && app.functions.firstStart)
+            app.functions.skip()
+        openPages = openPages.slice(0, -1)
+    }
+    readonly property bool canGoBack: classic || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || trainingsLayer.canGoBack
+    readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
+    // The back button of Android: false when there is nothing to close
+    function goBack() {
+        if (classic)
+            classic = false
+        else if (trainingsLayer.canGoBack)
+            trainingsLayer.goBack()
+        else if (openPages.length > 0) {
+            if (!pageLoader.item || typeof pageLoader.item.goBack !== "function" || !pageLoader.item.goBack())
+                closePage()
+        } else if (devicesOpen && training)
+            devicesOpen = false
+        else if (pageInFrame)
+            frameLoader.item.goBack()
+        else if (menuOpen)
+            menuOpen = false
+        else
+            return false
+        return true
+    }
 
     Binding {
         target: shell.app ? shell.app.devices : null
@@ -47,8 +93,9 @@ Item {
         MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: wheel.accepted = true } // nothing reaches the page below
 
         Loader {
+            id: frameLoader
             anchors.fill: parent
-            active: shell.training && !shell.classic && !shell.viewsOpen // comes back with the new order
+            active: shell.training && !shell.classic && shell.openPages.indexOf("ViewsPage.qml") < 0 // comes back with the new order
             sourceComponent: LiveFrame {
                 live: shell.live
                 evaluation: shell.app.evaluation
@@ -135,28 +182,6 @@ Item {
                     }
                 }
             }
-
-            Row {
-                anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
-                spacing: 8
-                FrameButton {
-                    objectName: "zonesButton"
-                    text: "Pulszonen"
-                    onClicked: shell.zonesOpen = true
-                }
-                FrameButton {
-                    objectName: "trainingsButton"
-                    visible: trainingsLayer.trainings !== null
-                    text: "Trainings"
-                    onClicked: trainingsLayer.listOpen = true
-                }
-            }
-            FrameButton {
-                objectName: "viewsButton"
-                anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 68 }
-                text: "Ansichten"
-                onClicked: shell.viewsOpen = true
-            }
         }
 
         Loader {
@@ -169,46 +194,61 @@ Item {
                 connected: shell.connected
                 simulated: shell.connected && shell.live.simulated
                 canClose: shell.training
+                beltsOffered: {
+                    shell.app.functions.list // again when it changes
+                    return shell.app.functions.isMetricVisible("heart")
+                }
                 insetLeft: shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: shell.insetBottom
                 onCloseRequested: shell.devicesOpen = false
                 onSimulationRequested: shell.app.startSimulation()
                 onClassicRequested: shell.classic = true
-                hasTrainings: trainingsLayer.trainings !== null
-                onZonesRequested: shell.zonesOpen = true
-                onTrainingsRequested: trainingsLayer.listOpen = true
-                onViewsRequested: shell.viewsOpen = true
+                onMenuRequested: shell.openPage("MainMenu.qml")
             }
         }
+    }
 
-        Loader {
-            anchors.fill: parent
-            active: shell.zonesOpen
-            sourceComponent: HeartZonesPage {
-                zones: shell.app.zones
-                insetLeft: shell.insetLeft; insetRight: shell.insetRight
-                insetTop: shell.insetTop; insetBottom: shell.insetBottom
-                onCloseRequested: shell.zonesOpen = false
-            }
-        }
-        Loader {
-            anchors.fill: parent
-            active: shell.viewsOpen
-            sourceComponent: ViewsPage {
-                insetLeft: shell.insetLeft; insetRight: shell.insetRight
-                insetTop: shell.insetTop; insetBottom: shell.insetBottom
-                onCloseRequested: shell.viewsOpen = false
-            }
-        }
+    FrameButton {
+        objectName: "menuButton"
+        visible: !shell.classic && !shell.choosing && !shell.running && (shell.connected || shell.menuOpen) // the page of the devices has its own
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
+        text: "Menü"
+        onClicked: shell.openPage("MainMenu.qml")
+    }
 
-        TrainingsLayer {
-            id: trainingsLayer
-            anchors.fill: parent
-            trainings: shell.app ? shell.app.trainings : null
-            running: shell.running
-            insetLeft: shell.insetLeft; insetRight: shell.insetRight
-            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+    Loader {
+        id: pageLoader
+        anchors.fill: parent
+        visible: !shell.classic
+        readonly property string page: shell.openPages.length > 0 ? shell.openPages[shell.openPages.length - 1] : ""
+        onPageChanged: page === "" ? source = "" : setSource(page, { app: shell.app })
+        onLoaded: {
+            item.insetLeft = Qt.binding(function () { return shell.insetLeft })
+            item.insetRight = Qt.binding(function () { return shell.insetRight })
+            item.insetTop = Qt.binding(function () { return shell.insetTop })
+            item.insetBottom = Qt.binding(function () { return shell.insetBottom })
         }
+    }
+    Connections {
+        target: pageLoader.item
+        ignoreUnknownSignals: true
+        function onCloseRequested() { shell.closePage() }
+        function onPageRequested(source) { shell.openPage(source) }
+        function onSettingRequested(key) { shell.settingRequested(key) }
+    }
+
+    TrainingsLayer {
+        id: trainingsLayer
+        anchors.fill: parent
+        visible: !shell.classic
+        trainings: shell.app ? shell.app.trainings : null
+        asksForEntries: {
+            shell.app && shell.app.functions.list // again when it changes
+            return shell.app !== null && shell.app.functions.isMenuVisible("history")
+        }
+        running: shell.running
+        insetLeft: shell.insetLeft; insetRight: shell.insetRight
+        insetTop: shell.insetTop; insetBottom: shell.insetBottom
     }
 
     FrameButton {

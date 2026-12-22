@@ -5,7 +5,8 @@ import "."
 Rectangle {
     id: page
     objectName: "heartZonesPage"
-    property QtObject zones // HeartZoneEditor
+    property QtObject app // MobeatzApp
+    property QtObject zones: app ? app.zones : null // HeartZoneEditor
     property real insetLeft: 0
     property real insetRight: 0
     property real insetTop: 0

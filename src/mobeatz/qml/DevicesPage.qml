@@ -7,7 +7,8 @@ Rectangle {
     property QtObject devices // DeviceSelection
     property bool connected: false
     property bool simulated: false
-    property bool hasTrainings: false // there is a store of trainings
+    property bool beltsOffered: true // the function is on, else QZ is kept from using one
+    onBeltsOfferedChanged: if (!beltsOffered) belts = false
     property bool canClose: false // there is a training to go back to
     property real insetLeft: 0
     property real insetRight: 0
@@ -16,9 +17,7 @@ Rectangle {
     signal closeRequested()
     signal simulationRequested()
     signal classicRequested()
-    signal zonesRequested()
-    signal trainingsRequested()
-    signal viewsRequested()
+    signal menuRequested()
 
     property string forgetAddress: "" // the row that asks whether to forget its trainer
     onBeltsChanged: forgetAddress = ""
@@ -64,6 +63,7 @@ Rectangle {
             font { family: Style.numberFont; pixelSize: 26 }
         }
         Row {
+            visible: page.beltsOffered
             spacing: 8
             FrameButton {
                 objectName: "trainersTab"
@@ -96,17 +96,15 @@ Rectangle {
             fill: Style.card
             onClicked: page.devices.automatic = !page.devices.automatic
         }
-        Grid {
+        Row {
             visible: !page.canClose
-            columns: 2
             spacing: 8
             FrameButton {
-                objectName: "trainingsButton"
+                objectName: "menuButton"
                 width: (page.sideWidth - 8) / 2
-                visible: page.hasTrainings
-                text: "Trainings"
+                text: "Menü"
                 fill: Style.card
-                onClicked: page.trainingsRequested()
+                onClicked: page.menuRequested()
             }
             FrameButton {
                 objectName: "simulationButton"
@@ -115,20 +113,6 @@ Rectangle {
                 text: "Simulation"
                 fill: Style.card
                 onClicked: page.simulationRequested()
-            }
-            FrameButton {
-                objectName: "zonesButton"
-                width: (page.sideWidth - 8) / 2
-                text: "Pulszonen"
-                fill: Style.card
-                onClicked: page.zonesRequested()
-            }
-            FrameButton {
-                objectName: "viewsButton"
-                width: (page.sideWidth - 8) / 2
-                text: "Ansichten"
-                fill: Style.card
-                onClicked: page.viewsRequested()
             }
         }
         FrameButton {
