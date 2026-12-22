@@ -32,9 +32,22 @@ Flickable {
                         + "3 Schläge davon entfernt sind. Weil das Herz erst etwa eine halbe Minute später auf Leistung "
                         + "reagiert, gehört zu jeder Sekunde der Schnitt der letzten Minute. Die ersten 5 Minuten "
                         + "zählen nicht, da steigt der Puls erst an. Unter 2 Minuten in diesem Bereich gibt es keinen Wert." },
+                { title: "Puls-Leistungs-Kurve",
+                  text: "Sie zeigt, welcher Puls zu welcher Leistung gehört. Das Herz reagiert verspätet, deshalb verschiebt "
+                        + "die App den Puls um die Pulsverzögerung. Diese liest sie aus den Lastwechseln des Trainings ab: Sie probiert "
+                        + "0 bis 120 Sekunden durch und nimmt den Abstand, bei dem Puls und Leistung am besten zusammenpassen. Unter 20 Minuten, "
+                        + "ohne Lastwechsel oder ohne klares Ergebnis gibt es keine Zahl, das Band rechnet dann mit 40 Sekunden. "
+                        + "Zeiten ohne Puls, ohne Treten und die ersten 5 Minuten zählen nicht." },
+                { title: "Puls bei 150 Watt",
+                  text: "Der mittlere Puls in allen Sekunden zwischen 140 und 160 W. Es braucht mindestens 2 Minuten und auf jeder Seite "
+                        + "von 150 W mindestens 30 Sekunden. Sonst gibt es keine Zahl, die App rechnet nichts hoch." },
+                { title: "Effizienzabfall",
+                  text: "Um wie viel die Effizienz in der zweiten Hälfte niedriger ist als in der ersten, ohne Aufwärmen und erst ab "
+                        + "20 Minuten. Er hängt auch vom Verlauf der Belastung ab: Trittst du am Ende anders als am Anfang, ändert er sich, "
+                        + "ohne dass du müder bist. Als Trend zählt der Unterschied in Prozentpunkten." },
                 { title: "Wann sagt die App, dass sich etwas verändert hat?",
                   text: "Erst ab vier vergleichbaren Trainings, die mindestens eine Woche umspannen. Die App legt eine gerade "
-                        + "Linie durch die Werte. Sie nennt eine Veränderung nur, wenn sie mindestens 2 % beträgt und deutlich "
+                        + "Linie durch die Werte. Sie nennt eine Veränderung nur, wenn sie mindestens 2 % (beim Effizienzabfall 2 Prozentpunkte) beträgt und deutlich "
                         + "größer ist als das übliche Auf und Ab deiner Trainings. Sonst steht dort „etwa gleich“. "
                         + "Ganz ausschließen lässt sich Zufall nie." },
                 { title: "Zeit je Pulszone",

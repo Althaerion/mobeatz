@@ -111,6 +111,23 @@ Flickable {
                     trend: panel.found.powerAtPulse || ({})
                     unit: "W"; since: panel.since
                 }
+                TrendChart {
+                    objectName: "pulseAtPowerTrend"
+                    width: parent.width
+                    visible: panel.groups.length > 0
+                    trend: panel.found.pulseAtPower || ({})
+                    unit: "bpm"; since: panel.since
+                    note: "Weniger ist besser. Es zählen nur Trainings, die 150 W erreichen."
+                }
+                TrendChart {
+                    objectName: "dropTrend"
+                    width: parent.width
+                    visible: panel.groups.length > 0
+                    trend: panel.found.efficiencyDrop || ({})
+                    unit: "%"; since: panel.since
+                    aroundZero: true
+                    note: "Weniger ist besser. Er hängt auch davon ab, wie du die Belastung im Training verteilst."
+                }
                 ZoneWeeks { width: parent.width; visible: !panel.landscape; weeks: panel.found.weeks || [] }
             }
             Column {

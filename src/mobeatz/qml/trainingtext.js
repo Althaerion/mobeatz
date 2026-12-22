@@ -21,3 +21,8 @@ function duration(seconds) {
 function number(value, decimals) {
     return value === undefined || isNaN(value) ? "–" : value.toFixed(decimals || 0).replace(".", ",")
 }
+// Whole, with a real minus and no -0
+function signed(value) {
+    var whole = Math.round(value)
+    return isNaN(value) ? "–" : (whole < 0 ? "−" : "") + Math.abs(whole)
+}
