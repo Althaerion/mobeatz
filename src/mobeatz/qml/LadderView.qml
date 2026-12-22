@@ -256,7 +256,8 @@ LiveView {
         model: ["power", "cadence", "resistance", "efficiency", "elapsed"]
         MetricField {
             objectName: index < 4 ? "field" + index : "fieldTime"
-            host: view; name: index < 4 ? "value" + (index + 1) : "time"; standard: modelData
+            host: view; name: index < 4 ? "value" + (index + 1) : "time"; standard: index < 4 ? modelData : view.timeMetric
+            standardText: index < 4 ? "" : view.timeText
             x: view.places[index].x
             y: view.places[index].y
             width: view.places[index].w

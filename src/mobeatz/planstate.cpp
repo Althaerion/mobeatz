@@ -1,0 +1,184 @@
+#include "planstate.h"
+
+#include "livestate.h"
+
+QVariantList PlanState::sections() const {
+    QVariantList list;
+    for (const PlanSection &section : m_sections)
+        list.append(TrainingPlan::toVariant(section));
+    return list;
+}
+
+double PlanState::progress() const {
+    const PlanSection *now = section();
+    return now ? 1 - double(m_remaining) / now->seconds : 0;
+}
+
+int PlanState::totalRemaining() const {
+    if (!m_active)
+        return 0;
+    int seconds = m_remaining;
+    for (int i = m_index + 1; i < m_sections.size(); i++)
+        seconds += m_sections.at(i).seconds;
+    return seconds;
+}
+
+QString PlanState::target() const { return m_active ? section()->text() : QString(); }
+
+QString PlanState::nextTarget() const {
+    if (!m_active)
+        return QString();
+    return m_index + 1 < m_sections.size() ? m_sections.at(m_index + 1).text() : QStringLiteral("Ende");
+}
+
+QString PlanState::resistanceText() const {
+    const PlanSection *now = section();
+    if (!now || now->kind != PlanSection::Resistance || !m_control)
+        return QString();
+    if (!m_control->controllable() || !m_allowed)
+        return QStringLiteral("Bitte selbst einstellen");
+    switch (m_control->state()) {
+    case ResistanceControl::Intervened:
+        return QStringLiteral("Am Trainer geändert");
+    case ResistanceControl::NoAnswer:
+        return QStringLiteral("Trainer reagiert nicht");
+    case ResistanceControl::Waiting:
+        return QStringLiteral("Wird eingestellt");
+    case ResistanceControl::Following:
+        return QStringLiteral("Automatisch eingestellt");
+    case ResistanceControl::Idle:
+        break; // before the training, or the connection was lost in this section
+    }
+    return started() ? QStringLiteral("Bitte selbst einstellen") : QStringLiteral("Stellt die App");
+}
+
+double PlanState::deviation(const LiveState &live) const {
+    static const char *const metrics[] = {"heart", "power", "resistance", "cadence"}; // PlanSection::Kind
+    const PlanSection *now = section();
+    if (!now)
+        return qQNaN();
+    const double value = live.metric(QLatin1String(metrics[now->kind]))->value();
+    if (now->kind != PlanSection::Zone || !qIsFinite(value))
+        return value - now->value;
+    // What is below zone 1 counts as zone 1, zone 5 has no end
+    const auto limits = HeartZones::current().limits();
+    if (now->value > 1 && value < limits[now->value - 1])
+        return value - limits[now->value - 1];
+    if (now->value < 5 && value >= limits[now->value])
+        return value - limits[now->value] + 1;
+    return 0;
+}
+
+void PlanState::connectTo(ResistanceControl *control, const Loader &loader) {
+    m_control = control;
+    m_loader = loader;
+    connect(control, &ResistanceControl::changed, this, [this] {
+        const bool allowed = m_control->owner() == ResistanceControl::Plan;
+        const bool isNew = allowed && !m_allowed;
+        m_allowed = allowed;
+        if (isNew && started() && m_running)
+            ask();
+        emit changed();
+    });
+}
+
+bool PlanState::load(const TrainingPlan &plan) {
+    if (!m_loader || !plan.error().isEmpty())
+        return false;
+    QList<trainrow> rows;
+    const QVector<PlanSection> sections = plan.sections();
+    for (const PlanSection &section : sections) {
+        trainrow row;
+        row.duration = QTime(0, 0).addSecs(section.seconds);
+        rows.append(row);
+    }
+    trainprogram *program = m_loader(rows, plan.name);
+    if (!program)
+        return false;
+    if (m_control && m_control->owner() == ResistanceControl::Plan)
+        m_control->allow(ResistanceControl::Nobody);
+    m_program = program;
+    m_plan = plan;
+    m_sections = sections;
+    m_index = 0;
+    m_remaining = sections.first().seconds;
+    m_active = true;
+    m_started = m_finished = false;
+    emit loaded();
+    emit changed();
+    return true;
+}
+
+void PlanState::abort() {
+    if (!m_active)
+        return;
+    m_loader({}, QString());
+    m_trainingId.clear();
+    m_trainingName.clear();
+    over();
+}
+
+void PlanState::skip() {
+    // In a pause the program would only move on afterwards
+    if (started() && m_running && m_program)
+        m_program->increaseElapsedTime(QTime(0, 0).secsTo(m_program->currentRowRemainingTime()));
+}
+
+void PlanState::over() {
+    m_active = m_started = false;
+    m_program = nullptr;
+    if (m_control && m_control->owner() == ResistanceControl::Plan)
+        m_control->allow(ResistanceControl::Nobody);
+    emit changed();
+}
+
+void PlanState::ask() {
+    const PlanSection &now = m_sections.at(m_index);
+    if (m_control && now.kind == PlanSection::Resistance)
+        m_control->request(ResistanceControl::Plan, now.value);
+}
+
+void PlanState::update(const LiveState &live) {
+    m_running = live.running();
+    if (!m_active)
+        return;
+    if (!m_program || m_program->rows.isEmpty()) { // the training was stopped, or QZ got another program
+        over();
+        return;
+    }
+    // QZ hears of the first turn of the pedals only from bikes and treadmills, not from an elliptical
+    if (m_running && !m_started && !m_program->isStarted())
+        m_program->onTapeStarted();
+    if (!m_program->isStarted()) {
+        if (m_started) {
+            m_finished = true;
+            over();
+        }
+        return;
+    }
+    if (!m_running)
+        return;
+    const int index = qMin(m_program->currentRowIndex(), m_sections.size() - 1);
+    const int remaining = QTime(0, 0).secsTo(m_program->currentRowRemainingTime());
+    const bool entered = !m_started || index != m_index;
+    if (!entered && remaining == m_remaining)
+        return;
+    m_index = index;
+    m_remaining = remaining;
+    if (entered) {
+        m_started = true;
+        m_trainingId = m_plan.id;
+        m_trainingName = m_plan.name;
+        if (m_control)
+            m_control->resume(ResistanceControl::Plan);
+        ask();
+    }
+    emit changed();
+}
+
+void PlanState::trainingStarted() {
+    m_finished = false;
+    m_trainingId.clear();
+    m_trainingName.clear();
+    emit changed();
+}

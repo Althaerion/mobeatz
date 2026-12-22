@@ -1,6 +1,7 @@
 #include "mobeatzapp.h"
 
 #include "devices/bluetooth.h"
+#include "homeform.h"
 #include "qzsettings.h"
 
 #include <QGuiApplication>
@@ -22,6 +23,13 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_settings, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_plans, QQmlEngine::CppOwnership);
+
+    m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
+        homeform *home = homeform::singleton();
+        return home ? home->setTrainingProgram(rows, name) : nullptr;
+    });
+    m_clock.start();
 
     // The app was closed during a simulation: the next start searches for a real trainer
     QSettings settings;
@@ -33,6 +41,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     // More than once a second: no second is lost by jitter, and a pause or a break shows at once
     connect(&m_timer, &QTimer::timeout, this, [this] {
         bluetoothdevice *device = m_manager->device();
+        resistance()->update(device, m_clock.elapsed());
+        followProgram();
         m_live.update(device);
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
@@ -61,6 +71,11 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
 void MobeatzApp::setTrainings(TrainingStore *trainings) {
     m_trainings = trainings;
     QQmlEngine::setObjectOwnership(trainings, QQmlEngine::CppOwnership);
+    connect(trainings, &TrainingStore::finished, this, [this](const QString &id) {
+        const QString plan = m_live.plan()->trainingId();
+        if (!plan.isEmpty())
+            m_trainings->set(id, {{QStringLiteral("plan"), plan}});
+    });
 }
 
 void MobeatzApp::setHealth(HealthConnect *health) {
@@ -85,6 +100,28 @@ void MobeatzApp::stopSimulation() {
     settings.setValue(QZSettings::fakedevice_elliptical, false);
     m_manager->restart();
     m_live.clear();
+}
+
+bool MobeatzApp::loadPlan(const QString &id) {
+    const bool loaded = m_live.plan()->load(m_plans.plan(id));
+    followProgram();
+    return loaded;
+}
+
+// The permission to set the resistance belongs to one program. Without it or with another one it has to be given again
+void MobeatzApp::followProgram() {
+    if (m_live.plan()->active() && !AppFunctions::isOn(QStringLiteral("targets")))
+        m_live.plan()->abort();
+    homeform *home = homeform::singleton();
+    trainprogram *program = home ? home->trainingProgram() : nullptr;
+    const bool loaded = program && !program->rows.isEmpty();
+    if ((!loaded || program != m_program) && resistance()->owner() == ResistanceControl::Plan)
+        resistance()->allow(ResistanceControl::Nobody);
+    m_program = program;
+    if (loaded != m_programLoaded) {
+        m_programLoaded = loaded;
+        emit programLoadedChanged();
+    }
 }
 
 void MobeatzApp::readReducedMotion() {

@@ -2,6 +2,7 @@
 
 #include "devices/bluetoothdevice.h"
 
+#include <QQmlEngine>
 #include <algorithm>
 
 namespace {
@@ -12,6 +13,7 @@ const QStringList courses{QStringLiteral("power"), QStringLiteral("heart"), QStr
 
 LiveState::LiveState(QObject *parent) : QObject(parent) {
     qRegisterMetaType<LiveMetric *>(); // else QML gets undefined from metric()
+    QQmlEngine::setObjectOwnership(&m_plan, QQmlEngine::CppOwnership);
     const char *group = nullptr;
     for (LiveMetricDefinition definition : liveMetricDefinitions()) {
         if (!definition.group)
@@ -64,6 +66,7 @@ void LiveState::update(bluetoothdevice *device) {
     bool secondsAreNew = false;
     const int seconds = device ? QTime(0, 0).msecsTo(device->elapsedTime()) / 1000 : m_seconds;
     if (seconds < m_seconds) { // a new training
+        m_plan.trainingStarted();
         m_history.clear();
         std::fill_n(m_zoneSeconds, 5, 0);
     }
@@ -88,6 +91,7 @@ void LiveState::update(bluetoothdevice *device) {
     if (zone > 0 && passed > 0 && passed <= LiveHistory::maximumDelay)
         m_zoneSeconds[zone - 1] += passed;
 
+    m_plan.update(*this);
     for (QObject *object : m_metrics)
         static_cast<LiveMetric *>(object)->update(*this, device);
     if (statusIsNew)
@@ -99,6 +103,7 @@ void LiveState::update(bluetoothdevice *device) {
 }
 
 void LiveState::clear() {
+    m_plan.trainingStarted();
     m_history.clear();
     m_seconds = 0;
     std::fill_n(m_zoneSeconds, 5, 0);

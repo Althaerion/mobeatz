@@ -141,7 +141,8 @@ const QVector<AppFunction> &AppFunctions::table() {
          {{Q::mqtt_host, ""}, {Q::OSC_ip, ""}}},
 
         {"targets", extras, "Vorgaben", "Trainings mit Zielwerten nachfahren", true, false, {"targets"},
-         {"targetCadence", "targetResistance"},
+         {"targetCadence", "targetResistance", "planTarget", "planRemaining", "planDeviation", "planNext", "planSection",
+          "planTotalRemaining"},
          {"Training Program Options"},
          {"tile_target*", "tile_pid_hr_*", "tile_remainingtimetrainprogramrow_*", "tile_nextrowstrainprogram_*",
           "treadmill_pid_heart_*", "trainprogram_*", "pid_heart_zone_erg_mode_watt_step", "shortcut_target_*",

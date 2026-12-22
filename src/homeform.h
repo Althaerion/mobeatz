@@ -1202,6 +1202,8 @@ public:
     QString getStravaAuthUrl() { return stravaAuthUrl; }
     bool stravaWebVisible() { return stravaAuthWebVisible; }
     trainprogram *trainingProgram() { return trainProgram; }
+    /** Mobeatz: replaces the program by these rows, without rows by none. Starts with the training. */
+    trainprogram *setTrainingProgram(const QList<trainrow> &rows, const QString &name);
     void updateGearsValue();
     
     DataObject *speed;

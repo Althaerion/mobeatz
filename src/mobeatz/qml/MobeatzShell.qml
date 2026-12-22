@@ -121,9 +121,11 @@ Item {
                         font { family: Style.numberFont; pixelSize: 26 }
                     }
                     Text {
+                        objectName: "cardText"
                         width: parent.width
                         text: !shell.connected ? "Die Suche läuft. Schalte den Trainer ein und tritt kurz an."
-                              : shell.live.simulated ? "Simulierter Trainer" : "Trainer verbunden"
+                              : (shell.live.simulated ? "Simulierter Trainer" : "Trainer verbunden")
+                                + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : "")
                         color: Style.dimText
                         wrapMode: Text.WordWrap
                         font { family: Style.textFont; pixelSize: 17 }
