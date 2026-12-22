@@ -22,7 +22,8 @@ Item {
     property bool ended: false
     property bool menuOpen: false // asked for while the connection is broken
     property bool zonesOpen: false // the page of the heart rate zones
-    onRunningChanged: if (running) { ended = false; menuOpen = false; zonesOpen = false }
+    property bool backgroundOpen: false // the page of the floating window
+    onRunningChanged: if (running) { ended = false; menuOpen = false; zonesOpen = false; backgroundOpen = false; trainingsLayer.closePages() }
 
     function endSimulation() {
         ended = false
@@ -117,11 +118,25 @@ Item {
                 }
             }
 
-            FrameButton {
-                objectName: "zonesButton"
+            Row {
                 anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
-                text: "Pulszonen"
-                onClicked: shell.zonesOpen = true
+                spacing: 8
+                FrameButton {
+                    objectName: "zonesButton"
+                    text: "Pulszonen"
+                    onClicked: shell.zonesOpen = true
+                }
+                FrameButton {
+                    objectName: "trainingsButton"
+                    visible: trainingsLayer.trainings !== null
+                    text: "Trainings"
+                    onClicked: trainingsLayer.listOpen = true
+                }
+                FrameButton {
+                    objectName: "backgroundButton"
+                    text: "Fenster"
+                    onClicked: shell.backgroundOpen = true
+                }
             }
         }
 
@@ -134,6 +149,26 @@ Item {
                 insetTop: shell.insetTop; insetBottom: shell.insetBottom
                 onCloseRequested: shell.zonesOpen = false
             }
+        }
+
+        Loader {
+            anchors.fill: parent
+            active: shell.backgroundOpen
+            sourceComponent: BackgroundPage {
+                app: shell.app
+                insetLeft: shell.insetLeft; insetRight: shell.insetRight
+                insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                onCloseRequested: shell.backgroundOpen = false
+            }
+        }
+
+        TrainingsLayer {
+            id: trainingsLayer
+            anchors.fill: parent
+            trainings: shell.app ? shell.app.trainings : null
+            running: shell.running
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
         }
     }
 

@@ -5,6 +5,7 @@
 #include "evaluationstate.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
+#include "trainingstore.h"
 
 #include <QObject>
 #include <QTimer>
@@ -19,6 +20,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
     /** Notification and floating window while another app is in front. */
     Q_PROPERTY(BackgroundDisplay *background READ background CONSTANT)
+    /** Null in tests without stored trainings. */
+    Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
     /** Animations are switched off in the settings of the phone. */
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
 
@@ -29,6 +32,9 @@ class MobeatzApp : public QObject {
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
     BackgroundDisplay *background() { return &m_background; }
+    TrainingStore *trainings() { return m_trainings; }
+    /** Before the pages are loaded. */
+    void setTrainings(TrainingStore *trainings);
     bool reducedMotion() const { return m_reducedMotion; }
 
     /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
@@ -47,6 +53,7 @@ class MobeatzApp : public QObject {
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
     BackgroundDisplay m_background;
+    TrainingStore *m_trainings = nullptr;
     QTimer m_timer;
     bool m_reducedMotion = false;
 };

@@ -49,11 +49,11 @@ HeartZones HeartZones::current() {
     return zones;
 }
 
-int HeartZones::zoneOf(double heart) const {
+int HeartZones::zoneOf(double heart, const QVector<int> &limits) {
     if (!(heart > 0))
         return 0;
     int zone = 1;
-    while (zone < m_limits.size() && qRound(heart) >= m_limits.at(zone))
+    while (zone < limits.size() && qRound(heart) >= limits.at(zone))
         zone++;
     return zone;
 }

@@ -1,0 +1,66 @@
+#ifndef MOBEATZ_TRAINING_H
+#define MOBEATZ_TRAINING_H
+
+#include "evaluation.h"
+
+#include <QDateTime>
+#include <QStringList>
+#include <QVector>
+#include <limits>
+
+/** What mobeatz.sqlite holds of a training. Averages and efficiency have the corrections applied, NaN is missing. */
+struct TrainingInfo {
+    /** Fixed for the training, from the second it starts at: every export of the training has the same. */
+    QString id;
+    QDateTime start;
+    int seconds = 0; // without pauses
+    double averagePower = std::numeric_limits<double>::quiet_NaN();
+    double averageHeart = std::numeric_limits<double>::quiet_NaN();
+
+    QString name; // empty: the automatic one, see title()
+    QString kind; // grundlage, intervall, test, locker, empty is not entered
+    QStringList tags;
+    QString note;
+    int effort = 0; // 1 to 10, 0 is not entered
+
+    QVector<int> zoneLimits; // lower limits of the zones 1 to 5 in bpm when it was trained
+    double powerFactor = 1;
+    double cadenceFactor = 1;
+    bool excluded = false; // from comparisons and trends
+    bool simulated = false;
+    QVector<Evaluation::Change> modes; // what the values were corrected with while training, empty is unknown
+    QString transferState; // to Health Connect: empty is not transferred, else what ticket 06 defines
+    QString transferError;
+    QString plan;       // the Vorgabe it followed
+    QString templateId; // id of the training that ran along (Vorlage)
+    QStringList recordings; // file names in RawRecorder::folder(), more than one after a reconnection
+
+    /** The own name, else one with the date. */
+    QString title() const;
+    /** W per bpm over the whole training, NaN without power or pulse. */
+    double efficiency() const { return averagePower / averageHeart; }
+
+    static QString idOf(const QDateTime &start);
+};
+
+/** A training with its courses, one value per second. NaN is missing. */
+struct Training {
+    TrainingInfo info;
+    QVector<double> power, heart, cadence, resistance;
+    double calories = 0;
+
+    bool isValid() const { return !power.isEmpty(); }
+    /** Seconds in zone 1 to 5 with the limits the training was stored with. */
+    int zoneSeconds(int zone) const;
+
+    static double average(const QVector<double> &course);
+    static double highest(const QVector<double> &course);
+
+    /**
+     * Reads a FIT file as it is. Not valid if it is broken, incomplete or without records. Only for storing: whoever
+     * evaluates a training takes TrainingStore::load(), which applies the corrections.
+     */
+    static Training read(const QString &file);
+};
+
+#endif // MOBEATZ_TRAINING_H

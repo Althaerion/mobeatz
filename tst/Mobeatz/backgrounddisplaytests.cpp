@@ -1,6 +1,8 @@
 #include "Tools/testsettings.h"
 #include "backgrounddisplay.h"
 #include "livestate.h"
+#include "page.h"
+#include "screenshot.h"
 #include "statictrainer.h"
 
 #include <QStringList>
@@ -194,4 +196,31 @@ TEST_F(MobeatzBackgroundDisplayTest, WindowGetsTheValuesOfTheLiveState) {
     trainer.setPaused(true);
     show(trainer, 755);
     EXPECT_TRUE(phone->values.contains(QStringLiteral(R"("state":"Angehalten")")));
+}
+
+TEST_F(MobeatzBackgroundDisplayTest, PageExplainsThePermissionBeforeTheSystemAsks) {
+    phone->allowed = false;
+    Page page("BackgroundPage.qml", {{"background", QVariant::fromValue(&display)}}, portrait);
+    EXPECT_FALSE(page["permissionCard"]->isVisible());
+    EXPECT_FALSE(page["windowSwitch"]->property("selected").toBool());
+    page.click("windowSwitch");
+    EXPECT_TRUE(page["permissionCard"]->isVisible());
+    EXPECT_FALSE(page["windowSwitch"]->property("selected").toBool());
+    EXPECT_EQ(0, phone->asked);
+    page.click("permissionButton");
+    EXPECT_EQ(1, phone->asked);
+    phone->allowed = true;
+    display.setAppActive(true);
+    EXPECT_FALSE(page["permissionCard"]->isVisible());
+    EXPECT_TRUE(page["windowSwitch"]->property("selected").toBool());
+    page.click("windowSwitch");
+    EXPECT_FALSE(display.windowOn());
+}
+
+TEST_F(MobeatzBackgroundDisplayTest, PageIsPictured) {
+    phone->allowed = false;
+    display.switchWindow(true);
+    Screenshot screenshot;
+    EXPECT_TRUE(screenshot.save(QUrl("qrc:/mobeatz/qml/BackgroundPage.qml"), "neben-anderen-apps",
+                                {{"background", QVariant::fromValue(&display)}}));
 }
