@@ -10,8 +10,10 @@ QtObject {
     // hides the button for it
     readonly property var views: [
         { id: "landscape", name: "Landschaft", source: "LandscapeView.qml" },
+        { id: "orbit", name: "Orbit", source: "OrbitView.qml", timeAxis: false },
         { id: "poster", name: "Plakat", source: "PosterView.qml", timeAxis: false },
-        { id: "core", name: "Kern", source: "CoreView.qml", timeAxis: false }
+        { id: "core", name: "Kern", source: "CoreView.qml", timeAxis: false },
+        { id: "ladder", name: "Leiter", source: "LadderView.qml" }
     ]
 
     // Views the user has not sorted yet (new in this version) come last

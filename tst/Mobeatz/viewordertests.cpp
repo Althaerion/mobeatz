@@ -14,6 +14,7 @@ class MobeatzViewOrderTest : public testing::Test {
         settings.qsettings.clear();
         settings.qsettings.sync();
         settings.activate();
+        startWithThreeViews();
         fakeelliptical device(false, false, true);
         for (int i = 0; i < 400; i++) {
             device.advance(1);
@@ -21,6 +22,13 @@ class MobeatzViewOrderTest : public testing::Test {
         }
     }
 
+    /** The tests know landscape, poster and core. The others would lie in between. */
+    void startWithThreeViews() {
+        settings.qsettings.clear();
+        settings.qsettings.setValue(QStringLiteral("mobeatz/view_order"), QStringLiteral("landscape,poster,core"));
+        settings.qsettings.setValue(QStringLiteral("mobeatz/hidden_views"), QStringLiteral("orbit,mountains,ladder,map"));
+        settings.qsettings.sync();
+    }
     QVariantMap properties() { return {{QStringLiteral("live"), QVariant::fromValue(&live)}}; }
     /** Ids of the first three views in the order of the page. */
     static QStringList rows(const Page &page) {
@@ -45,8 +53,7 @@ class MobeatzViewOrderTest : public testing::Test {
 
 TEST_F(MobeatzViewOrderTest, WipesFromLandscapeToPosterToCoreAndBack) {
     for (const QSize &size : {landscape, portrait}) {
-        settings.qsettings.clear();
-        settings.qsettings.sync();
+        startWithThreeViews();
         Page page("LiveFrame.qml", properties(), size);
         const QPoint right(size.width() - 60, size.height() / 2), left(60, size.height() / 2);
         EXPECT_EQ(QStringLiteral("landscape"), current(page));
@@ -202,6 +209,7 @@ TEST_F(MobeatzViewOrderTest, OpensFromTheStartPageAndClosesWithTheBackKey) {
 
 TEST_F(MobeatzViewOrderTest, ScreenshotOfThePage) {
     settings.qsettings.setValue(QStringLiteral("mobeatz/hidden_views"), QStringLiteral("poster"));
+    settings.qsettings.remove(QStringLiteral("mobeatz/view_order"));
     settings.qsettings.sync();
     EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/ViewsPage.qml")), QStringLiteral("ansichten"), {}));
 }

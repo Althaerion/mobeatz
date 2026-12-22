@@ -166,14 +166,14 @@ LiveView {
     // ---- Display fields: the time above, the others in the corners
     readonly property real fieldSize: landscape ? height * 0.125 : 44
     readonly property real fieldWidth: landscape ? centerX - 1.45 * radius - marginLeft : (width - marginLeft - marginRight - 20) / 2
-    readonly property real upperY: landscape ? Math.max(height * 0.1, controlsHeight + 6) : time.y + time.size + 24
+    readonly property real upperY: landscape ? Math.max(height * 0.1, controlsRoom + 6) : time.y + time.size + 24
     MetricField { // time left of the section, as soon as there is a target
         id: time
         objectName: "fieldTime"
         host: view; name: "time"; standard: "elapsed"
         width: 170
         x: view.centerX - width / 2
-        y: view.landscape ? view.marginTop : view.controlsHeight + 8
+        y: view.landscape ? view.marginTop : view.controlsRoom + 8
         size: view.landscape ? 30 : 40
         standardLabel: false
         alignment: Text.AlignHCenter
