@@ -57,5 +57,5 @@ void KnownTrainers::forget(const QString &address) {
         return;
     QSettings settings;
     settings.remove(key(address, QString()));
-    settings.remove(Evaluation::settingsKey(QBluetoothAddress(address)));
+    settings.remove(Evaluation::settingsFolder(QBluetoothAddress(address)));
 }

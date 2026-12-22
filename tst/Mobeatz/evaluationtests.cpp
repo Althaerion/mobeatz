@@ -3,6 +3,7 @@
 #include "driveraccess.h"
 #include "driverdatetime.h"
 #include "qzsettings.h"
+#include "trainerdriver.h"
 #include "treadmillaccess.h"
 
 #include <QBluetoothAddress>
@@ -280,8 +281,8 @@ TEST_F(MobeatzEvaluationTest, RemembersTheModeForEveryTrainer) {
         EXPECT_EQ(Evaluation::Automatic, device.evaluation.mode());
         device.evaluation.setMode(Evaluation::RawValues);
     }
-    horizontreadmill first(false, false); // the driver may have changed, the trainer is the same
-    treadmillDriver(first);
+    ypooelliptical first;
+    matrix(first);
     EXPECT_EQ(Evaluation::PowerHalved, first.evaluation.mode());
     first.evaluation.setMode(Evaluation::Automatic);
     ypooelliptical again, second;
@@ -293,6 +294,41 @@ TEST_F(MobeatzEvaluationTest, RemembersTheModeForEveryTrainer) {
     settings.qsettings.setValue(QZSettings::watt_gain, 0.5);
     feed(second, crossTrainerData(110, 148));
     EXPECT_DOUBLE_EQ(148, second.wattsMetric().value());
+}
+
+// What corrects the values of one driver makes those of another one wrong
+TEST_F(MobeatzEvaluationTest, RemembersTheModeForEveryDriverOfATrainer) {
+    {
+        horizontreadmill device(false, false);
+        treadmillDriver(device);
+        device.evaluation.setMode(Evaluation::CadenceHalved);
+        seconds(device, crossTrainerData(110, 148), 2);
+        EXPECT_DOUBLE_EQ(55, device.currentCadence().value());
+    }
+    {
+        ypooelliptical device;
+        device.setProperty(TrainerDriver::chosenProperty, true);
+        matrix(device);
+        EXPECT_EQ(Evaluation::Automatic, device.evaluation.mode());
+        seconds(device, crossTrainerData(110, 148), 2);
+        EXPECT_DOUBLE_EQ(55, device.currentCadence().value());
+        device.evaluation.setMode(Evaluation::PowerHalved);
+    }
+    ypooelliptical byName; // decodes some trainers in another way than the chosen driver
+    matrix(byName);
+    EXPECT_EQ(Evaluation::Automatic, byName.evaluation.mode());
+    horizontreadmill back(false, false);
+    treadmillDriver(back);
+    EXPECT_EQ(Evaluation::CadenceHalved, back.evaluation.mode());
+}
+
+TEST_F(MobeatzEvaluationTest, KnowsWhenTheTreadmillDriverGetsCrossTrainerData) {
+    horizontreadmill device(false, false);
+    treadmillDriver(device);
+    HorizonTreadmillHeartRateTestAccess::feedTreadmillData(device, QByteArray::fromHex("00 00 20 03"));
+    EXPECT_FALSE(device.evaluation.hasCrossTrainerData());
+    feed(device, crossTrainerData(110, 148));
+    EXPECT_TRUE(device.evaluation.hasCrossTrainerData());
 }
 
 TEST_F(MobeatzEvaluationTest, RemembersNothingWithoutAnAddress) {

@@ -1,6 +1,7 @@
 #include "Tools/testsettings.h"
 #include "devices/bluetooth.h"
 #include "devices/fakeelliptical/fakeelliptical.h"
+#include "devices/horizontreadmill/horizontreadmill.h"
 #include "mobeatzapp.h"
 #include "page.h"
 #include "screenshot.h"
@@ -91,6 +92,21 @@ TEST_F(MobeatzPlansPageTest, ThePermissionIsOffAndNeedsATrainerThatCanBeControll
     EXPECT_TRUE(shell["allowRow"]->property("checked").toBool());
     QMetaObject::invokeMethod(shell["allowRow"], "clicked");
     EXPECT_EQ(ResistanceControl::Nobody, app->resistance()->owner());
+}
+
+TEST_F(MobeatzPlansPageTest, PointsToTheDriverWhenTheTrainerRunsAsATreadmill) {
+    Shell shell(*app, portrait);
+    open(shell);
+    shell.click("load_grundlage");
+    horizontreadmill treadmill(false, false);
+    treadmill.rawRecorder.setReplaying(); // counts as connected
+    treadmill.setPaused(true);            // the pages close when a training runs
+    app->live()->update(&treadmill);
+    app->resistance()->update(&treadmill, 0);
+    EXPECT_FALSE(shell["allowRow"]->isEnabled());
+    const QString note = shell["allowRow"]->property("note").toString();
+    EXPECT_TRUE(note.contains(QStringLiteral("Treiber"))) << qPrintable(note);
+    app->resistance()->update(nullptr, 0);
 }
 
 TEST_F(MobeatzPlansPageTest, BuildsAPlanWithARepeatedGroup) {

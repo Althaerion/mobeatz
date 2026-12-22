@@ -2,6 +2,7 @@
 #include "devices/bluetoothdevice.h"
 #include "driverdatetime.h"
 #include "rawrecording.h"
+#include "trainerdriver.h"
 
 #include <QBluetoothAddress>
 #include <QCoreApplication>
@@ -141,6 +142,7 @@ QJsonObject RawRecorder::Private::createHeader() {
     settings = RawRecording::decodingSettings(trainer);
     return {
         {QStringLiteral("driver"), QString::fromLatin1(device->metaObject()->className())},
+        {QStringLiteral("driverChosen"), device->property(TrainerDriver::chosenProperty).toBool()},
         {QStringLiteral("trainer"), trainer},
         {QStringLiteral("trainerWithoutAddress"), withoutAddress(trainer, device->bluetoothDevice.address())},
         {QStringLiteral("app"), QCoreApplication::applicationVersion()},
