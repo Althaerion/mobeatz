@@ -49,12 +49,19 @@ double planTarget(const LiveState &live) {
 
 double inPlan(const LiveState &live, double value) { return live.plan().active() ? value : qQNaN(); }
 
+/** With the sign, 0 has none. */
+QString signedText(double value, int decimals) {
+    const QLocale german(QLocale::German);
+    const QString size = german.toString(qAbs(value), 'f', decimals);
+    if (size == german.toString(0., 'f', decimals))
+        return size;
+    return (value > 0 ? QStringLiteral("+") : QStringLiteral("−")) + size;
+}
+
 QString deviationText(const LiveState &live, double value) {
     static const char *const units[] = {" bpm", " W", "", " UPM"}; // PlanSection::Kind
-    const int rounded = qRound(value);
     const PlanSection *section = live.plan().section();
-    return (rounded > 0 ? QStringLiteral("+") : rounded < 0 ? QStringLiteral("−") : QString()) +
-           QString::number(qAbs(rounded)) + (section ? QLatin1String(units[section->kind]) : QLatin1String());
+    return signedText(value, 0) + (section ? QLatin1String(units[section->kind]) : QLatin1String());
 }
 
 // Metrics of livemetric.cpp: an expression of live and device
@@ -150,6 +157,14 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
          }},
         {"planTotalRemaining", "Restzeit der Vorgabe", "Rest gesamt", "", duration,
          READ(inPlan(live, live.plan().totalRemaining()))},
+
+        {"templateGap", "Abstand zur Vorlage", "W zur Vorlage", "W", 0,
+         READ(qIsFinite(power(device)) ? live.templateTraining().powerGap(live) : qQNaN()), "Vorlage",
+         [](const LiveState &, double value) { return signedText(value, 0); }},
+        {"templateEfficiency", "Effizienz zur Vorlage", "% Effizienz", "%", 1,
+         READ(qIsFinite(power(device)) && qIsFinite(heart(device)) ? live.templateTraining().efficiencyGap(live)
+                                                                   : qQNaN()),
+         nullptr, [](const LiveState &, double value) { return signedText(value, 1); }},
     };
     return definitions;
 }

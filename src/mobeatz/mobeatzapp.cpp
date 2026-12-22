@@ -54,6 +54,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     connect(&m_functions, &AppFunctions::changed, this, [this] {
         for (QObject *metric : m_live.metrics())
             emit static_cast<LiveMetric *>(metric)->changed(); // offered
+        if (!AppFunctions::isOn(QStringLiteral("history")))
+            m_live.templateTraining()->clear();
     });
     HeartZones::current().applyToQz();
     m_functions.enforce(); // before homeform starts the services
@@ -75,7 +77,25 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
         const QString plan = m_live.plan()->trainingId();
         if (!plan.isEmpty())
             m_trainings->set(id, {{QStringLiteral("plan"), plan}});
+        // For one training: the next one has none until it is chosen again
+        if (m_live.templateTraining()->used()) {
+            const QString templateId = m_live.templateTraining()->id();
+            m_live.templateTraining()->clear();
+            m_trainings->set(id, {{QStringLiteral("template"), templateId}});
+        }
     });
+    connect(trainings, &TrainingStore::changed, this, [this] { // deleted, corrected or excluded
+        if (m_live.templateTraining()->active() && !chooseTemplate(m_live.templateTraining()->id()))
+            m_live.templateTraining()->clear();
+    });
+}
+
+bool MobeatzApp::chooseTemplate(const QString &id) {
+    if (id.isEmpty()) {
+        m_live.templateTraining()->clear();
+        return true;
+    }
+    return m_trainings && !m_trainings->info(id).excluded && m_live.templateTraining()->load(m_trainings->load(id));
 }
 
 void MobeatzApp::startSimulation() {

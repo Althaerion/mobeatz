@@ -14,6 +14,7 @@ const QStringList courses{QStringLiteral("power"), QStringLiteral("heart"), QStr
 LiveState::LiveState(QObject *parent) : QObject(parent) {
     qRegisterMetaType<LiveMetric *>(); // else QML gets undefined from metric()
     QQmlEngine::setObjectOwnership(&m_plan, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_template, QQmlEngine::CppOwnership);
     const char *group = nullptr;
     for (LiveMetricDefinition definition : liveMetricDefinitions()) {
         if (!definition.group)
@@ -92,6 +93,7 @@ void LiveState::update(bluetoothdevice *device) {
         m_zoneSeconds[zone - 1] += passed;
 
     m_plan.update(*this);
+    m_template.update(*this);
     for (QObject *object : m_metrics)
         static_cast<LiveMetric *>(object)->update(*this, device);
     if (statusIsNew)

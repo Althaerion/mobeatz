@@ -5,6 +5,7 @@
 #include "livehistory.h"
 #include "livemetric.h"
 #include "planstate.h"
+#include "templatestate.h"
 
 #include <QObject>
 #include <QVariantList>
@@ -28,6 +29,8 @@ class LiveState : public QObject {
     Q_PROPERTY(QVariantList zoneLimits READ zoneLimits NOTIFY zoneLimitsChanged)
     /** The plan with its sections, see PlanState. Always there, look at plan.active. */
     Q_PROPERTY(PlanState *plan READ plan CONSTANT)
+    /** The earlier training that runs along, see TemplateState. Always there, look at active. */
+    Q_PROPERTY(TemplateState *templateTraining READ templateTraining CONSTANT)
     /** All metrics (LiveMetric) in the order of the list. */
     Q_PROPERTY(QList<QObject *> metrics READ metrics CONSTANT)
 
@@ -52,6 +55,8 @@ class LiveState : public QObject {
     QList<QObject *> metrics() const { return m_metrics; }
     PlanState *plan() { return &m_plan; }
     const PlanState &plan() const { return m_plan; }
+    TemplateState *templateTraining() { return &m_template; }
+    const TemplateState &templateTraining() const { return m_template; }
     const LiveHistory &history() const { return m_history; }
 
     /** The metric with this id, null for an unknown one. */
@@ -75,6 +80,7 @@ class LiveState : public QObject {
     HeartZones m_zones = HeartZones::current();
     LiveHistory m_history;
     PlanState m_plan;
+    TemplateState m_template;
     QList<QObject *> m_metrics;
     bool m_connected = false;
     bool m_running = false;

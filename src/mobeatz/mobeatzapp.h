@@ -54,6 +54,9 @@ class MobeatzApp : public QObject {
     Q_INVOKABLE void stopSimulation();
     /** The plan with this id for the next training, or for the rest of the current one. */
     Q_INVOKABLE bool loadPlan(const QString &id);
+    /** The stored training with this id runs along with the next or current training, none with an empty id. False if
+        it has no values or is excluded from comparisons, then the one before stays. */
+    Q_INVOKABLE bool chooseTemplate(const QString &id);
 
   signals:
     void reducedMotionChanged();
