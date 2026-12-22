@@ -31,6 +31,27 @@ QString PlanState::nextTarget() const {
     return m_index + 1 < m_sections.size() ? m_sections.at(m_index + 1).text() : QStringLiteral("Ende");
 }
 
+QString PlanState::resistanceText() const {
+    const PlanSection *now = section();
+    if (!now || now->kind != PlanSection::Resistance || !m_control)
+        return QString();
+    if (!m_control->controllable() || !m_allowed)
+        return QStringLiteral("Bitte selbst einstellen");
+    switch (m_control->state()) {
+    case ResistanceControl::Intervened:
+        return QStringLiteral("Am Trainer geändert");
+    case ResistanceControl::NoAnswer:
+        return QStringLiteral("Trainer reagiert nicht");
+    case ResistanceControl::Waiting:
+        return QStringLiteral("Wird eingestellt");
+    case ResistanceControl::Following:
+        return QStringLiteral("Automatisch eingestellt");
+    case ResistanceControl::Idle:
+        break; // before the training, or the connection was lost in this section
+    }
+    return started() ? QStringLiteral("Bitte selbst einstellen") : QStringLiteral("Stellt die App");
+}
+
 double PlanState::deviation(const LiveState &live) const {
     static const char *const metrics[] = {"heart", "power", "resistance", "cadence"}; // PlanSection::Kind
     const PlanSection *now = section();
@@ -53,11 +74,11 @@ void PlanState::connectTo(ResistanceControl *control, const Loader &loader) {
     m_loader = loader;
     connect(control, &ResistanceControl::changed, this, [this] {
         const bool allowed = m_control->owner() == ResistanceControl::Plan;
-        if (allowed == m_allowed)
-            return;
+        const bool isNew = allowed && !m_allowed;
         m_allowed = allowed;
-        if (started() && m_running)
+        if (isNew && started() && m_running)
             ask();
+        emit changed();
     });
 }
 

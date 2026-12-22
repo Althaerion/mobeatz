@@ -13,7 +13,6 @@ Rectangle {
     signal closeRequested()
 
     readonly property bool landscape: width > height
-    readonly property var zoneColors: ["#9fd0cf", "#7cc3a8", "#f3b25e", "#ea6f4c", "#b32650"]
     color: Style.ground
 
     function save() {
@@ -177,7 +176,7 @@ Rectangle {
                                 x: 8
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 12; height: 36; radius: 6
-                                color: page.zoneColors[index]
+                                color: Style.zoneColors[index]
                             }
                             Column {
                                 x: 30

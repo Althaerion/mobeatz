@@ -45,6 +45,8 @@ class PlanState : public QObject {
     Q_PROPERTY(QString target READ target NOTIFY changed)
     /** "Ende" in the last section. */
     Q_PROPERTY(QString nextTarget READ nextTarget NOTIFY changed)
+    /** For a target level: who sets it, or why it is not set. Empty for the other targets. */
+    Q_PROPERTY(QString resistanceText READ resistanceText NOTIFY changed)
 
   public:
     /** Hands the rows over to QZ, which replaces its program by them. Returns the new program, null if impossible. */
@@ -75,6 +77,7 @@ class PlanState : public QObject {
     int totalRemaining() const;
     QString target() const;
     QString nextTarget() const;
+    QString resistanceText() const;
     /** The current target, null without a plan. */
     const PlanSection *section() const { return m_active ? &m_sections.at(m_index) : nullptr; }
     /** How far the value of the trainer or the pulse is above the target, 0 in the zone, NaN without a value. */

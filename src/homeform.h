@@ -1703,6 +1703,8 @@ public:
 
   signals:
 
+    // Mobeatz: fit_save_clicked() has written this file (there is none without data)
+    void fitFileSaved(const QString &fileName);
     void changeOfdevice();
     // sortTiles() set a new list of tiles (appModel)
     void tilesSorted();

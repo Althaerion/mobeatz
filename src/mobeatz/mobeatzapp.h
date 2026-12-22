@@ -6,6 +6,7 @@
 #include "livestate.h"
 #include "planstore.h"
 #include "resistancecontrol.h"
+#include "trainingstore.h"
 
 #include <QElapsedTimer>
 #include <QObject>
@@ -23,6 +24,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
     /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
     Q_PROPERTY(bool programLoaded READ programLoaded NOTIFY programLoadedChanged)
+    /** Null in tests without stored trainings. */
+    Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
     /** Animations are switched off in the settings of the phone. */
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
 
@@ -35,6 +38,9 @@ class MobeatzApp : public QObject {
     PlanStore *plans() { return &m_plans; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
     bool programLoaded() const { return m_programLoaded; }
+    TrainingStore *trainings() { return m_trainings; }
+    /** Before the pages are loaded. */
+    void setTrainings(TrainingStore *trainings);
     bool reducedMotion() const { return m_reducedMotion; }
 
     /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
@@ -59,6 +65,7 @@ class MobeatzApp : public QObject {
     PlanStore m_plans;
     QPointer<trainprogram> m_program;
     bool m_programLoaded = false;
+    TrainingStore *m_trainings = nullptr;
     QTimer m_timer;
     QElapsedTimer m_clock;
     bool m_reducedMotion = false;

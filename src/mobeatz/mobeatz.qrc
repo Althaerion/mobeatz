@@ -4,6 +4,7 @@
         <file>fonts/FamiljenGrotesk-Bold.ttf</file>
         <file>fonts/FamiljenGrotesk-Medium.ttf</file>
         <file>fonts/Lexend-ExtraBold.ttf</file>
+        <file>qml/Choice.qml</file>
         <file>qml/EvaluationPage.qml</file>
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
@@ -16,7 +17,15 @@
         <file>qml/MetricField.qml</file>
         <file>qml/MetricPicker.qml</file>
         <file>qml/MobeatzShell.qml</file>
+        <file>qml/PlanPanel.qml</file>
+        <file>qml/Question.qml</file>
         <file>qml/Style.qml</file>
+        <file>qml/TrainingChart.qml</file>
+        <file>qml/TrainingForm.qml</file>
+        <file>qml/TrainingPage.qml</file>
+        <file>qml/TrainingsLayer.qml</file>
+        <file>qml/TrainingsPage.qml</file>
+        <file>qml/trainingtext.js</file>
         <file>qml/qmldir</file>
         <file>qml/RawRecordings.qml</file>
     </qresource>
