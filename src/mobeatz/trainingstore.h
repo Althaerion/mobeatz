@@ -4,6 +4,7 @@
 #include "training.h"
 #include "trainingcomparison.h"
 #include "trainingimport.h"
+#include "trainingsummary.h"
 
 #include <QObject>
 #include <QSqlDatabase>
@@ -25,6 +26,8 @@ class TrainingStore : public QObject {
     Q_PROPERTY(TrainingImport *importer READ importer CONSTANT)
     /** Compares them and follows them over the weeks. */
     Q_PROPERTY(TrainingComparison *comparison READ comparison CONSTANT)
+    /** What the training that has just ended has brought. */
+    Q_PROPERTY(TrainingSummary *summary READ summary CONSTANT)
 
   public:
     /** exportFolder: where QZ writes, its backups are read from there. */
@@ -58,9 +61,17 @@ class TrainingStore : public QObject {
     QVariantMap recoverable() const;
     TrainingImport *importer() const { return m_importer; }
     TrainingComparison *comparison() const { return m_comparison; }
+    TrainingSummary *summary() const { return m_summary; }
 
     /** What was computed of the courses, by id, with the corrections. Missing where it has to be computed (again). */
     QHash<QString, TrainingFigures> figures() const;
+    /** The same as it is stored. Reading the text takes long with many trainings, any thread can do it. */
+    struct StoredFigures {
+        QString data;
+        double powerFactor;
+        TrainingFigures read() const;
+    };
+    QHash<QString, StoredFigures> storedFigures() const;
     /** figures: of the file with this many seconds, without corrections. Does not count as a change. */
     void setFigures(const QString &id, int seconds, const TrainingFigures &figures);
 
@@ -110,6 +121,7 @@ class TrainingStore : public QObject {
     friend class Backup;
     friend class TrainingImport;
     friend class TrainingComparison;
+    friend class TrainingSummary;
     friend class EarlierTrainings;
 
     /** What is known of the running training besides its values. */
@@ -156,6 +168,7 @@ class TrainingStore : public QObject {
 
     TrainingImport *m_importer;
     TrainingComparison *m_comparison;
+    TrainingSummary *m_summary;
     QString m_folder;
     QString m_exportFolder;
     QSqlDatabase m_database;

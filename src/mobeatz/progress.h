@@ -15,10 +15,13 @@ struct Entry {
 bool counts(const TrainingInfo &info);
 
 /**
- * Same machine and Trainingsart, the shorter one at least three quarters as long, and the same Vorgabe or an average
- * zone at most half a zone apart. A Standardtest is comparable only with one under the same conditions, see
- * StandardTest::difference(). A training without a Trainingsart is comparable with none.
+ * Same machine, the shorter one at least three quarters as long, and the same Vorgabe or an average zone at most half a
+ * zone apart. A Standardtest is similar only to one under the same conditions, see StandardTest::difference(). Two
+ * different Trainingsarten are not similar, one that is not entered (yet) does not matter.
  */
+bool similar(const Entry &a, const Entry &b);
+
+/** Similar and of the same Trainingsart. A training without one is comparable with none. */
 bool comparable(const Entry &a, const Entry &b);
 
 /** Trainings that are comparable with the first of them. */

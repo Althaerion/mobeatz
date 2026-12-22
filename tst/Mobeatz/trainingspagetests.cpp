@@ -120,6 +120,7 @@ TEST_F(MobeatzTrainingsPageTest, AsksForEntriesAfterATrainingAndTakesNoForAnAnsw
     EXPECT_FALSE(page.shows("trainingForm"));
     const QString id = storeTraining(*store, today);
     QTest::qWait(100);
+    page.click("continueButton"); // of the summary
     ASSERT_TRUE(page.shows("trainingForm"));
     // beside the heading, not over the fields
     EXPECT_LT(page["cancelButton"]->mapToScene(QPointF()).y(), 20);
@@ -134,6 +135,7 @@ TEST_F(MobeatzTrainingsPageTest, StoresWithoutAskingWhenTheHistoryIsOff) {
     storeTraining(*store, today);
     QTest::qWait(100);
     EXPECT_EQ(1, store->all().size());
+    EXPECT_FALSE(page.shows("summaryPage"));
     EXPECT_FALSE(page.shows("trainingForm"));
 }
 
@@ -143,6 +145,7 @@ TEST_F(MobeatzTrainingsPageTest, StoresTheEntries) {
     ShellWindow page(*app, portrait);
     const QString id = storeTraining(*store, today);
     QTest::qWait(100);
+    page.click("continueButton");
     page.type("nameField", QStringLiteral("Hügel"));
     page.click("kind-intervall");
     page.click("effort-7");
@@ -274,6 +277,7 @@ TEST_F(MobeatzTrainingsPageTest, OffersATrainingThatWasCutOff) {
     page.click("answer1");
     EXPECT_FALSE(page.shows("question"));
     EXPECT_EQ(1, store->all().size());
+    page.click("continueButton");
     EXPECT_TRUE(page.shows("trainingForm"));
 }
 
