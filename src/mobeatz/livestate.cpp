@@ -14,6 +14,7 @@ const QStringList courses{QStringLiteral("power"), QStringLiteral("heart"), QStr
 LiveState::LiveState(QObject *parent) : QObject(parent) {
     qRegisterMetaType<LiveMetric *>(); // else QML gets undefined from metric()
     QQmlEngine::setObjectOwnership(&m_plan, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_pulseControl, QQmlEngine::CppOwnership);
     const char *group = nullptr;
     for (LiveMetricDefinition definition : liveMetricDefinitions()) {
         if (!definition.group)
@@ -67,6 +68,7 @@ void LiveState::update(bluetoothdevice *device) {
     const int seconds = device ? QTime(0, 0).msecsTo(device->elapsedTime()) / 1000 : m_seconds;
     if (seconds < m_seconds) { // a new training
         m_plan.trainingStarted();
+        m_pulseControl.trainingStarted();
         m_history.clear();
         std::fill_n(m_zoneSeconds, 5, 0);
     }
@@ -104,6 +106,7 @@ void LiveState::update(bluetoothdevice *device) {
 
 void LiveState::clear() {
     m_plan.trainingStarted();
+    m_pulseControl.trainingStarted();
     m_history.clear();
     m_seconds = 0;
     std::fill_n(m_zoneSeconds, 5, 0);

@@ -1,0 +1,175 @@
+#include "Tools/testsettings.h"
+#include "devices/bluetooth.h"
+#include "devices/fakeelliptical/fakeelliptical.h"
+#include "mobeatzapp.h"
+#include "screenshot.h"
+#include "shell.h"
+
+#include <gtest/gtest.h>
+
+namespace {
+
+const QSize landscape(952, 427), portrait(427, 952);
+
+/** The start page with the simulator, the way of the person to the control by the pulse. */
+class MobeatzPulseControlViewTest : public testing::Test {
+  protected:
+    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzPulseControlView")};
+    QScopedPointer<bluetooth> manager;
+    QScopedPointer<MobeatzApp> app;
+    fakeelliptical *trainer = nullptr;
+
+    void train(bool on) {
+        settings.qsettings.clear();
+        settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), on);
+        settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+        settings.qsettings.setValue(QStringLiteral("mobeatz/pulse_target"), 130);
+        settings.qsettings.setValue(QStringLiteral("mobeatz/pulse_maximum_level"), 10);
+        settings.qsettings.setValue(HeartZones::maximumKey, 180);
+        settings.qsettings.setValue(QZSettings::virtual_device_enabled, false);
+        settings.qsettings.sync();
+        settings.activate();
+        manager.reset(new bluetooth(false, QString(), true, true, 200, true, false, 4, 1.0, false));
+        manager->homeformLoaded = true;
+        app.reset(new MobeatzApp(manager.data()));
+        app->startSimulation();
+        trainer = dynamic_cast<fakeelliptical *>(manager->device());
+        ASSERT_TRUE(trainer);
+        trainer->setPaused(false);
+        trainer->advance(100);
+        ASSERT_TRUE(QTest::qWaitFor([this] { return app->live()->running() && app->live()->seconds() >= 100; }, 3000));
+    }
+    void TearDown() override {
+        if (app)
+            app->live()->pulseControl()->stop();
+    }
+    static QRectF box(const Shell &shell, const char *name) {
+        QQuickItem *item = shell[name];
+        return item ? item->mapRectToScene(QRectF(0, 0, item->width(), item->height())) : QRectF();
+    }
+    static bool shown(const Shell &shell, const char *name) { return shell[name] && shell[name]->isVisible(); }
+};
+
+TEST_F(MobeatzPulseControlViewTest, IsNowhereToBeSeenAsLongAsTheFunctionIsOff) {
+    train(false);
+    Shell shell(*app, landscape);
+    EXPECT_FALSE(shown(shell, "pulseControlBar"));
+    EXPECT_EQ(landscape.width(), box(shell, "pages").width()); // the views have the whole screen
+    EXPECT_FALSE(app->live()->pulseControl()->start());
+}
+
+TEST_F(MobeatzPulseControlViewTest, TakesTwoTapsToSwitchOnAndOneToStop) {
+    train(true);
+    PulseControl &control = *app->live()->pulseControl();
+    for (const QSize &size : {landscape, portrait}) {
+        Shell shell(*app, size);
+        EXPECT_EQ("Pulsregelung aus", shell.text("pulseControlState"));
+        shell.click("pulseControlButton");
+        shell.click("pulseControlSwitch");
+        EXPECT_EQ(PulseControl::Active, control.state());
+        EXPECT_FALSE(shown(shell, "pulseControlPage"));
+        EXPECT_EQ("Pulsregelung aktiv", shell.text("pulseControlState"));
+        EXPECT_TRUE(shell.text("pulseControlLast").contains("Eingeschaltet bei Stufe 6")) << qPrintable(shell.text("pulseControlLast"));
+        shell.click("pulseControlButton");
+        EXPECT_EQ(PulseControl::Off, control.state());
+        EXPECT_EQ(ResistanceControl::Nobody, app->resistance()->owner());
+        EXPECT_TRUE(shell.text("pulseControlLast").contains("Von dir gestoppt"));
+    }
+}
+
+TEST_F(MobeatzPulseControlViewTest, ShowsAnInterventionAndPausesWithTheTraining) {
+    train(true);
+    PulseControl &control = *app->live()->pulseControl();
+    Shell shell(*app, landscape);
+    ASSERT_TRUE(control.start());
+    QTest::qWait(1500); // the simulator takes the level of the start with its next second
+    trainer->pressResistance(3);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return control.state() == PulseControl::Paused; }, 6000));
+    EXPECT_EQ("Pulsregelung pausiert", shell.text("pulseControlState"));
+    EXPECT_TRUE(shell.text("pulseControlLast").contains("Stufe 3 am Trainer")) << qPrintable(shell.text("pulseControlLast"));
+
+    ASSERT_TRUE(control.start());
+    trainer->setPaused(true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return control.state() == PulseControl::Paused; }, 2000));
+    EXPECT_TRUE(shell.text("pulseControlLast").contains("Training angehalten"));
+}
+
+TEST_F(MobeatzPulseControlViewTest, SaysWhyItCannotBeSwitchedOnAndLetsTheNumbersBeChanged) {
+    train(true);
+    PulseControl &control = *app->live()->pulseControl();
+    control.setMaximumLevel(5); // the simulator is on 6
+    Shell shell(*app, portrait);
+    shell.click("pulseControlButton");
+    EXPECT_TRUE(shell.text("pulseControlRefusal").contains("Stufe 6"));
+    EXPECT_FALSE(shell["pulseControlSwitch"]->isEnabled());
+    shell.click("pulseMaximumLevelMore");
+    EXPECT_EQ(6, control.maximumLevel());
+    EXPECT_TRUE(shell["pulseControlSwitch"]->isEnabled());
+    shell.click("pulseTargetLess");
+    EXPECT_EQ(129, control.target());
+    shell.click("pulseIntervalLess");
+    EXPECT_EQ(25, control.interval());
+
+    QVariant handled;
+    QMetaObject::invokeMethod(shell.item.data(), "goBack", Q_RETURN_ARG(QVariant, handled));
+    EXPECT_TRUE(handled.toBool());
+    EXPECT_FALSE(shown(shell, "pulseControlPage"));
+}
+
+// In every view the same place, over nothing else
+TEST_F(MobeatzPulseControlViewTest, StandsBesideEveryViewAndCoversNothing) {
+    train(true);
+    ASSERT_TRUE(app->live()->pulseControl()->start());
+    const QList<QPair<const char *, QVector<const char *>>> views{
+        {"landscape", {"fieldTime", "fieldMain", "field0", "field1", "field2", "sun"}},
+        {"orbit", {"fieldTime", "field0", "field1", "field2", "field3", "orbit"}},
+        {"ladder", {"fieldTime", "field0", "field1", "field2", "field3"}},
+        {"poster", {"fieldTime", "field0", "field1", "field2", "field3"}},
+        {"core", {"fieldTime", "field0", "field1", "field2", "field3"}}};
+    for (const auto &view : views) {
+        settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view.first));
+        settings.qsettings.sync();
+        for (const QSize &size : {landscape, portrait}) {
+            Shell shell(*app, size);
+            QTest::qWait(100);
+            ASSERT_TRUE(shown(shell, "pulseControlBar"));
+            const QRectF bar = box(shell, "pulseControlBar");
+            EXPECT_TRUE(bar.contains(box(shell, "pulseControlButton")));
+            EXPECT_TRUE(bar.contains(box(shell, "pulseControlLast"))) << view.first;
+            EXPECT_FALSE(box(shell, "pulseControlLast").intersects(box(shell, "pulseControlButton")));
+            QVector<const char *> parts = view.second;
+            parts.append("controls");
+            for (int i = 0; i < parts.size(); i++) {
+                ASSERT_TRUE(shell[parts.at(i)]) << view.first << " " << parts.at(i);
+                const QRectF part = box(shell, parts.at(i));
+                EXPECT_FALSE(bar.intersects(part)) << view.first << " " << parts.at(i) << " " << size.width();
+                EXPECT_TRUE(QRectF(QPointF(0, 0), size).contains(part)) << view.first << " " << parts.at(i) << " " << size.width();
+                for (int k = 0; k < i; k++)
+                    EXPECT_FALSE(part.intersects(box(shell, parts.at(k))))
+                        << view.first << " " << parts.at(i) << " over " << parts.at(k) << " " << size.width();
+            }
+        }
+    }
+}
+
+TEST_F(MobeatzPulseControlViewTest, IsPictured) {
+    train(true);
+    PulseControl &control = *app->live()->pulseControl();
+    const QUrl shell(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml"));
+    const QVariantMap properties{{QStringLiteral("app"), QVariant::fromValue(app.data())}};
+    QVariantMap page = properties;
+    page[QStringLiteral("pulseControlOpen")] = true;
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-seite"), page));
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aus"), properties));
+    ASSERT_TRUE(control.start());
+    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core"}) {
+        settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
+        settings.qsettings.sync();
+        EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aktiv-") + QLatin1String(view), properties));
+    }
+    trainer->pressResistance(3);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return control.state() == PulseControl::Paused; }, 6000));
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-eingriff"), properties));
+}
+
+} // namespace

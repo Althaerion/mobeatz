@@ -51,6 +51,8 @@ class ResistanceControl : public QObject {
     bool controllable() const { return controllable(m_device); }
     /** Only for ellipticals. The driver horizontreadmill, which also runs some of them, sends no resistance. */
     static bool controllable(bluetoothdevice *device);
+    /** The level the trainer reports, 0 while it has not reported one. */
+    int reported() const;
 
     /** The person gives the permission, or takes it back with Nobody. Replaces the owner before. */
     Q_INVOKABLE void allow(Owner owner);
@@ -78,7 +80,6 @@ class ResistanceControl : public QObject {
   private:
     void expect(int level);
     void setState(State state);
-    int reported() const;
 
     QPointer<bluetoothdevice> m_device;
     bool m_connected = false;

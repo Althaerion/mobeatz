@@ -214,6 +214,20 @@ TEST_F(MobeatzRawRecordingTest, NamesTrainerVersionModeAndGainsButNoAddress) {
     EXPECT_FALSE(everything.contains("ANNA"));
 }
 
+TEST_F(MobeatzRawRecordingTest, NotesWhatTheControlByThePulseDid) {
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        TreadmillHeartRateTestAccess::feed(device, packet);
+        wait(700);
+        device.rawRecorder.pulseControl("312 raised 8 118 130 10");
+    }
+    const QList<RawEvent> noted = events(read(), RawEvent::PulseControl);
+    ASSERT_EQ(1, noted.size());
+    EXPECT_EQ(700, noted.at(0).ms);
+    EXPECT_EQ("312 raised 8 118 130 10", noted.at(0).data);
+}
+
 TEST_F(MobeatzRawRecordingTest, NotesASettingChangedDuringTheTraining) {
     {
         ypooelliptical device;

@@ -55,11 +55,13 @@ void EllipticalSimulation::advance(bool paused) {
 
         m_drift = m_drift * 0.92 + noise() * 5;
         // Watts per rpm, from the sections of the prototype: 62 rpm at level 6 are 105 W, 78 rpm at 14 are 226 W
-        const double target = program[m_section].cadence * (0.8 + 0.15 * m_resistance);
+        const double cadence = m_evenCadence > 0 ? m_evenCadence : program[m_section].cadence;
+        const double target = cadence * (0.8 + 0.15 * m_resistance);
         m_effort += (target - m_effort) * 0.13;
         m_power = qMax(0.0, m_effort + m_drift + 3 * std::sin(m_second / 9.0));
-        m_cadence = program[m_section].cadence + m_drift * 0.5 + 2 * std::sin(m_second / 13.0);
+        m_cadence = cadence + m_drift * 0.5 + 2 * std::sin(m_second / 13.0);
     }
     const double heartTarget = 95 + (m_power - 60) * 0.42 + qMin(5.0, m_second / 360.0);
-    m_heart += (heartTarget - m_heart) * 0.028;
+    m_heart += (heartTarget - m_heart) / m_pulseDelay;
+    m_sway = m_evenCadence > 0 ? 0.8 * std::sin(m_second / 7.0) : 0;
 }

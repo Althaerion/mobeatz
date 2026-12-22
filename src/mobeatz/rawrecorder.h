@@ -39,6 +39,8 @@ class RawRecorder {
     static bool isWriting(const QString &file);
     /** The evaluation mode now in use, called by Evaluation::setMode(). A change during the recording becomes an event. */
     void setMode(const QString &mode);
+    /** The control by the pulse did something, PulseEvent::toString(). */
+    void pulseControl(const QByteArray &event);
 
     /** Blocks until everything handed over so far is in the files. */
     static void waitForWrites();

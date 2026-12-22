@@ -44,6 +44,8 @@ class fakeelliptical : public elliptical {
     void advance(double seconds);
     /** Mobeatz: the simulated person sets the level at the trainer. */
     void pressResistance(double level) { simulation.setResistance(level); }
+    /** Mobeatz: another person, see EllipticalSimulation. */
+    void setPerson(double cadence, double pulseDelay) { simulation.setPerson(cadence, pulseDelay); }
 
   public Q_SLOTS:
     // Mobeatz: the pulse comes from the simulation, not from a belt

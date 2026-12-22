@@ -62,6 +62,13 @@ QVector<Evaluation::Change> modesOf(const QStringList &texts) {
     return modes;
 }
 
+QVector<PulseEvent> pulseEventsOf(const QStringList &texts) {
+    QVector<PulseEvent> events;
+    for (const QString &text : texts)
+        events.append(PulseEvent::fromString(text));
+    return events;
+}
+
 QStringList tagsOf(const QString &input) {
     QStringList tags;
     for (const QString &part : input.split(QLatin1Char(','))) {
@@ -147,6 +154,9 @@ QVector<QStringList> TrainingStore::schema() {
         // Trainings that have begun and are not finished. What is in it when the app starts was cut off
         QStringLiteral("CREATE TABLE running (begin INTEGER PRIMARY KEY, simulated INTEGER NOT NULL,"
                        "zone_limits TEXT NOT NULL, recordings TEXT NOT NULL, modes TEXT NOT NULL)"),
+    }, {
+        QStringLiteral("ALTER TABLE trainings ADD COLUMN pulse_control TEXT NOT NULL DEFAULT ''"),
+        QStringLiteral("ALTER TABLE running ADD COLUMN pulse_control TEXT NOT NULL DEFAULT ''"),
     }};
 }
 
@@ -243,6 +253,7 @@ QList<TrainingInfo> TrainingStore::all() const {
         info.templateId = value("template").toString();
         info.recordings = list(value("recordings"));
         info.modes = modesOf(list(value("modes")));
+        info.pulseControl = pulseEventsOf(list(value("pulse_control")));
         all.append(info);
     }
     return all;
@@ -358,6 +369,11 @@ QVariantMap TrainingStore::details(const QString &id) const {
         modes.append(QVariantMap{{QStringLiteral("second"), change.second},
                                  {QStringLiteral("name"), EvaluationState::name(change.mode)}});
     details[QStringLiteral("modes")] = modes;
+    QVariantList pulseControl;
+    for (const PulseEvent &event : training.info.pulseControl)
+        pulseControl.append(
+            QVariantMap{{QStringLiteral("second"), event.second}, {QStringLiteral("text"), event.text()}});
+    details[QStringLiteral("pulseControl")] = pulseControl;
 
     const int step = qMax(1, (training.power.size() + coursePoints - 1) / coursePoints);
     details[QStringLiteral("power")] = condensed(training.power, step, true);
@@ -379,12 +395,16 @@ QVariantMap TrainingStore::details(const QString &id) const {
 
 void TrainingStore::track(const LiveState &live, const QString &recording,
                           const QVector<Evaluation::Change> &modes) {
-    if (!live.connected())
+    if (!live.connected()) {
+        if (m_begin != 0)
+            trackPulseControl(live); // it ended with the connection
         return;
+    }
     if (live.seconds() < m_lastSeconds) { // a new training, or the trainer is back after a lost connection
         m_over = false;
         if (m_begin != 0) {
             m_earlierModes = m_context.modes;
+            m_earlierPulseControl = m_context.pulseControl;
             m_earlierSeconds += m_lastSeconds;
         }
     }
@@ -395,6 +415,7 @@ void TrainingStore::track(const LiveState &live, const QString &recording,
         if (m_context.modes.isEmpty() || m_context.modes.constLast().section(QLatin1Char(' '), 1) != id)
             m_context.modes.append(QStringLiteral("%1 %2").arg(m_earlierSeconds + change.second).arg(id));
     }
+    trackPulseControl(live);
     m_context.simulated = live.simulated();
     m_context.zoneLimits.clear();
     for (const QVariant &limit : live.zoneLimits().mid(0, 5))
@@ -413,11 +434,20 @@ void TrainingStore::track(const LiveState &live, const QString &recording,
     writeContext();
 }
 
+void TrainingStore::trackPulseControl(const LiveState &live) {
+    m_context.pulseControl = m_earlierPulseControl;
+    for (PulseEvent event : live.pulseControl().events()) {
+        event.second += m_earlierSeconds;
+        m_context.pulseControl.append(event.toString());
+    }
+}
+
 void TrainingStore::writeContext() {
     m_stored = m_context;
-    QSqlQuery query = prepared(m_database, QStringLiteral("INSERT OR REPLACE INTO running VALUES (?, ?, ?, ?, ?)"),
+    QSqlQuery query = prepared(m_database, QStringLiteral("INSERT OR REPLACE INTO running (begin, simulated, zone_limits, recordings, "
+                                              "modes, pulse_control) VALUES (?, ?, ?, ?, ?, ?)"),
                                {m_begin, m_context.simulated, text(m_context.zoneLimits), text(m_context.recordings),
-                                text(m_context.modes)});
+                                text(m_context.modes), text(m_context.pulseControl)});
     run(query);
 }
 
@@ -429,6 +459,8 @@ void TrainingStore::endTracking() {
         m_oldRecording = m_context.recordings.constLast();
     m_context.recordings.clear();
     m_context.modes.clear();
+    m_context.pulseControl.clear();
+    m_earlierPulseControl.clear();
     m_earlierModes.clear();
     m_earlierSeconds = 0;
     m_over = true;
@@ -475,11 +507,12 @@ QString TrainingStore::add(const QStringList &exports, const Context &context) {
         QSqlQuery query = prepared(
             m_database,
             QStringLiteral("INSERT INTO trainings (id, file, exports, start, seconds, average_power, average_heart, "
-                           "zone_limits, simulated, recordings, modes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                           "zone_limits, simulated, recordings, modes, pulse_control) "
+                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
             {id, file, allExports.join(QLatin1Char('\n')), training.info.start.toSecsSinceEpoch(), training.info.seconds,
              orNull(training.info.averagePower), orNull(training.info.averageHeart),
              text(context.zoneLimits.isEmpty() ? HeartZones::current().limits() : context.zoneLimits), context.simulated,
-             text(context.recordings), text(context.modes)});
+             text(context.recordings), text(context.modes), text(context.pulseControl)});
         if (!run(query))
             return QString();
         emit changed();
@@ -549,6 +582,7 @@ void TrainingStore::findInterrupted() {
         one.context.zoneLimits = numbers(query.value(2));
         one.context.recordings = list(query.value(3));
         one.context.modes = list(query.value(4));
+        one.context.pulseControl = list(query.value(5));
         all.append(one);
     }
     query.finish();
