@@ -45,6 +45,7 @@ void fakeelliptical::update() {
     const QDateTime now = QDateTime::currentDateTime();
     advance(lastRefreshCharacteristicChanged.msecsTo(now) / 1000.0 * speedUp);
     lastRefreshCharacteristicChanged = now;
+    rawRecorder.packet(QBluetoothUuid(quint16(0x2ACE)), QByteArray::number(elapsed.value())); // TEMPORARY, gap check
 
     if (Cadence.value() > 0) {
         CrankRevs++;
