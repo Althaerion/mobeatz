@@ -7,6 +7,7 @@ Rectangle {
     property QtObject devices // DeviceSelection
     property bool connected: false
     property bool simulated: false
+    property bool hasTrainings: false // there is a store of trainings
     property bool canClose: false // there is a training to go back to
     property real insetLeft: 0
     property real insetRight: 0
@@ -16,6 +17,7 @@ Rectangle {
     signal simulationRequested()
     signal classicRequested()
     signal zonesRequested()
+    signal trainingsRequested()
 
     property string forgetAddress: "" // the row that asks whether to forget its trainer
     onBeltsChanged: forgetAddress = ""
@@ -93,17 +95,26 @@ Rectangle {
             fill: Style.card
             onClicked: page.devices.automatic = !page.devices.automatic
         }
-        FrameButton {
-            objectName: "simulationButton"
-            width: parent.width
-            visible: !page.canClose && !page.belts
-            text: "Training simulieren"
-            fill: Style.card
-            onClicked: page.simulationRequested()
-        }
-        Row {
+        Grid {
             visible: !page.canClose
+            columns: 2
             spacing: 8
+            FrameButton {
+                objectName: "trainingsButton"
+                width: (page.sideWidth - 8) / 2
+                visible: page.hasTrainings
+                text: "Trainings"
+                fill: Style.card
+                onClicked: page.trainingsRequested()
+            }
+            FrameButton {
+                objectName: "simulationButton"
+                width: (page.sideWidth - 8) / 2
+                visible: !page.belts
+                text: "Simulation"
+                fill: Style.card
+                onClicked: page.simulationRequested()
+            }
             FrameButton {
                 objectName: "zonesButton"
                 width: (page.sideWidth - 8) / 2

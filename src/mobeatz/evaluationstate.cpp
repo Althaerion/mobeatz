@@ -96,6 +96,13 @@ QStringList activeGains() {
 
 } // namespace
 
+QString EvaluationState::name(Evaluation::Mode mode) {
+    for (const auto &entry : modeNames)
+        if (entry.first == mode)
+            return entry.second;
+    return QString();
+}
+
 bool EvaluationState::State::operator==(const State &other) const {
     return enabled == other.enabled && mode == other.mode && remembered == other.remembered &&
            driver == other.driver && values == other.values && gains == other.gains;

@@ -1993,7 +1993,7 @@ QString homeform::getWritableAppDir() {
     QSettings settings;
     bool android_documents_folder = settings.value(QZSettings::android_documents_folder, QZSettings::default_android_documents_folder).toBool();
     if (android_documents_folder || QOperatingSystemVersion::current() >= QOperatingSystemVersion(QOperatingSystemVersion::Android, 14)) {
-        path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/QZ/";
+        path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/Mobeatz/";
         QDir().mkdir(path);
         // Create .nomedia file to prevent gallery indexing
         QFile nomediaFile(path + ".nomedia");
@@ -11793,6 +11793,7 @@ void homeform::fit_save_clicked() {
             fitProcessor->processFile(filename);
             workoutModel->refresh();
         }
+        emit fitFileSaved(filename);
 
 #ifdef Q_OS_ANDROID
         healthConnectWriteWorkout(Session, dev, workoutName);

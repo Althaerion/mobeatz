@@ -33,8 +33,12 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
 
     // More than once a second: no second is lost by jitter, and a pause or a break shows at once
     connect(&m_timer, &QTimer::timeout, this, [this] {
-        m_live.update(m_manager->device(), m_manager->heartRateDevice());
-        m_evaluation.update(m_manager->device());
+        bluetoothdevice *device = m_manager->device();
+        m_live.update(device, m_manager->heartRateDevice());
+        if (m_trainings)
+            m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
+                               device ? device->evaluation.changes() : QVector<Evaluation::Change>());
+        m_evaluation.update(device);
         HeartZones::current().applyToQz(); // the settings of QZ may change them
     });
     HeartZones::current().applyToQz();
@@ -56,6 +60,11 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         if (state == Qt::ApplicationActive)
             readReducedMotion();
     });
+}
+
+void MobeatzApp::setTrainings(TrainingStore *trainings) {
+    m_trainings = trainings;
+    QQmlEngine::setObjectOwnership(trainings, QQmlEngine::CppOwnership);
 }
 
 void MobeatzApp::startSimulation() {
