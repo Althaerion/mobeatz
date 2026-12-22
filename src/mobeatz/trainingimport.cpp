@@ -7,7 +7,7 @@
 #ifdef Q_OS_ANDROID
 #include <QAndroidJniEnvironment>
 #include <QStandardPaths>
-#include <QThread>
+#include <QtConcurrent>
 #include <QtAndroid>
 #endif
 
@@ -132,7 +132,7 @@ void TrainingImport::copy(const QAndroidJniObject &data) {
         QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/mobeatz-import");
     m_copying = true;
     emit changed();
-    QThread *thread = QThread::create([this, data, copies] {
+    QtConcurrent::run([this, data, copies] {
         const QAndroidJniObject paths = QAndroidJniObject::callStaticObjectMethod(
             picker, "copy", "(Landroid/content/Context;Landroid/content/Intent;Ljava/lang/String;)Ljava/lang/String;",
             QtAndroid::androidContext().object(), data.object(),
@@ -144,8 +144,6 @@ void TrainingImport::copy(const QAndroidJniObject &data) {
             start(files, m_pickedDevice, copies);
         });
     });
-    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start();
 }
 #else
 void TrainingImport::pick(bool, const QString &) {}
