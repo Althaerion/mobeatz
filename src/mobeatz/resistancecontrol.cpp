@@ -56,8 +56,8 @@ void ResistanceControl::programPower(int32_t power) {
     m_device->setAutoResistance(automatic);
 }
 
-void ResistanceControl::resume() {
-    if (m_state != Intervened)
+void ResistanceControl::resume(Owner owner) {
+    if (owner != m_owner || m_state != Intervened)
         return;
     m_level = 0;
     setState(Idle);

@@ -1,6 +1,7 @@
 #include "mobeatzapp.h"
 
 #include "devices/bluetooth.h"
+#include "homeform.h"
 #include "qzsettings.h"
 
 #include <QGuiApplication>
@@ -20,6 +21,13 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_plans, QQmlEngine::CppOwnership);
+
+    m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
+        homeform *home = homeform::singleton();
+        return home ? home->setTrainingProgram(rows, name) : nullptr;
+    });
+    m_clock.start();
 
     // The app was closed during a simulation: the next start searches for a real trainer
     QSettings settings;
@@ -30,6 +38,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
 
     // More than once a second: no second is lost by jitter, and a pause or a break shows at once
     connect(&m_timer, &QTimer::timeout, this, [this] {
+        resistance()->update(m_manager->device(), m_clock.elapsed());
+        followProgram();
         m_live.update(m_manager->device());
         m_evaluation.update(m_manager->device());
         HeartZones::current().applyToQz(); // the settings of QZ may change them
@@ -62,6 +72,26 @@ void MobeatzApp::stopSimulation() {
     settings.setValue(QZSettings::fakedevice_elliptical, false);
     m_manager->restart();
     m_live.clear();
+}
+
+bool MobeatzApp::loadPlan(const QString &id) {
+    const bool loaded = m_live.plan()->load(m_plans.plan(id));
+    followProgram();
+    return loaded;
+}
+
+// The permission to set the resistance belongs to one program. Without it or with another one it has to be given again
+void MobeatzApp::followProgram() {
+    homeform *home = homeform::singleton();
+    trainprogram *program = home ? home->trainingProgram() : nullptr;
+    const bool loaded = program && !program->rows.isEmpty();
+    if ((!loaded || program != m_program) && resistance()->owner() == ResistanceControl::Plan)
+        resistance()->allow(ResistanceControl::Nobody);
+    m_program = program;
+    if (loaded != m_programLoaded) {
+        m_programLoaded = loaded;
+        emit programLoadedChanged();
+    }
 }
 
 void MobeatzApp::readReducedMotion() {

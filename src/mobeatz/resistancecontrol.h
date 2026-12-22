@@ -56,15 +56,15 @@ class ResistanceControl : public QObject {
     Q_INVOKABLE void allow(Owner owner);
     /** Sends the level, at most the highest one of the trainer. False when it is not allowed or not possible now. */
     bool request(Owner owner, int level);
-    /** Ends an intervention, the next request() is sent again. */
-    void resume();
+    /** Ends an intervention, the next request() is sent again. Only for the one who has the permission. */
+    void resume(Owner owner);
 
     /** Reads the reported level. now: a clock in ms that never jumps. */
     void update(bluetoothdevice *device, qint64 now);
 
   public slots:
     // For the programs of QZ, as signals of trainprogram. They have the permission of a plan.
-    void programSection() { resume(); }
+    void programSection() { resume(Plan); }
     void programResistance(resistance_t level) { request(Plan, level); }
     void programPower(int32_t power);
 

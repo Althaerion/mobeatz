@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QStandardPaths>
 #include <QUuid>
+#include <algorithm>
 
 namespace {
 const QString suffix = QStringLiteral(".xml");

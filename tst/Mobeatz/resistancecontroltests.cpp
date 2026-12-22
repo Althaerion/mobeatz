@@ -122,7 +122,7 @@ TEST_F(MobeatzResistanceControlTest, NoticesAButtonPressedAtTheTrainer) {
 
     EXPECT_FALSE(control.request(Control::Plan, 14));
     EXPECT_EQ(QList<int>{14}, trainer.asked);
-    control.resume();
+    control.resume(Control::Plan);
     EXPECT_TRUE(control.request(Control::Plan, 7));
     EXPECT_EQ((QList<int>{14, 7}), trainer.asked);
 }
@@ -133,13 +133,26 @@ TEST_F(MobeatzResistanceControlTest, NoticesAButtonWhileTheTrainerIsStillOnItsWa
     report(16, 3); // no level between 6 and 14
     EXPECT_EQ(Control::Intervened, control.state());
 
-    control.resume();
+    control.resume(Control::Plan);
     control.request(Control::Plan, 10);
     report(10, 2);
     report(12, 6); // between 16 and 10: could be a late report
     EXPECT_NE(Control::Intervened, control.state());
     report(12, 5);
     EXPECT_EQ(Control::Intervened, control.state());
+}
+
+// The control by the pulse stays off until the person switches it on again
+TEST_F(MobeatzResistanceControlTest, ASectionOfAPlanDoesNotResumeAnotherOwner) {
+    control.allow(Control::HeartRate);
+    control.request(Control::HeartRate, 14);
+    report(14, 15);
+    report(12, 3);
+    control.programSection();
+    control.resume(Control::Plan);
+    EXPECT_EQ(Control::Intervened, control.state());
+    control.resume(Control::HeartRate);
+    EXPECT_TRUE(control.request(Control::HeartRate, 11));
 }
 
 TEST_F(MobeatzResistanceControlTest, IgnoresASingleOddReport) {

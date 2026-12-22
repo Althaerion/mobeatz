@@ -21,6 +21,8 @@ struct LiveMetricDefinition {
     /** The value now, NaN when it is not available. */
     double (*read)(const LiveState &live, bluetoothdevice &device);
     const char *group = nullptr; ///< German name of the group. In the list only at the first metric of a group
+    /** For a value that is no plain number: the text while the value is available. */
+    QString (*write)(const LiveState &live, double value) = nullptr;
 };
 
 const QVector<LiveMetricDefinition> &liveMetricDefinitions();
@@ -49,7 +51,7 @@ class LiveMetric : public QObject {
     QString group() const { return QString::fromUtf8(m_definition.group); }
     bool available() const { return qIsFinite(m_value); }
     double value() const { return m_value; }
-    QString text() const;
+    QString text() const { return m_text; }
 
     void update(const LiveState &live, bluetoothdevice *device);
 
@@ -57,8 +59,11 @@ class LiveMetric : public QObject {
     void changed();
 
   private:
+    QString format(const LiveState &live, double value) const;
+
     const LiveMetricDefinition m_definition;
     double m_value = qQNaN();
+    QString m_text = QStringLiteral("–");
 };
 
 #endif // MOBEATZ_LIVEMETRIC_H

@@ -21,6 +21,7 @@ void EllipticalSimulation::restart() {
     m_second = 0;
     m_section = 0;
     m_resistance = program[0].resistance;
+    m_commanded = false;
     m_drift = 0;
     m_effort = 60;
     m_power = 0;
@@ -47,7 +48,8 @@ void EllipticalSimulation::advance(bool paused) {
                 m_section = 0;
                 m_second = 0;
             }
-            m_resistance = program[m_section].resistance;
+            if (!m_commanded)
+                m_resistance = program[m_section].resistance;
         }
         m_second++;
 

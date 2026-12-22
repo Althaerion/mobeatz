@@ -4,7 +4,10 @@
 #include "evaluationstate.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
+#include "planstore.h"
+#include "resistancecontrol.h"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QTimer>
 
@@ -16,6 +19,10 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(LiveState *live READ live CONSTANT)
     Q_PROPERTY(EvaluationState *evaluation READ evaluation CONSTANT)
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
+    Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
+    Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
+    /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
+    Q_PROPERTY(bool programLoaded READ programLoaded NOTIFY programLoadedChanged)
     /** Animations are switched off in the settings of the phone. */
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
 
@@ -25,24 +32,35 @@ class MobeatzApp : public QObject {
     LiveState *live() { return &m_live; }
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
+    PlanStore *plans() { return &m_plans; }
+    ResistanceControl *resistance() { return ResistanceControl::instance(); }
+    bool programLoaded() const { return m_programLoaded; }
     bool reducedMotion() const { return m_reducedMotion; }
 
     /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
     Q_INVOKABLE void startSimulation();
     Q_INVOKABLE void stopSimulation();
+    /** The plan with this id for the next training, or for the rest of the current one. */
+    Q_INVOKABLE bool loadPlan(const QString &id);
 
   signals:
     void reducedMotionChanged();
+    void programLoadedChanged();
 
   private:
     void readReducedMotion();
+    void followProgram();
     void keepScreenOn();
 
     bluetooth *m_manager;
     LiveState m_live;
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
+    PlanStore m_plans;
+    QPointer<trainprogram> m_program;
+    bool m_programLoaded = false;
     QTimer m_timer;
+    QElapsedTimer m_clock;
     bool m_reducedMotion = false;
 };
 
