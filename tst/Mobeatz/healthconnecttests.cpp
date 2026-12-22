@@ -50,9 +50,9 @@ TEST_F(MobeatzHealthConnectTest, SendsAFinishedTrainingByItself) {
     EXPECT_NEAR(90, training["calories"].toDouble(), 1);
 
     EXPECT_EQ("waiting", state(id));
-    health->onResult(id, "sent", "Nicht übertragen: Puls (keine Berechtigung).");
+    health->onResult(id, "sent", "Es fehlt: Puls (keine Berechtigung).");
     EXPECT_EQ("sent", state(id));
-    EXPECT_EQ("Nicht übertragen: Puls (keine Berechtigung).", store->info(id).transferError);
+    EXPECT_EQ("Es fehlt: Puls (keine Berechtigung).", store->info(id).transferError);
 }
 
 TEST_F(MobeatzHealthConnectTest, SendsTheOwnNameAndTheCorrections) {

@@ -98,7 +98,7 @@ object HealthTransfer {
             }
             lost += "${kind.name} ($problem)"
         }
-        return Result("sent", if (lost.isEmpty()) "" else lost.joinToString(prefix = "Nicht übertragen: ", postfix = "."))
+        return Result("sent", if (lost.isEmpty()) "" else lost.joinToString(prefix = "Es fehlt: ", postfix = "."))
     }
 
     private fun permission(kind: Kind) = HealthPermission.getWritePermission(kind.type)

@@ -7,6 +7,7 @@ import "trainingtext.js" as Texts
 Item {
     id: over
     property QtObject trainings // TrainingStore
+    property QtObject health // HealthConnect, null without
     property bool running: false // a training runs
     property real insetLeft: 0
     property real insetRight: 0
@@ -54,6 +55,8 @@ Item {
             insetTop: over.insetTop; insetBottom: over.insetBottom
             onCloseRequested: over.shownId = ""
             onEditRequested: { over.editedIsNew = false; over.editedId = over.shownId }
+            health: over.health
+            onSendRequested: over.health.send(over.shownId)
             onDeleteRequested: { over.deleteFailed = false; over.deleting = true }
         }
     }

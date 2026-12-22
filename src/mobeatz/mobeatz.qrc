@@ -10,6 +10,7 @@
         <file>qml/EvaluationPage.qml</file>
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
+        <file>qml/HealthConnectPage.qml</file>
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
         <file>qml/HeartZonesPage.qml</file>
@@ -19,6 +20,7 @@
         <file>qml/LiveView.qml</file>
         <file>qml/MetricField.qml</file>
         <file>qml/MetricPicker.qml</file>
+        <file>qml/MobeatzPage.qml</file>
         <file>qml/MobeatzShell.qml</file>
         <file>qml/OrbitView.qml</file>
         <file>qml/PosterView.qml</file>

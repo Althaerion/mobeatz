@@ -48,6 +48,7 @@ void clearException() {
 HealthConnect::HealthConnect(TrainingStore *trainings, QObject *parent) : QObject(parent), m_trainings(trainings) {
     connect(trainings, &TrainingStore::finished, this, &HealthConnect::send);
     connect(trainings, &TrainingStore::extended, this, &HealthConnect::send);
+    connect(trainings, &TrainingStore::changed, this, &HealthConnect::openCountChanged);
     // The person may come back from the settings
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive)

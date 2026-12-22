@@ -125,7 +125,7 @@ class HealthTransferTest {
         val store = Store(refuses = mapOf(HeartRateRecord::class to IllegalArgumentException("bpm")))
         val result = send(training(), store)
         assertEquals("sent", result.state)
-        assertEquals("Nicht übertragen: Puls (Health Connect lehnt die Werte ab).", result.message)
+        assertEquals("Es fehlt: Puls (Health Connect lehnt die Werte ab).", result.message)
         assertFalse(store.has<HeartRateRecord>())
         assertEquals(5, store.records.size)
     }
@@ -135,7 +135,7 @@ class HealthTransferTest {
         val store = Store(granted = without(PowerRecord::class))
         val result = send(training(), store)
         assertEquals("sent", result.state)
-        assertEquals("Nicht übertragen: Leistung (keine Berechtigung).", result.message)
+        assertEquals("Es fehlt: Leistung (keine Berechtigung).", result.message)
         assertFalse(store.has<PowerRecord>())
         assertEquals(5, store.records.size)
     }
@@ -144,7 +144,7 @@ class HealthTransferTest {
     fun `several refused kinds are all named`() {
         val store = Store(refuses = mapOf(HeartRateRecord::class to IOException("gone"), DistanceRecord::class to IllegalArgumentException()))
         assertEquals(
-            "Nicht übertragen: Puls (Health Connect antwortet nicht), Distanz (Health Connect lehnt die Werte ab).",
+            "Es fehlt: Puls (Health Connect antwortet nicht), Distanz (Health Connect lehnt die Werte ab).",
             send(training(), store).message
         )
     }

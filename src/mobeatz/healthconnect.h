@@ -18,6 +18,8 @@ class HealthConnect : public QObject {
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     /** Kinds of data without permission, in German. */
     Q_PROPERTY(QStringList missing READ missing NOTIFY statusChanged)
+    /** Trainings that failed or wait. */
+    Q_PROPERTY(int openCount READ openCount NOTIFY openCountChanged)
 
   public:
     explicit HealthConnect(TrainingStore *trainings, QObject *parent = nullptr);
@@ -35,8 +37,7 @@ class HealthConnect : public QObject {
     Q_INVOKABLE void openSettings();
     /** Also sends again. A simulated training is refused. */
     Q_INVOKABLE bool send(const QString &id);
-    /** Trainings that failed or wait. */
-    Q_INVOKABLE int openCount() const;
+    int openCount() const;
     Q_INVOKABLE void sendOpen();
 
   public slots:
@@ -45,6 +46,7 @@ class HealthConnect : public QObject {
 
   signals:
     void statusChanged();
+    void openCountChanged();
 
   protected:
     // Android, in tests replaced

@@ -55,6 +55,11 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
     QQmlEngine::setObjectOwnership(trainings, QQmlEngine::CppOwnership);
 }
 
+void MobeatzApp::setHealth(HealthConnect *health) {
+    m_health = health;
+    QQmlEngine::setObjectOwnership(health, QQmlEngine::CppOwnership);
+}
+
 void MobeatzApp::startSimulation() {
     QSettings settings;
     settings.setValue(simulating, true);
