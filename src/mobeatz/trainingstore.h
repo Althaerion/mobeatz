@@ -103,6 +103,7 @@ class TrainingStore : public QObject {
   private:
     friend class TrainingImport;
     friend class TrainingComparison;
+    friend class EarlierTrainings;
 
     /** What is known of the running training besides its values. */
     struct Context {

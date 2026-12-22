@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_LIVESTATE_H
 #define MOBEATZ_LIVESTATE_H
 
+#include "earliertrainings.h"
 #include "heartzones.h"
 #include "livehistory.h"
 #include "livemetric.h"
@@ -36,6 +37,8 @@ class LiveState : public QObject {
     Q_PROPERTY(PlanState *plan READ plan CONSTANT)
     /** The earlier training that runs along, see TemplateState. Always there, look at active. */
     Q_PROPERTY(TemplateState *templateTraining READ templateTraining CONSTANT)
+    /** The last trainings behind the current one, see EarlierTrainings. Always there, call open() to have them read. */
+    Q_PROPERTY(EarlierTrainings *earlier READ earlier CONSTANT)
     /** The control of the resistance by the pulse. Always there, look at pulseControl.offered. */
     Q_PROPERTY(PulseControl *pulseControl READ pulseControl CONSTANT)
     /** All metrics (LiveMetric) in the order of the list. */
@@ -66,6 +69,7 @@ class LiveState : public QObject {
     const PlanState &plan() const { return m_plan; }
     TemplateState *templateTraining() { return &m_template; }
     const TemplateState &templateTraining() const { return m_template; }
+    EarlierTrainings *earlier() { return &m_earlier; }
     PulseControl *pulseControl() { return &m_pulseControl; }
     const PulseControl &pulseControl() const { return m_pulseControl; }
     const LiveHistory &history() const { return m_history; }
@@ -93,6 +97,7 @@ class LiveState : public QObject {
     LiveHistory m_history;
     PlanState m_plan;
     TemplateState m_template;
+    EarlierTrainings m_earlier{*this};
     PulseControl m_pulseControl;
     QList<QObject *> m_metrics;
     bool m_connected = false;
