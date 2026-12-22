@@ -2,6 +2,7 @@
 #define MOBEATZ_TRAININGSTORE_H
 
 #include "training.h"
+#include "trainingimport.h"
 
 #include <QObject>
 #include <QSqlDatabase>
@@ -19,6 +20,8 @@ class TrainingStore : public QObject {
     Q_PROPERTY(QStringList tags READ tags NOTIFY changed)
     /** The training a crash cut off: title, seconds, simulated. Empty without one. */
     Q_PROPERTY(QVariantMap recoverable READ recoverable NOTIFY recoverableChanged)
+    /** Brings trainings in from files. */
+    Q_PROPERTY(TrainingImport *importer READ importer CONSTANT)
 
   public:
     /** exportFolder: where QZ writes, its backups are read from there. */
@@ -49,15 +52,25 @@ class TrainingStore : public QObject {
 
     QStringList tags() const;
     QVariantMap recoverable() const;
+    TrainingImport *importer() const { return m_importer; }
 
     /** filter: from, to (dates, both included), kind, tag, simulated (true: also those). All can be left out. */
     Q_INVOKABLE QVariantList find(const QVariantMap &filter) const;
     /** All of one training for its page. "valid" is false if its file is missing. */
     Q_INVOKABLE QVariantMap details(const QString &id) const;
-    /** name, kind, tags (text with commas), note, effort. What is left out stays. */
+    /** name, kind, tags (text with commas), note, effort, device. What is left out stays. */
     Q_INVOKABLE bool edit(const QString &id, const QVariantMap &values);
     /** Deletes the training with its files. False if nothing was deleted. */
     Q_INVOKABLE bool remove(const QString &id, bool withRecording);
+    /**
+     * What the factors on watts and cadence would make of the values in the file: averagePower, highestPower,
+     * averageCadence, efficiency, each also with "Before" (as in the file), and the course "power".
+     */
+    Q_INVOKABLE QVariantMap preview(const QString &id, double powerFactor, double cadenceFactor) const;
+    /** Applies factors to all evaluations, the file stays. 1 and 1 take them back. False if not between 0.1 and 10. */
+    Q_INVOKABLE bool correct(const QString &id, double powerFactor, double cadenceFactor);
+    /** Out of comparisons and trends, or back in. */
+    Q_INVOKABLE bool exclude(const QString &id, bool excluded);
     Q_INVOKABLE void recover();
     Q_INVOKABLE void discardRecoverable();
 
@@ -77,6 +90,8 @@ class TrainingStore : public QObject {
     void finished(const QString &id);
 
   private:
+    friend class TrainingImport;
+
     /** What is known of the running training besides its values. */
     struct Context {
         bool simulated = false;
@@ -98,14 +113,21 @@ class TrainingStore : public QObject {
 
     void open();
     void findInterrupted();
-    /** exports: files of QZ with the same training, the first one is taken. */
-    QString add(const QStringList &exports, const Context &context);
+    /**
+     * source: the file to keep a copy of. exports: files of QZ with the same training, deleted with it. An imported
+     * training has none, what it came from is never deleted.
+     */
+    QString add(const Training &training, const QString &source, const QStringList &exports, const Context &context,
+                const QString &importedDevice = QString());
+    static bool pedaled(const Training &training);
+    void allowAgain(const QString &id);
     bool isDeleted(const QString &id) const;
     QString pathOf(const QString &id) const;
     void endTracking();
     void writeContext();
     void trackPulseControl(const LiveState &live);
 
+    TrainingImport *m_importer;
     QString m_folder;
     QString m_exportFolder;
     QSqlDatabase m_database;
