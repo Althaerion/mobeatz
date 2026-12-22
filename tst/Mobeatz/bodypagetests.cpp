@@ -5,6 +5,7 @@
 #include "screenshot.h"
 #include "shell.h"
 
+#include <QDir>
 #include <QGuiApplication>
 #include <gtest/gtest.h>
 
@@ -67,6 +68,8 @@ TEST_F(MobeatzBodyPageTest, TheWeightIsEnteredBesideAgeAndRestingHeartRate) {
     shell.type("heightField", "183");
     tap(shell, "sexFemale");
     tap(shell, "interval14");
+    if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+        shell.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS")).filePath("koerper-abstand.png"));
     shell.click("doneButton");
     EXPECT_TRUE(gone(shell, "heartZonesPage"));
     EXPECT_DOUBLE_EQ(82.5, QSettings().value(QZSettings::weight).toDouble());
