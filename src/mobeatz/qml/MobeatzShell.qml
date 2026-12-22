@@ -66,6 +66,12 @@ Item {
         return true
     }
 
+    // An earlier training can run along as long as there is a history
+    readonly property bool templates: {
+        app && app.functions.list // again when it changes
+        return app !== null && app.trainings !== null && app.functions.isMenuVisible("history")
+    }
+
     function endSimulation() {
         ended = false
         app.stopSimulation()
@@ -88,6 +94,8 @@ Item {
                 reducedMotion: shell.app.reducedMotion
                 insetLeft: shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                templates: shell.templates
+                onTemplateClicked: trainingsLayer.openTemplates()
                 onPauseClicked: shell.running ? shell.startPauseRequested() : shell.menuOpen = true
             }
         }
@@ -123,9 +131,10 @@ Item {
                     Text {
                         objectName: "cardText"
                         width: parent.width
-                        text: !shell.connected ? "Die Suche läuft. Schalte den Trainer ein und tritt kurz an."
-                              : (shell.live.simulated ? "Simulierter Trainer" : "Trainer verbunden")
-                                + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : "")
+                        text: (!shell.connected ? "Die Suche läuft. Schalte den Trainer ein und tritt kurz an."
+                               : (shell.live.simulated ? "Simulierter Trainer" : "Trainer verbunden")
+                                 + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : ""))
+                              + (shell.live && shell.live.templateTraining.active ? "\nVorlage: " + shell.live.templateTraining.title : "")
                         color: Style.dimText
                         wrapMode: Text.WordWrap
                         font { family: Style.textFont; pixelSize: 17 }
@@ -165,11 +174,19 @@ Item {
     }
 
     FrameButton {
+        id: menuButton
         objectName: "menuButton"
         visible: !shell.classic && !shell.running && (shell.connected || !shell.training || shell.menuOpen)
         anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
         text: "Menü"
         onClicked: shell.openPage("MainMenu.qml")
+    }
+    FrameButton {
+        objectName: "chooseTemplateButton"
+        visible: menuButton.visible && shell.templates
+        anchors { left: menuButton.right; bottom: menuButton.bottom; leftMargin: 8 }
+        text: "Vorlage"
+        onClicked: trainingsLayer.openTemplates()
     }
 
     Loader {
@@ -197,6 +214,7 @@ Item {
         id: trainingsLayer
         anchors.fill: parent
         visible: !shell.classic
+        app: shell.app
         trainings: shell.app ? shell.app.trainings : null
         asksForEntries: {
             shell.app && shell.app.functions.list // again when it changes

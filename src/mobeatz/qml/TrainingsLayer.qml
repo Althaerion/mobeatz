@@ -6,6 +6,7 @@ import "trainingtext.js" as Texts
 // questions before deleting and after a crash
 Item {
     id: over
+    property QtObject app // MobeatzApp, takes the template
     property QtObject trainings // TrainingStore
     property bool running: false // a training runs
     property bool asksForEntries: true // after a training
@@ -15,6 +16,7 @@ Item {
     property real insetBottom: 0
 
     property bool listOpen: false
+    property bool choosing: false // the list is there to choose a template
     property bool showSimulated: false
     property string shownId: ""   // the training whose page is open
     property string editedId: ""  // the training whose form is open
@@ -34,6 +36,14 @@ Item {
         else if (shownId !== "") shownId = ""
         else listOpen = false
     }
+    onListOpenChanged: if (!listOpen) choosing = false
+    function openTemplates() { choosing = true; listOpen = true }
+    readonly property string templateId: app ? app.live.templateTraining.id : ""
+    // Its page says what is wrong with a training that cannot run along
+    function chooseTemplate(id) {
+        if (app.chooseTemplate(id)) closePages()
+        else shownId = id
+    }
     function detailsOf(id) { return revision >= 0 && trainings && id !== "" ? trainings.details(id) : ({}) }
 
     Connections {
@@ -48,9 +58,12 @@ Item {
         sourceComponent: TrainingsPage {
             trainings: over.trainings
             simulated: over.showSimulated
+            choosing: over.choosing
+            templateId: over.templateId
             insetLeft: over.insetLeft; insetRight: over.insetRight
             insetTop: over.insetTop; insetBottom: over.insetBottom
             onOpened: over.shownId = id
+            onTemplateChosen: over.chooseTemplate(id)
             onCloseRequested: over.listOpen = false
         }
     }
@@ -60,6 +73,9 @@ Item {
         active: over.shownId !== ""
         sourceComponent: TrainingPage {
             training: over.detailsOf(over.shownId)
+            templates: over.app !== null && over.asksForEntries // the history is on
+            isTemplate: over.templateId === over.shownId
+            onTemplateToggled: isTemplate ? over.app.chooseTemplate("") : over.chooseTemplate(over.shownId)
             insetLeft: over.insetLeft; insetRight: over.insetRight
             insetTop: over.insetTop; insetBottom: over.insetBottom
             onCloseRequested: over.shownId = ""

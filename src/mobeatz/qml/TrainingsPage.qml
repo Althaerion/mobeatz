@@ -15,7 +15,10 @@ Rectangle {
     property string kind: ""
     property string tag: ""
     property bool simulated: false
+    property bool choosing: false // a tap chooses the template instead of opening the training
+    property string templateId: "" // the training that runs along
     signal opened(string id)
+    signal templateChosen(string id) // empty: none
     signal closeRequested()
 
     readonly property bool landscape: width > height
@@ -31,7 +34,7 @@ Rectangle {
             filter.from = new Date()
             filter.from.setDate(filter.from.getDate() - days)
         }
-        found = trainings.find(filter)
+        found = trainings.find(filter).filter(function (training) { return !page.choosing || !training.excluded })
     }
     onDaysChanged: search()
     onKindChanged: search()
@@ -62,7 +65,8 @@ Rectangle {
         }
         Text {
             anchors.verticalCenter: closeButton.verticalCenter
-            text: "Trainings"
+            objectName: "trainingsTitle"
+            text: page.choosing ? "Vorlage wählen" : "Trainings"
             color: Style.text
             font { family: Style.numberFont; pixelSize: 24 }
         }
@@ -77,7 +81,7 @@ Rectangle {
             id: closeButton
             objectName: "closeTrainingsButton"
             anchors.right: parent.right
-            text: "Fertig"
+            text: page.choosing ? "Zurück" : "Fertig"
             fill: Style.accent; ink: Style.ink
             onClicked: page.closeRequested()
         }
@@ -159,6 +163,18 @@ Rectangle {
             spacing: 8
             boundsBehavior: Flickable.StopAtBounds
             model: page.found
+            header: Item {
+                width: list.width
+                height: noTemplate.visible ? noTemplate.height + 8 : 0
+                FrameButton {
+                    id: noTemplate
+                    objectName: "noTemplateButton"
+                    visible: page.choosing && page.templateId !== ""
+                    width: parent.width
+                    text: "Ohne Vorlage trainieren"
+                    onClicked: page.templateChosen("")
+                }
+            }
             delegate: Rectangle {
                 id: row
                 objectName: "training-" + modelData.id
@@ -169,7 +185,8 @@ Rectangle {
                 color: touch.pressed ? "#574560" : Style.card
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.title + ", " + facts.text
-                Accessible.onPressAction: page.opened(modelData.id)
+                Accessible.onPressAction: open()
+                function open() { page.choosing ? page.templateChosen(modelData.id) : page.opened(modelData.id) }
                 Column {
                     id: entry
                     y: 12
@@ -186,10 +203,10 @@ Rectangle {
                     Text {
                         width: parent.width
                         visible: text !== ""
-                        text: [modelData.simulated ? "Simuliert" : "", modelData.name !== "" ? Qt.formatDateTime(modelData.start, "dd.MM.yyyy, HH:mm") : "",
+                        text: [modelData.id === page.templateId ? "Läuft als Vorlage mit" : "", modelData.simulated ? "Simuliert" : "", modelData.name !== "" ? Qt.formatDateTime(modelData.start, "dd.MM.yyyy, HH:mm") : "",
                                row.kindName, modelData.tags.join(", ")].filter(function (part) { return part !== "" }).join(" · ")
                         elide: Text.ElideRight
-                        color: modelData.simulated ? Style.accent : Style.dimText
+                        color: modelData.simulated || modelData.id === page.templateId ? Style.accent : Style.dimText
                         font { family: Style.textFont; pixelSize: 15 }
                     }
                     Text {
@@ -202,7 +219,7 @@ Rectangle {
                         font { family: Style.textFont; pixelSize: 15 }
                     }
                 }
-                MouseArea { id: touch; anchors.fill: parent; onClicked: page.opened(modelData.id) }
+                MouseArea { id: touch; anchors.fill: parent; onClicked: row.open() }
             }
         }
         Text {

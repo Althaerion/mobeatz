@@ -12,6 +12,9 @@ Rectangle {
     property real insetRight: 0
     property real insetTop: 0
     property real insetBottom: 0
+    property bool templates: false // it can run along with the next or current training
+    property bool isTemplate: false
+    signal templateToggled()
     signal closeRequested()
     signal editRequested()
     signal deleteRequested()
@@ -107,6 +110,14 @@ Rectangle {
                         visible: page.shown.valid === false
                         text: "Die Trainingsdatei fehlt oder ist beschädigt. Deshalb gibt es hier keine Verläufe und Zonen."
                         color: "#ff9a8a"
+                    }
+
+                    FrameButton {
+                        objectName: "templateToggle"
+                        visible: page.isTemplate || (page.templates && page.shown.valid === true && !page.shown.excluded)
+                        text: page.isTemplate ? "Vorlage ausschalten" : "Als Vorlage mitlaufen lassen"
+                        fill: Style.card
+                        onClicked: page.templateToggled()
                     }
 
                     Grid {

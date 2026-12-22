@@ -2,6 +2,8 @@
 #include "devices/bluetooth.h"
 #include "livestate.h"
 #include "mobeatzapp.h"
+#include "screenshot.h"
+#include "shell.h"
 #include "statictrainer.h"
 #include "trainingfiles.h"
 
@@ -217,4 +219,106 @@ TEST_F(MobeatzTemplateChoiceTest, GoesWithTheHistory) {
     app->chooseTemplate(id);
     app->functions()->select({"elliptical"});
     EXPECT_FALSE(chosen->active());
+}
+
+TEST_F(MobeatzTemplateChoiceTest, IsChosenBeforeTheStartAndSwitchedOffAgain) {
+    const QString excluded = finish(5);
+    store->set(excluded, {{"excluded", 1}});
+    for (const QSize &size : {QSize(952, 427), QSize(427, 952)}) {
+        Shell shell(*app, size);
+        shell.click("chooseTemplateButton");
+        QTest::qWait(50);
+        EXPECT_EQ(QStringLiteral("Vorlage wählen"), shell.text("trainingsTitle"));
+        EXPECT_FALSE(shell["noTemplateButton"]->isVisible());
+        EXPECT_FALSE(shell[qPrintable(QString("training-" + excluded))]); // nothing to compare with
+        shell.click(qPrintable("training-" + id));
+        QTest::qWait(50);
+        EXPECT_EQ(id, chosen->id());
+        EXPECT_FALSE(shell["trainingsPage"]);
+        EXPECT_TRUE(shell.text("cardText").endsWith("\nVorlage: " + chosen->title())) << qPrintable(shell.text("cardText"));
+
+        shell.click("chooseTemplateButton");
+        QTest::qWait(50);
+        shell.click("noTemplateButton");
+        QTest::qWait(50);
+        EXPECT_FALSE(chosen->active());
+        EXPECT_FALSE(shell["trainingsPage"]);
+        EXPECT_FALSE(shell.text("cardText").contains("Vorlage"));
+    }
+}
+
+TEST_F(MobeatzTemplateChoiceTest, IsChosenOnThePageOfATraining) {
+    Shell shell(*app, QSize(427, 952));
+    QMetaObject::invokeMethod(shell.item.data(), "openPage", Q_ARG(QVariant, "TrainingsPage.qml"));
+    QTest::qWait(50);
+    EXPECT_EQ(QStringLiteral("Trainings"), shell.text("trainingsTitle"));
+    shell.click(qPrintable("training-" + id));
+    QTest::qWait(50);
+    ASSERT_TRUE(shell["trainingPage"]); // the list alone chooses nothing
+    EXPECT_FALSE(chosen->active());
+    shell.click("templateToggle");
+    QTest::qWait(50);
+    EXPECT_EQ(id, chosen->id());
+    EXPECT_FALSE(shell["trainingPage"]);
+
+    QMetaObject::invokeMethod(shell.item.data(), "openPage", Q_ARG(QVariant, "TrainingsPage.qml"));
+    QTest::qWait(50);
+    shell.click(qPrintable("training-" + id));
+    QTest::qWait(50);
+    EXPECT_EQ(QStringLiteral("Vorlage ausschalten"), shell.text("templateToggle"));
+    shell.click("templateToggle");
+    EXPECT_FALSE(chosen->active());
+}
+
+TEST_F(MobeatzTemplateChoiceTest, IsChosenWhileTheTrainingRuns) {
+    StaticTrainer trainer(150, 120, 60, 7);
+    trainer.setSeconds(100);
+    app->live()->update(&trainer);
+    Shell shell(*app, QSize(952, 427));
+    app->live()->update(&trainer);
+    ASSERT_TRUE(shell["templateButton"]);
+    shell.click("templateButton");
+    QTest::qWait(50);
+    shell.click(qPrintable("training-" + id));
+    QTest::qWait(50);
+    EXPECT_EQ(id, chosen->id());
+    EXPECT_FALSE(shell["trainingsPage"]);
+}
+
+TEST_F(MobeatzTemplateChoiceTest, ShowsTheTrainingWhoseFileIsMissing) {
+    ASSERT_TRUE(QFile::remove(folder.filePath("Trainings/" + id + ".fit")));
+    Shell shell(*app, QSize(427, 952));
+    shell.click("chooseTemplateButton");
+    QTest::qWait(50);
+    shell.click(qPrintable("training-" + id));
+    QTest::qWait(50);
+    EXPECT_FALSE(chosen->active());
+    ASSERT_TRUE(shell["fileMissing"]);
+    EXPECT_TRUE(shell["fileMissing"]->isVisible());
+    EXPECT_FALSE(shell["templateToggle"]->isVisible());
+}
+
+TEST_F(MobeatzTemplateChoiceTest, IsNotOfferedWithoutTheHistory) {
+    app->functions()->select({"elliptical"});
+    Shell shell(*app, QSize(427, 952));
+    EXPECT_FALSE(shell["chooseTemplateButton"]->isVisible());
+}
+
+TEST_F(MobeatzTemplateChoiceTest, Screenshots) {
+    store->edit(id, {{"name", "Intervalle im Garten"}, {"kind", "intervall"}});
+    finish(50);
+    finish(75);
+    app->chooseTemplate(id);
+    const QUrl url(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml"));
+    const QVariantMap properties{{QStringLiteral("app"), QVariant::fromValue(app.get())}};
+    EXPECT_TRUE(Screenshot().save(url, QStringLiteral("vorlage-start"), properties));
+    const auto withLayer = [&](const char *page, const char *name, const QVariantMap &more) {
+        QVariantMap all{{QStringLiteral("trainings"), QVariant::fromValue(store.get())}};
+        for (auto one = more.cbegin(); one != more.cend(); ++one)
+            all.insert(one.key(), one.value());
+        EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/") + QLatin1String(page)), QLatin1String(name), all));
+    };
+    withLayer("TrainingsPage.qml", "vorlage-auswahl", {{QStringLiteral("choosing"), true}, {QStringLiteral("templateId"), id}});
+    EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/TrainingPage.qml")), QStringLiteral("vorlage-training"),
+                                  {{QStringLiteral("training"), store->details(id)}, {QStringLiteral("templates"), true}}));
 }

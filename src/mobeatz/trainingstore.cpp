@@ -88,7 +88,8 @@ QVariantMap entry(const TrainingInfo &info) {
             {QStringLiteral("tags"), info.tags},
             {QStringLiteral("note"), info.note},
             {QStringLiteral("effort"), info.effort},
-            {QStringLiteral("simulated"), info.simulated}};
+            {QStringLiteral("simulated"), info.simulated},
+            {QStringLiteral("excluded"), info.excluded}};
 }
 
 /** One value per step of seconds. */
