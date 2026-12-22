@@ -20,6 +20,7 @@ Item {
     readonly property bool running: live !== null && live.running
     // Trained or about to: the view is shown, also when the connection breaks in between
     readonly property bool training: connected || (live !== null && live.seconds > 0 && !ended)
+    readonly property bool inTraining: running || (live !== null && live.seconds > 0 && !ended) // or in a pause of it
     readonly property QtObject pulseControl: live ? live.pulseControl : null
     property bool pulseControlOpen: false // its page
     property bool ended: false
@@ -42,13 +43,37 @@ Item {
 
     // The question for the weight, only when the app is opened and nothing else is open or running
     property bool reminderOpen: false
+    property bool reminderWaits: false // for Health Connect, which may have a new weight
     function appOpened() {
+        reminderWaits = true
+        app.bodySync.sync()
+    }
+    function remind() {
         if (visible && !canGoBack && !running && (live === null || live.seconds === 0 || ended) && app.body.reminderDue())
             reminderOpen = true
     }
     Connections {
         target: shell.app
         function onReturned() { shell.appOpened() }
+    }
+    Connections {
+        target: shell.app ? shell.app.bodySync : null
+        function onChecked() {
+            if (shell.reminderWaits)
+                shell.remind()
+            shell.reminderWaits = false
+        }
+        function onAdopted() {
+            if (!shell.app.body.reminderDue())
+                shell.reminderOpen = false
+        }
+    }
+    // Weight and height stay as they are during a training, and while a page has a copy of them
+    Binding {
+        target: shell.app ? shell.app.bodySync : null
+        property: "held"
+        value: !shell.visible || shell.inTraining || shell.openPages.indexOf("HeartZonesPage.qml") >= 0
+               || shell.openPages.indexOf("WizardPage.qml") >= 0
     }
 
     // The menu is not kept below its pages
@@ -116,7 +141,7 @@ Item {
     Binding {
         target: shell.app ? shell.app.devices : null
         property: "training"
-        value: shell.running || (shell.live !== null && shell.live.seconds > 0 && !shell.ended)
+        value: shell.inTraining
     }
     readonly property bool driverProposed: app !== null && app.devices.crossTrainerProposed && !app.devices.training
 

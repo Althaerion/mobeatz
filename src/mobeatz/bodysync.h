@@ -36,6 +36,8 @@ class BodySync : public QObject {
     void heldChanged();
     /** What Health Connect knows is adopted, or it does not answer. */
     void checked();
+    /** A value came from there, also after checked(). */
+    void adopted();
 
   private:
     void onRead(const QJsonObject &body);

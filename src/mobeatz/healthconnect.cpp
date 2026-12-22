@@ -32,6 +32,8 @@ const QString withoutPermission = QStringLiteral(" (keine Berechtigung)");
 const QString lastMissing = QStringLiteral("mobeatz/health_connect_missing");
 // The app has asked for the permissions once by itself
 const QString asked = QStringLiteral("mobeatz/health_connect_asked");
+// The same for weight and height, which came later
+const QString bodyAsked = QStringLiteral("mobeatz/health_connect_body_asked");
 
 bool isOn() { return AppFunctions::isOn(QStringLiteral("healthConnect")); }
 
@@ -91,7 +93,7 @@ void HealthConnect::start() {
 
 void HealthConnect::refresh() { askAndroid("refresh"); }
 void HealthConnect::requestPermissions() { askAndroid("requestByPerson"); }
-void HealthConnect::requestBodyPermissions() {}
+void HealthConnect::requestBodyPermissions() { askAndroid("requestBodyByPerson"); }
 void HealthConnect::openSettings() { askAndroid("openSettings"); }
 
 bool HealthConnect::send(const QString &id) {
@@ -137,16 +139,21 @@ void HealthConnect::sendNext() {
         QTimer::singleShot(0, this, &HealthConnect::sendNext);
 }
 
-void HealthConnect::onStatus(const QString &status, const QStringList &missing, const QStringList &) {
+void HealthConnect::onStatus(const QString &status, const QStringList &missing, const QStringList &bodyMissing) {
     QSettings settings;
     bool granted = false; // less is missing than before
     if (status == ready || status == missingPermissions) {
         for (const QString &kind : settings.value(lastMissing).toString().split(QLatin1Char(','), Qt::SkipEmptyParts))
             granted = granted || !missing.contains(kind);
     }
-    if (status != m_status || missing != m_missing) {
+    bool bodyMore = false;
+    if (status == ready || status == missingPermissions)
+        for (const QString &permission : m_bodyMissing)
+            bodyMore = bodyMore || !bodyMissing.contains(permission);
+    if (status != m_status || missing != m_missing || bodyMissing != m_bodyMissing) {
         m_status = status;
         m_missing = missing;
+        m_bodyMissing = bodyMissing;
         emit statusChanged();
     }
     if (!isOn())
@@ -155,10 +162,16 @@ void HealthConnect::onStatus(const QString &status, const QStringList &missing, 
         settings.setValue(lastMissing, missing.join(QLatin1Char(',')));
     if (granted)
         sendOpen();
+    if (bodyMore)
+        emit bodyGranted();
     // Not over the wizard, there the function can still be switched off
     if (status == missingPermissions && !AppFunctions().firstStart() && !settings.value(asked).toBool()) {
         settings.setValue(asked, true);
+        settings.setValue(bodyAsked, true); // in the same question
         askAndroid("requestAtStart");
+    } else if (!bodyMissing.isEmpty() && !AppFunctions().firstStart() && !settings.value(bodyAsked).toBool()) {
+        settings.setValue(bodyAsked, true);
+        askAndroid("requestBodyAtStart");
     }
 }
 
@@ -244,6 +257,9 @@ void HealthConnect::askAndroid(const char *method) {
         QAndroidJniObject::callStaticMethod<void>(javaClass, "refresh", "(Landroid/content/Context;)V", activity.object());
     else if (name == "openSettings")
         QAndroidJniObject::callStaticMethod<void>(javaClass, "openSettings", "(Landroid/app/Activity;)V", activity.object());
+    else if (name == "requestBodyAtStart" || name == "requestBodyByPerson")
+        QAndroidJniObject::callStaticMethod<void>(javaClass, "requestBodyPermissions", "(Landroid/app/Activity;Z)V",
+                                                  activity.object(), jboolean(name == "requestBodyByPerson"));
     else
         QAndroidJniObject::callStaticMethod<void>(javaClass, "requestPermissions", "(Landroid/app/Activity;Z)V",
                                                   activity.object(), jboolean(name == "requestByPerson"));
@@ -256,12 +272,29 @@ void HealthConnect::askAndroid(const char *method) {
 #ifdef Q_OS_ANDROID
 // From a thread of Kotlin. Queued: the store lives in the thread of Qt
 extern "C" JNIEXPORT void JNICALL Java_org_cagnulen_qdomyoszwift_MobeatzHealth_nativeStatus(JNIEnv *, jclass, jstring status,
-                                                                                            jstring missing) {
+                                                                                            jstring missing, jstring bodyMissing) {
     QMutexLocker locker(&instanceMutex);
     if (instance)
         QMetaObject::invokeMethod(
             instance, "onStatus", Qt::QueuedConnection, Q_ARG(QString, QAndroidJniObject(status).toString()),
-            Q_ARG(QStringList, QAndroidJniObject(missing).toString().split(QLatin1Char(','), Qt::SkipEmptyParts)));
+            Q_ARG(QStringList, QAndroidJniObject(missing).toString().split(QLatin1Char(','), Qt::SkipEmptyParts)),
+            Q_ARG(QStringList, QAndroidJniObject(bodyMissing).toString().split(QLatin1Char(','), Qt::SkipEmptyParts)));
+}
+
+extern "C" JNIEXPORT void JNICALL Java_org_cagnulen_qdomyoszwift_MobeatzHealth_nativeBody(JNIEnv *, jclass, jstring body) {
+    QMutexLocker locker(&instanceMutex);
+    if (instance)
+        QMetaObject::invokeMethod(
+            instance, "bodyRead", Qt::QueuedConnection,
+            Q_ARG(QJsonObject, QJsonDocument::fromJson(QAndroidJniObject(body).toString().toUtf8()).object()));
+}
+
+extern "C" JNIEXPORT void JNICALL Java_org_cagnulen_qdomyoszwift_MobeatzHealth_nativeBodyWritten(JNIEnv *, jclass, jstring kind,
+                                                                                                 jlong changed) {
+    QMutexLocker locker(&instanceMutex);
+    if (instance)
+        QMetaObject::invokeMethod(instance, "bodyWritten", Qt::QueuedConnection,
+                                  Q_ARG(QString, QAndroidJniObject(kind).toString()), Q_ARG(qint64, qint64(changed)));
 }
 
 extern "C" JNIEXPORT void JNICALL Java_org_cagnulen_qdomyoszwift_MobeatzHealth_nativeResult(JNIEnv *, jclass, jstring id,

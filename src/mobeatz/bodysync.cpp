@@ -117,8 +117,10 @@ void BodySync::compare(const QString &key, const QJsonObject &known) {
     if (incoming.time > qMax(since, before)) {
         const bool same = BodyData::isSame(key, number, incoming.value);
         settings.setValue(sentKey(key), double(same && changed > 0 ? changed : incoming.time));
-        if (!same || changed == 0) // repeated by another app it is no change
+        if (!same || changed == 0) { // repeated by another app it is no change
             m_body->adopt(key, incoming.value, incoming.time);
+            emit adopted();
+        }
     } else if (pending && BodyData::isSame(key, number, newest.value)) {
         settings.setValue(sentKey(key), double(changed));
     } else if (pending && known[QStringLiteral("canWrite")].toBool()) {

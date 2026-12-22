@@ -241,6 +241,48 @@ TEST_F(MobeatzHealthConnectTest, AsksForPermissionsByItselfOnlyOnce) {
     EXPECT_EQ((QStringList{"refresh", "requestByPerson", "openSettings"}), health->asked);
 }
 
+TEST_F(MobeatzHealthConnectTest, TheTrainingsDoNotDependOnWeightAndHeight) {
+    const QStringList body{"Gewicht lesen", "Größe schreiben"};
+    health->onStatus("ready", {}, body);
+    EXPECT_EQ("ready", health->status());
+    EXPECT_EQ(QStringList(), health->missing());
+    EXPECT_EQ(body, health->bodyMissing());
+    const QString id = storeTraining(*store, start, 60);
+    ASSERT_EQ(1, health->sent.size());
+    health->onResult(id, "failed", "Health Connect antwortet nicht.");
+    int granted = 0;
+    QObject::connect(health.get(), &HealthConnect::bodyGranted, [&] { granted++; });
+    health->onStatus("ready", {}, body);
+    EXPECT_EQ(0, granted);
+    health->onStatus("ready", {}, {"Größe schreiben"});
+    EXPECT_EQ(1, granted);
+    QTest::qWait(20);
+    EXPECT_EQ(1, health->sent.size()) << "no training was waiting for that";
+}
+
+TEST_F(MobeatzHealthConnectTest, AsksForWeightAndHeightByItselfOnlyOnce) {
+    const QStringList body{"Gewicht lesen", "Gewicht schreiben"};
+    QSettings().setValue("mobeatz/health_connect_asked", true); // updated from build 41
+    health->asked.clear();
+    health->onStatus("ready", {}, body);
+    health->onStatus("ready", {}, body);
+    EXPECT_EQ(QStringList{"requestBodyAtStart"}, health->asked);
+    startApp();
+    health->onStatus("missing", {"Puls"}, body);
+    EXPECT_EQ(QStringList{"refresh"}, health->asked);
+    health->requestBodyPermissions();
+    EXPECT_EQ((QStringList{"refresh", "requestBodyByPerson"}), health->asked);
+}
+
+// One question for all of it, not two in a row
+TEST_F(MobeatzHealthConnectTest, ANewInstallationAsksForEverythingTogether) {
+    health->asked.clear();
+    health->onStatus("missing", {"Trainings"}, {"Gewicht lesen"});
+    health->onStatus("missing", {"Trainings"}, {"Gewicht lesen"});
+    health->onStatus("ready", {}, {"Gewicht lesen"});
+    EXPECT_EQ(QStringList{"requestAtStart"}, health->asked);
+}
+
 TEST_F(MobeatzHealthConnectTest, DoesNotAskBeforeTheWizardIsDone) {
     QSettings().setValue("mobeatz/wizard_done", false);
     health->onStatus("missing", {"Trainings"});
