@@ -9,6 +9,7 @@
 #include "heartzoneeditor.h"
 #include "livestate.h"
 #include "planstore.h"
+#include "replay.h"
 #include "resistancecontrol.h"
 #include "settingsdirectory.h"
 #include "trainingstore.h"
@@ -29,6 +30,7 @@ class MobeatzApp : public QObject {
     /** Notification and floating window while another app is in front. */
     Q_PROPERTY(BackgroundDisplay *background READ background CONSTANT)
     Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
+    Q_PROPERTY(Replay *replay READ replay CONSTANT)
     Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
     /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
     Q_PROPERTY(bool programLoaded READ programLoaded NOTIFY programLoadedChanged)
@@ -50,6 +52,7 @@ class MobeatzApp : public QObject {
     HeartZoneEditor *zones() { return &m_zones; }
     BackgroundDisplay *background() { return &m_background; }
     PlanStore *plans() { return &m_plans; }
+    Replay *replay() { return &m_replay; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
     bool programLoaded() const { return m_programLoaded; }
     AppFunctions *functions() { return &m_functions; }
@@ -67,6 +70,7 @@ class MobeatzApp : public QObject {
     Q_INVOKABLE void stopSimulation();
     /** The plan with this id for the next training, or for the rest of the current one. */
     Q_INVOKABLE bool loadPlan(const QString &id);
+    bool loadPlan(const TrainingPlan &plan);
     /** The stored training with this id runs along with the next or current training, none with an empty id. False if
         it has no values or is excluded from comparisons, then the one before stays. */
     Q_INVOKABLE bool chooseTemplate(const QString &id);
@@ -87,6 +91,7 @@ class MobeatzApp : public QObject {
     HeartZoneEditor m_zones;
     BackgroundDisplay m_background;
     PlanStore m_plans;
+    Replay m_replay{this};
     QPointer<trainprogram> m_program;
     bool m_programLoaded = false;
     AppFunctions m_functions;

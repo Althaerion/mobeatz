@@ -53,6 +53,8 @@ class ResistanceControl : public QObject {
     static bool controllable(bluetoothdevice *device);
     /** The level the trainer reports, 0 while it has not reported one. */
     int reported() const;
+    /** The highest level of the trainer, 0 when it is not controllable. */
+    int highest() const { return controllable() ? qMax(1, int(m_device->maxResistance())) : 0; }
 
     /** The person gives the permission, or takes it back with Nobody. Replaces the owner before. */
     Q_INVOKABLE void allow(Owner owner);

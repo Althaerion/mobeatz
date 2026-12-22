@@ -29,7 +29,7 @@ void ResistanceControl::allow(Owner owner) {
 bool ResistanceControl::request(Owner owner, int level) {
     if (owner == Nobody || owner != m_owner || m_state == Intervened || !controllable())
         return false;
-    level = qBound(1, level, qMax(1, int(m_device->maxResistance())));
+    level = qBound(1, level, highest());
     // The driver adds the gear
     m_device->changeResistance(level - qRound(static_cast<elliptical *>(m_device.data())->gears()));
     expect(level);

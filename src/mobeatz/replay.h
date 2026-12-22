@@ -15,7 +15,7 @@ class MobeatzApp;
  */
 class Replay : public QObject {
     Q_OBJECT
-    /** The training that is trained again, or was up to the end of its levels in this training. Empty without one. */
+    /** The training that is trained again, until the new one is stored. Empty without one. */
     Q_PROPERTY(QString id READ id NOTIFY changed)
 
   public:
@@ -23,20 +23,26 @@ class Replay : public QObject {
         always announced at least this long before it comes. */
     static constexpr int shortestSection = 20;
 
-    explicit Replay(MobeatzApp *app) : QObject(), m_app(app) {}
-    void connectSignals();
+    /** A member of app, after its LiveState. */
+    explicit Replay(MobeatzApp *app);
 
     /** Why it cannot be trained again, in German. Empty when it can. */
     static QString refusal(const Training &training);
+    /** Its levels as a Vorgabe. */
+    static TrainingPlan plan(const Training &training);
     /** The levels as sections. Together they are as long as the training. */
     static QVector<PlanSection> sections(const QVector<double> &resistance);
 
     QString id() const { return m_id; }
-    /** What starting it would mean, for the question before: refusal, text, canAllow (the app could set the levels). */
-    Q_INVOKABLE QVariantMap offer(const QString &id) const;
+    /** What starting it would mean, for the question before: refusal, text, canAllow (the app could set the levels).
+        begun: there is a training already, also in a pause. */
+    Q_INVOKABLE QVariantMap offer(const QString &id, bool begun) const;
     /** For the next training. allowed: the person lets the app set the resistance. False if it cannot be trained. */
     Q_INVOKABLE bool start(const QString &id, bool allowed);
+    /** Takes away the Vorgabe and the Vorlage. The training goes on. */
     Q_INVOKABLE void stop();
+    /** The new training is stored. */
+    void finish() { setId(QString()); }
 
   signals:
     void changed();

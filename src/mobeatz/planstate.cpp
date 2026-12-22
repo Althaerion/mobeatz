@@ -100,6 +100,8 @@ bool PlanState::load(const TrainingPlan &plan) {
     m_program = program;
     m_plan = plan;
     m_sections = sections;
+    m_highest = 0;
+    limitLevels();
     m_index = 0;
     m_remaining = sections.first().seconds;
     m_active = true;
@@ -116,6 +118,7 @@ void PlanState::abort() {
     m_trainingId.clear();
     m_trainingName.clear();
     over();
+    emit aborted();
 }
 
 void PlanState::skip() {
@@ -132,6 +135,22 @@ void PlanState::over() {
     emit changed();
 }
 
+// The target on the screen is the one the trainer gets. Its highest level is known once it is connected, and may change
+bool PlanState::limitLevels() {
+    const int highest = m_control ? m_control->highest() : 0;
+    if (highest == 0 || highest == m_highest)
+        return false;
+    m_highest = highest;
+    QVector<PlanSection> sections = m_plan.sections();
+    for (PlanSection &section : sections) {
+        if (section.kind == PlanSection::Resistance)
+            section.value = qMin(section.value, highest);
+    }
+    const bool isNew = !(sections == m_sections);
+    m_sections = sections;
+    return isNew;
+}
+
 void PlanState::ask() {
     const PlanSection &now = m_sections.at(m_index);
     if (m_control && now.kind == PlanSection::Resistance)
@@ -142,6 +161,10 @@ void PlanState::update(const LiveState &live) {
     m_running = live.running();
     if (!m_active)
         return;
+    if (limitLevels()) {
+        emit loaded();
+        emit changed();
+    }
     if (!m_program || m_program->rows.isEmpty()) { // the training was stopped, or QZ got another program
         over();
         return;
