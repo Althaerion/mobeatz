@@ -32,7 +32,7 @@ public class HidBridge {
 	// Can be used for debugging.
 	@SuppressWarnings("unused")
 	private static final String ACTION_USB_PERMISSION =
-	       "org.cagnulen.qdomyoszwift.app.testhid.USB_PERMISSION";
+	       "app.mobeatz.app.testhid.USB_PERMISSION";
 	
 	// Locker object that is responsible for locking read/write thread.
 	private Object _locker = new Object();

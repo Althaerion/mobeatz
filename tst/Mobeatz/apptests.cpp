@@ -202,6 +202,16 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
     EXPECT_TRUE(window->isVisible());
     EXPECT_TRUE(evaluate("backToExitTimer.running").toBool());
 
+    // Pages over a view too, also as the second press
+    app.startSimulation();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && shown("evaluationButton"); }, 10000));
+    evaluate("backToExitTimer.restart()");
+    click("evaluationButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown("evaluationPage"); }, 1000));
+    window->close();
+    EXPECT_TRUE(window->isVisible());
+    EXPECT_TRUE(QTest::qWaitFor([&] { return !shown("evaluationPage"); }, 1000));
+
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
 }

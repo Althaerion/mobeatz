@@ -41,7 +41,8 @@ Item {
             app.functions.skip()
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || menuOpen || openPages.length > 0
+    readonly property bool canGoBack: classic || menuOpen || openPages.length > 0 || pageInFrame
+    readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
     function goBack() {
         if (classic)
@@ -49,7 +50,9 @@ Item {
         else if (openPages.length > 0) {
             if (!pageLoader.item || typeof pageLoader.item.goBack !== "function" || !pageLoader.item.goBack())
                 closePage()
-        } else if (menuOpen)
+        } else if (pageInFrame)
+            frameLoader.item.goBack()
+        else if (menuOpen)
             menuOpen = false
         else
             return false
@@ -69,10 +72,12 @@ Item {
         MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: wheel.accepted = true } // nothing reaches the page below
 
         Loader {
+            id: frameLoader
             anchors.fill: parent
             active: shell.training && !shell.classic
             sourceComponent: LiveFrame {
                 live: shell.live
+                evaluation: shell.app.evaluation
                 reducedMotion: shell.app.reducedMotion
                 insetLeft: shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: shell.insetBottom

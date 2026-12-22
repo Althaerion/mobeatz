@@ -12,7 +12,7 @@ class bluetoothdevice;
 
 /**
  * Plays a raw recording into a driver of its own, the same class as in the training. The driver decodes the packets as
- * if they came from the trainer; commands of the recording are not repeated.
+ * if they came from the trainer, in the evaluation modes of the training; commands of the recording are not repeated.
  *
  * The clock of the drivers (DriverDateTime) stands at the time of the replayed event, so the result does not depend on
  * the speed. It is one clock for all drivers: only one replay at a time, and none while a trainer is connected.

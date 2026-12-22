@@ -5,6 +5,7 @@
 #include "definitions.h"
 #include "metric.h"
 #include "mobeatz/driverdatetime.h"
+#include "mobeatz/evaluation.h"
 #include "mobeatz/rawrecorder.h"
 #include "qzsettings.h"
 #include "ergtable.h"
@@ -60,6 +61,8 @@ class bluetoothdevice : public QObject {
 
   public:
     RawRecorder rawRecorder{this}; // Mobeatz: raw data of the training
+    Evaluation evaluation{this};   // Mobeatz: corrects power and cadence of the trainer
+    friend class Evaluation;
 
     bluetoothdevice();
 

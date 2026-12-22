@@ -95,7 +95,7 @@ uint16_t elliptical::watts() {
         double vwatts = ((9.8 * weight) * (currentInclination().value() / 100.0));
         watts = hwatts + vwatts;
     }
-    m_watt.setValue(watts);
+    m_watt.setValue(evaluation.calculatedPower(watts));
     return m_watt.value();
 }
 
@@ -148,6 +148,7 @@ BLUETOOTH_TYPE elliptical::deviceType() { return ELLIPTICAL; }
 
 void elliptical::clearStats() {
     rawRecorder.trainingStarted();
+    evaluation.trainingStarted();
     moving.clear(true);
     elapsed.clear(true);
     Speed.clear(false);

@@ -50,6 +50,8 @@ class metric {
     void operator=(double);
     void operator+=(double);
     void setPaused(bool p);
+    /** Mobeatz: the value stays as it is set, without gain, offset and cap of the settings. */
+    void setRaw(bool raw) { m_raw = raw; }
     void setLap(bool accumulator);
 
     static double calculateMaxSpeedFromPower(double power, double inclination);
@@ -92,6 +94,7 @@ class metric {
     BLUETOOTH_TYPE m_bluetooth_type = UNKNOWN;
 
     bool paused = false;
+    bool m_raw = false;
 
     double applySettings(double v, bool applyGainAndOffset);
 };
