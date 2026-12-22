@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_JNIEXCEPTION_H
 #define MOBEATZ_JNIEXCEPTION_H
 
+#include <QtGlobal>
 #ifdef Q_OS_ANDROID
 #include <QAndroidJniEnvironment>
 
