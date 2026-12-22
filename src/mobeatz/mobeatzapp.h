@@ -2,6 +2,7 @@
 #define MOBEATZ_MOBEATZAPP_H
 
 #include "appfunctions.h"
+#include "deviceselection.h"
 #include "evaluationstate.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
@@ -20,6 +21,7 @@ class bluetooth;
 class MobeatzApp : public QObject {
     Q_OBJECT
     Q_PROPERTY(LiveState *live READ live CONSTANT)
+    Q_PROPERTY(DeviceSelection *devices READ devices CONSTANT)
     Q_PROPERTY(EvaluationState *evaluation READ evaluation CONSTANT)
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
     Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
@@ -37,6 +39,7 @@ class MobeatzApp : public QObject {
     explicit MobeatzApp(bluetooth *manager, QObject *parent = nullptr);
 
     LiveState *live() { return &m_live; }
+    DeviceSelection *devices() { return &m_devices; }
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
     PlanStore *plans() { return &m_plans; }
@@ -66,6 +69,7 @@ class MobeatzApp : public QObject {
 
     bluetooth *m_manager;
     LiveState m_live;
+    DeviceSelection m_devices;
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
     PlanStore m_plans;
@@ -75,6 +79,7 @@ class MobeatzApp : public QObject {
     SettingsDirectory m_settings;
     TrainingStore *m_trainings = nullptr;
     QTimer m_timer;
+    QTimer m_devicesTimer;
     QElapsedTimer m_clock;
     bool m_reducedMotion = false;
 };

@@ -22,12 +22,16 @@ Item {
     readonly property bool training: connected || (live !== null && live.seconds > 0 && !ended)
     property bool ended: false
     property bool menuOpen: false // asked for while the connection is broken
+    property bool devicesOpen: false // asked for during a training
+    readonly property bool choosing: !classic && (devicesOpen || !training)
+    onConnectedChanged: if (connected) devicesOpen = false
     property bool firstStart: false // the wizard was not there yet
     property var openPages: []      // files, the last one is shown
     onFirstStartChanged: if (firstStart) openPage("WizardPage.qml")
     onRunningChanged: if (running) {
         ended = false
         menuOpen = false
+        devicesOpen = false
         // The choice in the wizard is not lost because somebody pedals
         openPages = openPages.indexOf("WizardPage.qml") >= 0 ? ["WizardPage.qml"] : []
         trainingsLayer.closePages()
@@ -38,6 +42,8 @@ Item {
         openPages = openPages.filter(function (page) { return page !== "MainMenu.qml" })
         if (source === "TrainingsPage.qml")
             trainingsLayer.listOpen = true // with its own pages over the list
+        else if (source === "DevicesPage.qml")
+            devicesOpen = training // else it is the start page
         else
             openPages = openPages.concat(source)
     }
@@ -46,7 +52,7 @@ Item {
             app.functions.skip()
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || menuOpen || openPages.length > 0 || pageInFrame || trainingsLayer.canGoBack
+    readonly property bool canGoBack: classic || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || trainingsLayer.canGoBack
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
     function goBack() {
@@ -57,13 +63,21 @@ Item {
         else if (openPages.length > 0) {
             if (!pageLoader.item || typeof pageLoader.item.goBack !== "function" || !pageLoader.item.goBack())
                 closePage()
-        } else if (pageInFrame)
+        } else if (devicesOpen && training)
+            devicesOpen = false
+        else if (pageInFrame)
             frameLoader.item.goBack()
         else if (menuOpen)
             menuOpen = false
         else
             return false
         return true
+    }
+
+    Binding {
+        target: shell.app ? shell.app.devices : null
+        property: "open"
+        value: shell.choosing && shell.visible && Qt.application.state === Qt.ApplicationActive
     }
 
     function endSimulation() {
@@ -88,14 +102,15 @@ Item {
                 reducedMotion: shell.app.reducedMotion
                 insetLeft: shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                onDevicesClicked: shell.devicesOpen = true
                 onPauseClicked: shell.running ? shell.startPauseRequested() : shell.menuOpen = true
             }
         }
 
-        // Before the training, in a pause and without a trainer
+        // Before the training, in a pause and in a break of the connection
         Rectangle {
             anchors.fill: parent
-            visible: !shell.running && (shell.connected || !shell.training || shell.menuOpen)
+            visible: !shell.running && (shell.connected || (shell.training && shell.menuOpen))
             color: shell.training ? "#99100a12" : "transparent"
             MouseArea { anchors.fill: parent; onClicked: shell.menuOpen = false }
 
@@ -114,17 +129,18 @@ Item {
                     Text {
                         objectName: "cardTitle"
                         width: parent.width
-                        text: !shell.connected ? (shell.training ? "Verbindung unterbrochen" : "Kein Trainer verbunden") : shell.ended ? "Training beendet"
+                        text: !shell.connected ? "Verbindung unterbrochen" : shell.ended ? "Training beendet"
                               : shell.live.seconds > 0 ? "Pause" : "Bereit"
                         color: Style.text
                         wrapMode: Text.WordWrap
                         font { family: Style.numberFont; pixelSize: 26 }
                     }
                     Text {
-                        objectName: "cardText"
+                        objectName: "cardDevices"
                         width: parent.width
-                        text: !shell.connected ? "Die Suche läuft. Schalte den Trainer ein und tritt kurz an."
-                              : (shell.live.simulated ? "Simulierter Trainer" : "Trainer verbunden")
+                        text: shell.live === null ? "" : !shell.connected ? "Mobeatz verbindet sich wieder mit " + (shell.live.trainerName || "dem Trainer") + "."
+                              : (shell.live.simulated ? "Simulierter Trainer"
+                                 : (shell.live.trainerName || "Trainer") + " · " + (shell.live.pulseSource ? "Puls: " + shell.live.pulseSource : "Kein Puls"))
                                 + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : "")
                         color: Style.dimText
                         wrapMode: Text.WordWrap
@@ -148,9 +164,15 @@ Item {
                     FrameButton {
                         objectName: "simulationButton"
                         width: parent.width
-                        visible: !shell.training || (shell.connected && shell.live.simulated && (shell.ended || shell.live.seconds === 0))
-                        text: shell.connected ? "Simulation beenden" : "Training simulieren"
-                        onClicked: shell.connected ? shell.endSimulation() : shell.app.startSimulation()
+                        visible: shell.connected && shell.live.simulated && (shell.ended || shell.live.seconds === 0)
+                        text: "Simulation beenden"
+                        onClicked: shell.endSimulation()
+                    }
+                    FrameButton {
+                        objectName: "cardDevicesButton"
+                        width: parent.width
+                        text: "Trainer und Pulsgurt"
+                        onClicked: shell.devicesOpen = true
                     }
                     FrameButton {
                         objectName: "classicButton"
@@ -162,11 +184,34 @@ Item {
                 }
             }
         }
+
+        Loader {
+            objectName: "devicesLoader"
+            anchors.fill: parent
+            active: shell.choosing && shell.app !== null
+            sourceComponent: DevicesPage {
+                objectName: "devicesPage"
+                devices: shell.app.devices
+                connected: shell.connected
+                simulated: shell.connected && shell.live.simulated
+                canClose: shell.training
+                beltsOffered: {
+                    shell.app.functions.list // again when it changes
+                    return shell.app.functions.isMetricVisible("heart")
+                }
+                insetLeft: shell.insetLeft; insetRight: shell.insetRight
+                insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                onCloseRequested: shell.devicesOpen = false
+                onSimulationRequested: shell.app.startSimulation()
+                onClassicRequested: shell.classic = true
+                onMenuRequested: shell.openPage("MainMenu.qml")
+            }
+        }
     }
 
     FrameButton {
         objectName: "menuButton"
-        visible: !shell.classic && !shell.running && (shell.connected || !shell.training || shell.menuOpen)
+        visible: !shell.classic && !shell.choosing && !shell.running && (shell.connected || shell.menuOpen) // the page of the devices has its own
         anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
         text: "Menü"
         onClicked: shell.openPage("MainMenu.qml")

@@ -4,6 +4,7 @@
 #include "homeform.h"
 #include "qzsettings.h"
 
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QQmlEngine>
 #include <QSettings>
@@ -17,8 +18,10 @@ namespace {
 const QString simulating = QStringLiteral("mobeatz/simulating");
 } // namespace
 
-MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m_manager(manager) {
+MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
+    : QObject(parent), m_manager(manager), m_devices(manager) {
     QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_devices, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
@@ -43,7 +46,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
         bluetoothdevice *device = m_manager->device();
         resistance()->update(device, m_clock.elapsed());
         followProgram();
-        m_live.update(device);
+        m_live.update(device, m_manager->heartRateDevice());
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>());
@@ -58,6 +61,15 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     HeartZones::current().applyToQz();
     m_functions.enforce(); // before homeform starts the services
     m_timer.start(200);
+
+    connect(&m_devicesTimer, &QTimer::timeout, this, [this] {
+        m_devices.update(m_manager->device(), QDateTime::currentMSecsSinceEpoch());
+    });
+    m_devicesTimer.start(1000);
+    connect(&m_devices, &DeviceSelection::trainerWanted, this, [this] {
+        if (QSettings().value(simulating).toBool())
+            stopSimulation();
+    });
 
     connect(&m_live, &LiveState::statusChanged, this, &MobeatzApp::keepScreenOn);
 
@@ -79,6 +91,7 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
 }
 
 void MobeatzApp::startSimulation() {
+    m_devices.releaseTrainer(); // else it would be connected besides the simulator
     QSettings settings;
     settings.setValue(simulating, true);
     settings.setValue(QZSettings::fakedevice_elliptical, true);

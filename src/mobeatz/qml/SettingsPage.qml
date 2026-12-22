@@ -6,7 +6,7 @@ import "."
 // on its page in QZ
 MobeatzPage {
     id: page
-    objectName: "settingsPage"
+    objectName: "mobeatzSettingsPage"
     title: "Einstellungen"
     property string openSection: ""
     property alias query: searchField.text
@@ -103,6 +103,13 @@ MobeatzPage {
             text: "Geräte und Funktionen wählen"
             fill: Style.card; ink: Style.text
             onClicked: page.pageRequested("WizardPage.qml")
+        }
+        FrameButton {
+            objectName: "rawRecordingsButton"
+            width: top.cellWidth
+            text: "Rohdaten"
+            fill: Style.card; ink: Style.text
+            onClicked: page.pageRequested("RawRecordings.qml")
         }
     }
 

@@ -8,6 +8,8 @@
         <file>qml/Choice.qml</file>
         <file>qml/CoreView.qml</file>
         <file>qml/CorrectionPage.qml</file>
+        <file>qml/DeviceRow.qml</file>
+        <file>qml/DevicesPage.qml</file>
         <file>qml/EvaluationPage.qml</file>
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
