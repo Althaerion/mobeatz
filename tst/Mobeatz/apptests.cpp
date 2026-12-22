@@ -9,6 +9,7 @@
 #include "trainingfiles.h"
 #include "trainingstore.h"
 
+#include <QElapsedTimer>
 #include <QDir>
 #include <QProcess>
 #include <QQmlApplicationEngine>
@@ -525,11 +526,14 @@ TEST(MobeatzAppTest, ASimulationAndTheTrainerAfterItAreTwoTrainings) {
     EXPECT_EQ(0, app.live()->seconds());
     packet = QByteArray::fromHex("880100" "2003" "7800" "7800" "0c00" "9600" "0000"); // 8 km/h, 60 rpm, level 12, 150 W
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 4; }, 8000));
+    QElapsedTimer pause; // a busy computer makes it longer than the test waits
+    pause.start();
     press("pauseButton");
     ASSERT_TRUE(paused(true));
     QTest::qWait(3000);
     press("startButton");
     ASSERT_TRUE(paused(false));
+    const double pauseSeconds = pause.elapsed() / 1000.0;
     QTest::qWait(2000);
     Access::breakConnection(*trainer);
     QTest::qWait(4000);
@@ -553,7 +557,7 @@ TEST(MobeatzAppTest, ASimulationAndTheTrainerAfterItAreTwoTrainings) {
     EXPECT_FALSE(std::isnan(training.power.constLast()));
     ASSERT_EQ(1, info.pauses.size());
     EXPECT_NEAR(5, info.pauses.at(0).second, 1);
-    EXPECT_NEAR(3, info.pauses.at(0).duration, 1);
+    EXPECT_NEAR(pauseSeconds, info.pauses.at(0).duration, 1.5);
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
