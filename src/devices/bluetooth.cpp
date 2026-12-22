@@ -3,6 +3,7 @@
 #include "homeform.h"
 #include <QOperatingSystemVersion>
 #include "mobeatz/appfunctions.h"
+#include "mobeatz/trainerdriver.h"
 #include "mywhooshlink.h"
 #include <QBluetoothLocalDevice>
 #include <QRegularExpression>
@@ -1333,6 +1334,26 @@ void bluetooth::deviceDiscovered(const QBluetoothDeviceInfo &device) {
 
             if (!mobeatzGate.allowsTrainer(b))
                 continue;
+
+            // Mobeatz: the user has chosen the elliptical driver for this trainer, whatever its name says
+            if (mobeatzGate.closed && TrainerDriver::isCrossTrainer(b.address())) {
+                if (!this->device()) {
+                    this->setLastBluetoothDevice(b);
+                    this->stopDiscovery();
+                    ypooElliptical =
+                        new ypooelliptical(noWriteResistance, noHeartService, bikeResistanceOffset, bikeResistanceGain);
+                    ypooElliptical->setProperty(TrainerDriver::chosenProperty, true);
+                    emit deviceConnected(b);
+                    connect(ypooElliptical, &bluetoothdevice::connectedAndDiscovered, this,
+                            &bluetooth::connectedAndDiscovered);
+                    connect(ypooElliptical, &ypooelliptical::debug, this, &bluetooth::debug);
+                    ypooElliptical->deviceDiscovered(b);
+                    if (this->discoveryAgent && !this->discoveryAgent->isActive())
+                        emit searchingStop();
+                    this->signalBluetoothDeviceConnected(ypooElliptical);
+                }
+                continue;
+            }
 
             bool filter = true;
             if (!mobeatzGate.closed && !effectiveFilterDevice.isEmpty() && !effectiveFilterDevice.startsWith(QStringLiteral("Disabled"))) {

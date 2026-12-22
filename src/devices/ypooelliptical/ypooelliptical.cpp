@@ -1,5 +1,6 @@
 #include "ypooelliptical.h"
 #include "devices/ftmsbike/ftmsbike.h"
+#include "mobeatz/trainerdriver.h"
 #include "virtualdevices/virtualtreadmill.h"
 #include <QBluetoothLocalDevice>
 #include <QDateTime>
@@ -1191,7 +1192,10 @@ void ypooelliptical::deviceDiscovered(const QBluetoothDeviceInfo &device) {
     {
         bluetoothDevice = device;
         evaluation.enable();
-        if(device.name().toUpper().startsWith(QStringLiteral("SCH_590E"))) {
+        if (property(TrainerDriver::chosenProperty).toBool()) {
+            MX_AS = true;
+            qDebug() << "chosen by the user, treated like MX_AS";
+        } else if(device.name().toUpper().startsWith(QStringLiteral("SCH_590E"))) {
             SCH_590E = true;
             qDebug() << "SCH_590E workaround ON!";
         } else if(device.name().toUpper().startsWith(QStringLiteral("SCH411/510E"))) {
