@@ -8,6 +8,7 @@ Item {
     id: over
     property QtObject trainings // TrainingStore
     property bool running: false // a training runs
+    property bool asksForEntries: true // after a training
     property real insetLeft: 0
     property real insetRight: 0
     property real insetTop: 0
@@ -31,12 +32,25 @@ Item {
         importOpen = false
         if (trainings && !trainings.importer.running && !trainings.importer.copying) trainings.importer.close()
     }
+    // The back button of Android, see MobeatzShell.goBack(). The question after a crash needs an answer and stays
+    readonly property bool canGoBack: recovery.active || editedId !== "" || correctingId !== "" || importOpen
+                                      || shownId !== "" || listOpen
+    function goBack() {
+        if (recovery.active) return
+        if (deleting) deleting = false
+        else if (editedId !== "") editedId = ""
+        else if (correctingId !== "") correctingId = ""
+        else if (importOpen) closeImport()
+        else if (shownId !== "") shownId = ""
+        else listOpen = false
+    }
+    }
     function detailsOf(id) { return revision >= 0 && trainings && id !== "" ? trainings.details(id) : ({}) }
 
     Connections {
         target: over.trainings
         function onChanged() { over.revision++ }
-        function onFinished(id) { over.editedIsNew = true; over.editedId = id }
+        function onFinished(id) { if (over.asksForEntries) { over.editedIsNew = true; over.editedId = id } }
     }
 
     Loader {
@@ -128,6 +142,7 @@ Item {
         }
     }
     Loader {
+        id: recovery
         anchors.fill: parent
         active: !over.running && over.editedId === "" && over.trainings !== null && over.trainings.recoverable.title !== undefined
         sourceComponent: Question {

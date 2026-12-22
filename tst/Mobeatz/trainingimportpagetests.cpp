@@ -126,6 +126,25 @@ TEST_F(MobeatzImportPageTest, ShowsAndUndoesTheExclusionFromComparisons) {
     EXPECT_FALSE(page["excludedNote"]->isVisible());
 }
 
+TEST_F(MobeatzImportPageTest, ClosesItsPagesWithTheBackButton) {
+    const QString id = doubled();
+    Page page("TrainingsLayer.qml", open(), portrait);
+    const auto back = [&page] {
+        QMetaObject::invokeMethod(page.item.data(), "goBack");
+        QTest::qWait(50);
+    };
+    tap(page, "importButton");
+    back();
+    EXPECT_FALSE(page["importPage"]);
+    EXPECT_TRUE(page["trainingsPage"]);
+
+    page.item->setProperty("shownId", id);
+    tap(page, "correctButton");
+    back();
+    EXPECT_FALSE(page["correctionPage"]);
+    EXPECT_TRUE(page["trainingPage"]);
+}
+
 TEST_F(MobeatzImportPageTest, TakesScreenshots) {
     const QString id = doubled();
     ASSERT_TRUE(store->correct(id, 0.5, 1));

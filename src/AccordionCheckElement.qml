@@ -12,6 +12,8 @@ ColumnLayout {
     property string linkedBoolSetting: "example_setting"
     property bool isOpen: false
     property string title: ""
+    // Mobeatz: not for a function that is off
+    visible: typeof mobeatz === "undefined" || mobeatz.settings.showsSetting(linkedBoolSetting)
     // A note under the element (what the setting does); empty - none
     property string description: ""
     // Modern look: the element as a card of its own (the tile page: one card per tile). Off for

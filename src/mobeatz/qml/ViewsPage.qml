@@ -6,6 +6,7 @@ import "."
 Rectangle {
     id: page
     objectName: "viewsPage"
+    property QtObject app // MobeatzApp, as every page of the menu
     property real insetLeft: 0
     property real insetRight: 0
     property real insetTop: 0
