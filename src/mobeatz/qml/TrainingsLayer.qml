@@ -44,7 +44,6 @@ Item {
         else if (shownId !== "") shownId = ""
         else listOpen = false
     }
-    }
     function detailsOf(id) { return revision >= 0 && trainings && id !== "" ? trainings.details(id) : ({}) }
 
     Connections {
