@@ -118,3 +118,15 @@ TEST(MobeatzProgressTest, SaysNothingAboutAFewDays) {
     close.last().date = firstDay.addDays(9);
     EXPECT_EQ("Effizienz +6 % in 9 Tagen", statement("Effizienz", trend(close)).toStdString());
 }
+
+TEST(MobeatzProgressTest, KeepsStandardtestsOfOtherConditionsApart) {
+    const Entry test = entry("test", 30, 3, "standardtest-12 begin=0 from=300 to=1500");
+    EXPECT_TRUE(comparable(test, entry("test", 30, 4, "standardtest-12 begin=1 from=301 to=1501")));
+    EXPECT_FALSE(comparable(test, entry("test", 30, 3, "standardtest-10 begin=0 from=300 to=1500")));
+    EXPECT_FALSE(comparable(test, entry("test", 30, 3, "standardtest-12 begin=0 from=300 to=1100"))) << "stopped early";
+    EXPECT_FALSE(comparable(test, entry("test", 30, 3)));
+    EXPECT_FALSE(comparable(entry("test", 30, 3), test));
+    Entry corrected = test;
+    corrected.info.powerFactor = 0.5;
+    EXPECT_FALSE(comparable(test, corrected));
+}
