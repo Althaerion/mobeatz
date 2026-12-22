@@ -8,6 +8,11 @@
 #include <QTimer>
 #include <cmath>
 
+struct EarlierTrainings::Job {
+    TrainingInfo info;
+    QString path;
+};
+
 EarlierTrainings::~EarlierTrainings() {
     if (m_thread) {
         m_thread->requestInterruption();
@@ -54,23 +59,49 @@ void EarlierTrainings::updateSoon() {
 void EarlierTrainings::update() {
     if (!m_open || m_thread)
         return; // looks again when the thread is done
-    struct Job {
-        TrainingInfo info;
-        QString path;
-    };
+    const QVector<Job> jobs = publish();
+    if (!jobs.isEmpty()) {
+        m_thread = QThread::create([this, jobs] {
+            for (const Job &job : jobs) {
+                if (QThread::currentThread()->isInterruptionRequested())
+                    return;
+                const Training training = TrainingStore::read(job.info, job.path);
+                Course course;
+                course.seconds = job.info.seconds;
+                course.step = qMax(1, (training.power.size() + points - 1) / points);
+                for (const QVariant &watts : Training::condensed(training.power, course.step, true))
+                    course.power.append(watts.toDouble());
+                QMetaObject::invokeMethod(this, [this, course, id = job.info.id] {
+                    m_known.insert(id, course);
+                    publish();
+                    emit changed();
+                }, Qt::QueuedConnection);
+            }
+        });
+        connect(m_thread, &QThread::finished, this, [this] {
+            m_thread->deleteLater();
+            m_thread = nullptr;
+            update(); // what has changed in the meantime
+        });
+        m_thread->start(QThread::LowPriority);
+    }
+    emit changed();
+}
+
+QVector<EarlierTrainings::Job> EarlierTrainings::publish() {
     QVector<Job> jobs;
     QHash<QString, Course> known;
-    QVariantList courses;
+    m_courses.clear();
+    m_count = 0;
     double efficiency = 0;
-    int count = 0, withEfficiency = 0;
+    int withEfficiency = 0;
     const bool on = m_store && AppFunctions::isOn(QStringLiteral("history"));
     for (TrainingInfo &info : on ? m_store->all() : QList<TrainingInfo>()) { // the newest first
         if (!Progress::counts(info) || info.id == m_today)
             continue;
-        if (++count > maximumCount) {
-            count = maximumCount;
+        if (m_count == maximumCount)
             break;
-        }
+        m_count++;
         if (info.efficiency() > 0 && std::isfinite(info.efficiency())) {
             efficiency += info.efficiency();
             withEfficiency++;
@@ -86,36 +117,12 @@ void EarlierTrainings::update() {
         for (const double watts : course.power)
             power.append(watts * info.powerFactor);
         if (!power.isEmpty())
-            courses.prepend(QVariantMap{{QStringLiteral("id"), info.id},
-                                        {QStringLiteral("seconds"), info.seconds},
-                                        {QStringLiteral("step"), course.step},
-                                        {QStringLiteral("power"), power}});
+            m_courses.prepend(QVariantMap{{QStringLiteral("id"), info.id},
+                                          {QStringLiteral("seconds"), info.seconds},
+                                          {QStringLiteral("step"), course.step},
+                                          {QStringLiteral("power"), power}});
     }
     m_known = known;
-    m_courses = courses;
-    m_count = count;
     m_efficiency = withEfficiency ? efficiency / withEfficiency : qQNaN();
-    if (!jobs.isEmpty()) {
-        m_thread = QThread::create([this, jobs] {
-            for (const Job &job : jobs) {
-                if (QThread::currentThread()->isInterruptionRequested())
-                    return;
-                const Training training = TrainingStore::read(job.info, job.path);
-                Course course;
-                course.seconds = job.info.seconds;
-                course.step = qMax(1, (training.power.size() + points - 1) / points);
-                for (const QVariant &watts : Training::condensed(training.power, course.step, true))
-                    course.power.append(watts.toDouble());
-                QMetaObject::invokeMethod(this, [this, course, id = job.info.id] { m_known.insert(id, course); },
-                                          Qt::QueuedConnection);
-            }
-        });
-        connect(m_thread, &QThread::finished, this, [this] {
-            m_thread->deleteLater();
-            m_thread = nullptr;
-            update();
-        });
-        m_thread->start(QThread::LowPriority);
-    }
-    emit changed();
+    return jobs;
 }

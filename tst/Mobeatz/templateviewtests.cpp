@@ -190,7 +190,7 @@ TEST_F(MobeatzTemplateViewTest, KeepsTheButtonsApart) {
     load({{4, {section(300, PlanSection::Resistance, 6)}}});
     begin();
     run(400);
-    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core"}) {
+    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map"}) {
         show(view);
         for (const QSize &size : {landscape, portrait, QSize(788, 427), QSize(427, 840)}) {
             Page page("LiveFrame.qml", properties(), size);

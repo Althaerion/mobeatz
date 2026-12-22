@@ -123,7 +123,9 @@ TEST_F(MobeatzPulseControlViewTest, StandsBesideEveryViewAndCoversNothing) {
     const QList<QPair<const char *, QVector<const char *>>> views{
         {"landscape", {"fieldTime", "fieldMain", "field0", "field1", "field2", "sun"}},
         {"orbit", {"fieldTime", "field0", "field1", "field2", "field3", "orbit"}},
+        {"mountains", {"fieldTime", "field0", "field1", "field2", "field3", "field4", "mark"}},
         {"ladder", {"fieldTime", "field0", "field1", "field2", "field3"}},
+        {"map", {"fieldTime", "field0", "field1", "field2", "field3", "field4", "plot"}},
         {"poster", {"fieldTime", "field0", "field1", "field2", "field3"}},
         {"core", {"fieldTime", "field0", "field1", "field2", "field3"}}};
     for (const auto &view : views) {
@@ -138,7 +140,8 @@ TEST_F(MobeatzPulseControlViewTest, StandsBesideEveryViewAndCoversNothing) {
             EXPECT_TRUE(bar.contains(box(shell, "pulseControlLast"))) << view.first;
             EXPECT_FALSE(box(shell, "pulseControlLast").intersects(box(shell, "pulseControlButton")));
             QVector<const char *> parts = view.second;
-            parts.append("controls");
+            if (qstrcmp(view.first, "map") != 0) // stands beside the badge, within the box around the buttons
+                parts.append("controls");
             for (int i = 0; i < parts.size(); i++) {
                 ASSERT_TRUE(shell[parts.at(i)]) << view.first << " " << parts.at(i);
                 const QRectF part = box(shell, parts.at(i));
@@ -162,7 +165,7 @@ TEST_F(MobeatzPulseControlViewTest, IsPictured) {
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-seite"), page));
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aus"), properties));
     ASSERT_TRUE(control.start());
-    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core"}) {
+    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
         settings.qsettings.sync();
         EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aktiv-") + QLatin1String(view), properties));

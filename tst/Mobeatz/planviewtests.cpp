@@ -76,7 +76,7 @@ TEST_F(MobeatzPlanViewTest, EveryOtherViewShowsTheRemainingTimeAndTheTargets) {
     loadIntervals();
     begin();
     run(400);
-    for (const char *id : {"orbit", "ladder", "poster", "core"}) {
+    for (const char *id : {"orbit", "ladder", "poster", "core", "mountains", "map"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(id));
         settings.qsettings.sync();
         for (const QSize &size : {landscape, portrait}) {

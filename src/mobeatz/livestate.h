@@ -80,6 +80,9 @@ class LiveState : public QObject {
     Q_INVOKABLE QVariantList series(const QString &metric, double from, double to, int maximumPoints) const;
     Q_INVOKABLE double highest(const QString &metric) const { return m_history.highest(metric); }
 
+    /** Average efficiency in W per bpm since the start, NaN without values. */
+    Q_INVOKABLE double averageEfficiency() const { return m_history.averageEfficiency(m_history.seconds()); }
+
     /** Reads the device, null without one. Called some times a second by MobeatzApp. belt: the one that is connected
      * besides the trainer, or null. */
     void update(bluetoothdevice *device, bluetoothdevice *belt = nullptr);

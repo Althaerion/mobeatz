@@ -17,7 +17,7 @@ class TrainingStore;
  */
 class EarlierTrainings : public QObject {
     Q_OBJECT
-    /** The oldest first: id, seconds, step (seconds from one value to the next), power (W, NaN is missing). */
+    /** The oldest first, while loading the newest ones are there already: id, seconds, step (seconds from one value to the next), power (W, NaN is missing). */
     Q_PROPERTY(QVariantList courses READ courses NOTIFY changed)
     /** Files are being read, the courses are not complete. */
     Q_PROPERTY(bool loading READ loading NOTIFY changed)
@@ -55,7 +55,10 @@ class EarlierTrainings : public QObject {
         int step = 1;
         QVector<double> power; // without the correction, empty if the file cannot be read
     };
+    struct Job;
     void updateSoon();
+    /** What is known by now. Returns the files that have to be read, the newest first. */
+    QVector<Job> publish();
 
     const LiveState &m_live;
     QPointer<TrainingStore> m_store;

@@ -44,6 +44,15 @@ class MobeatzEarlierTrainingsTest : public testing::Test {
             ids.append(course.toMap()["id"].toString());
         return ids;
     }
+    /** Notes after every change how many courses there are, and the first of all. */
+    void connect(EarlierTrainings &all, QStringList &grown, QString &first) {
+        QObject::connect(&all, &EarlierTrainings::changed, &spy, [&, this] {
+            grown.append(QString::number(ids().size()));
+            if (first.isEmpty() && !ids().isEmpty())
+                first = ids().first();
+        });
+    }
+    QObject spy;
     static double power(const QVariant &course) { return course.toMap()["power"].toList().value(5).toDouble(); }
 };
 
@@ -124,7 +133,13 @@ TEST_F(MobeatzEarlierTrainingsTest, AreReadBesideTheTraining) {
     clock.start();
     earlier.open();
     const qint64 opened = clock.elapsed();
+    QStringList grown;
+    QString first;
+    connect(earlier, grown, first);
     ASSERT_TRUE(QTest::qWaitFor([&] { return !earlier.loading(); }, 60000));
+    // The newest came first, so that the ridges in front are soon there
+    ASSERT_GE(grown.size(), 18);
+    EXPECT_EQ(ids().last(), first);
     std::cout << "18 trainings of an hour: open " << opened << " ms, read after " << clock.elapsed() << " ms" << std::endl;
     EXPECT_LT(opened, 200);
     EXPECT_LE(earlier.courses().first().toMap()["power"].toList().size(), 200);
