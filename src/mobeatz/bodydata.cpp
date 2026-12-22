@@ -32,7 +32,7 @@ QString shown(const QString &key) {
     const QSettings settings;
     const Value value = valueOf(key);
     const double number = settings.value(key).toDouble();
-    if (!settings.contains(key) || !(number >= value.from && number <= value.to) ||
+    if (!settings.contains(key) || !BodyData::isPlausible(key, number) ||
         (!differ(number, value.standard) && !settings.contains(changedAt(key)) && !settings.contains(confirmedAt(key))))
         return QString();
     QString text = QString::number(number, 'f', value.decimals);
@@ -183,4 +183,27 @@ void BodyData::forgetTimes(const QString &key) {
     QSettings settings;
     for (const QString &name : {seen(key), changedAt(key), confirmedAt(key)})
         settings.remove(name);
+}
+
+double BodyData::number(const QString &key) { return shown(key).isEmpty() ? NAN : QSettings().value(key).toDouble(); }
+
+qint64 BodyData::changedTime(const QString &key) { return time(changedAt(key)); }
+
+bool BodyData::isPlausible(const QString &key, double number) {
+    const Value value = valueOf(key);
+    return number >= value.from && number <= value.to;
+}
+
+bool BodyData::isSame(const QString &key, double a, double b) {
+    return std::abs(a - b) <= 0.5 * std::pow(10, -valueOf(key).decimals) + 0.001;
+}
+
+// All at once: a new value alone would be a change of now for update()
+void BodyData::adopt(const QString &key, double number, qint64 time) {
+    QSettings settings;
+    if (!isSame(key, this->number(key), number))
+        settings.setValue(key, QString::number(number, 'f', valueOf(key).decimals).toDouble());
+    settings.setValue(seen(key), settings.value(key));
+    settings.setValue(changedAt(key), double(time));
+    emit changed();
 }

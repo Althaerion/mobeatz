@@ -91,6 +91,7 @@ void HealthConnect::start() {
 
 void HealthConnect::refresh() { askAndroid("refresh"); }
 void HealthConnect::requestPermissions() { askAndroid("requestByPerson"); }
+void HealthConnect::requestBodyPermissions() {}
 void HealthConnect::openSettings() { askAndroid("openSettings"); }
 
 bool HealthConnect::send(const QString &id) {
@@ -136,7 +137,7 @@ void HealthConnect::sendNext() {
         QTimer::singleShot(0, this, &HealthConnect::sendNext);
 }
 
-void HealthConnect::onStatus(const QString &status, const QStringList &missing) {
+void HealthConnect::onStatus(const QString &status, const QStringList &missing, const QStringList &) {
     QSettings settings;
     bool granted = false; // less is missing than before
     if (status == ready || status == missingPermissions) {
@@ -208,6 +209,28 @@ void HealthConnect::transfer(const QString &id, const QByteArray &training) {
 #else
     Q_UNUSED(id)
     Q_UNUSED(training)
+#endif
+}
+
+void HealthConnect::readBody() {
+#ifdef Q_OS_ANDROID
+    QAndroidJniObject::callStaticMethod<void>(javaClass, "readBody", "(Landroid/content/Context;)V",
+                                              QtAndroid::androidContext().object());
+    clearException();
+#else
+    emit bodyRead(QJsonObject());
+#endif
+}
+
+void HealthConnect::writeBody(const QJsonObject &entry) {
+#ifdef Q_OS_ANDROID
+    const QAndroidJniObject json =
+        QAndroidJniObject::fromString(QString::fromUtf8(QJsonDocument(entry).toJson(QJsonDocument::Compact)));
+    QAndroidJniObject::callStaticMethod<void>(javaClass, "writeBody", "(Landroid/content/Context;Ljava/lang/String;)V",
+                                              QtAndroid::androidContext().object(), json.object<jstring>());
+    clearException();
+#else
+    Q_UNUSED(entry)
 #endif
 }
 

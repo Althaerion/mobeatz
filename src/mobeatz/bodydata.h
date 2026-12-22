@@ -47,6 +47,17 @@ class BodyData : public QObject {
 
     /** Notices what the pages and profiles of QZ have changed. */
     void update();
+
+    // For BodySync. key: QZSettings::weight or height
+    /** What is entered, in kilograms or centimeters. NaN if it is missing. */
+    static double number(const QString &key);
+    static qint64 changedTime(const QString &key);
+    static bool isPlausible(const QString &key, double number);
+    /** Apart from what gets lost when an app rounds. */
+    static bool isSame(const QString &key, double a, double b);
+    /** A value that another app has got at this time. */
+    void adopt(const QString &key, double number, qint64 time);
+
     /** Before a weight or height comes from elsewhere with its own times, or without any. */
     static void forgetTimes(const QString &key);
 
