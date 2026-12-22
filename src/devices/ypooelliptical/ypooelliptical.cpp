@@ -83,12 +83,13 @@ void ypooelliptical::forceInclination(double inclination) {
 void ypooelliptical::forceResistance(resistance_t requestResistance) {
 
     if (MX_AS) {
-        requestResistance = qBound(mxMinResistance, requestResistance, mxMaxResistance);
+        requestResistance = qBound(mxMinResistance, requestResistance, mxOneByte ? maxResistance() : mxMaxResistance);
         // Tenths in 16 bit: from level 26 on they do not fit into the one byte below (docs/specs/FTMS_v1.0.pdf)
         const uint16_t tenths = requestResistance * 10;
         uint8_t write[] = {FTMS_SET_TARGET_RESISTANCE_LEVEL, static_cast<uint8_t>(tenths & 0xFF),
                            static_cast<uint8_t>(tenths >> 8)};
-        writeCharacteristic(&gattFTMSWriteCharControlPointId, gattFTMSService, write, sizeof(write),
+        mxAwaitingAnswer = requestResistance;
+        writeCharacteristic(&gattFTMSWriteCharControlPointId, gattFTMSService, write, mxOneByte ? 2 : sizeof(write),
                             QStringLiteral("forceResistance ") + QString::number(requestResistance));
     } else if(E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || FTMS || SOLE_E25 || TRUE_ELLIPTICAL) {
         uint8_t write[] = {FTMS_SET_TARGET_RESISTANCE_LEVEL, 0x00};
@@ -118,6 +119,24 @@ void ypooelliptical::forceResistance(resistance_t requestResistance) {
 
         // this bike doesn't send resistance, so I have to use the value forced
         Resistance = requestResistance;
+    }
+}
+
+// The answer of an MX_AS trainer to its last resistance command
+void ypooelliptical::resistanceAnswered(bool accepted) {
+    const resistance_t level = mxAwaitingAnswer;
+    mxAwaitingAnswer = -1;
+    if (level == -1 || mxFormatSettled)
+        return;
+    if (accepted) {
+        mxFormatSettled = true;
+    } else if (mxOneByte) {
+        mxOneByte = false;
+        mxFormatSettled = true;
+    } else if (level <= mxOneByteMaxResistance) {
+        emit debug(QStringLiteral("16 bit resistance refused, trying one byte"));
+        mxOneByte = true;
+        mxRepeatResistance = level;
     }
 }
 
@@ -205,6 +224,9 @@ void ypooelliptical::update() {
                 counterPoll = 0;
         }
 
+        if (requestResistance == -1)
+            requestResistance = mxRepeatResistance;
+        mxRepeatResistance = -1;
         if (requestResistance != -1) {
             if (requestResistance > max_resistance) {
                 requestResistance = max_resistance;
@@ -331,6 +353,13 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
             mxMinResistance = minimum;
             mxMaxResistance = maximum;
         }
+        return;
+    }
+
+    // Fitness Machine Control Point: response code, the command it answers, result (1 = success)
+    if (MX_AS && uuid == QBluetoothUuid((quint16)0x2AD9)) {
+        if (newvalue.length() >= 3 && newvalue.startsWith(QByteArrayLiteral("\x80\x04")))
+            resistanceAnswered(newvalue.at(2) == 1);
         return;
     }
 
@@ -1286,6 +1315,10 @@ uint16_t ypooelliptical::watts() {
 
 void ypooelliptical::controllerStateChanged(QLowEnergyController::ControllerState state) {
     qDebug() << QStringLiteral("controllerStateChanged") << state;
+    if (state == QLowEnergyController::UnconnectedState) {
+        mxOneByte = mxFormatSettled = false;
+        mxAwaitingAnswer = mxRepeatResistance = -1;
+    }
     if (state == QLowEnergyController::UnconnectedState && m_control) {
         qDebug() << QStringLiteral("trying to connect back again...");
         initDone = false;
@@ -1295,7 +1328,8 @@ void ypooelliptical::controllerStateChanged(QLowEnergyController::ControllerStat
 
 double ypooelliptical::minStepInclination() { return 1.0; }
 resistance_t ypooelliptical::maxResistance() {
-    return MX_AS ? qMin<resistance_t>(mxMaxResistance, max_resistance) : elliptical::maxResistance();
+    return MX_AS ? qMin<resistance_t>(mxMaxResistance, mxOneByte ? mxOneByteMaxResistance : max_resistance)
+                 : elliptical::maxResistance();
 }
 bool ypooelliptical::inclinationAvailableByHardware() {
     return E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || MX_AS || FTMS || SOLE_E25;
