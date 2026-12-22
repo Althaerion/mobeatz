@@ -33,6 +33,13 @@ LiveView {
         anchors.fill: parent
         color: view.paper
     }
+    Rectangle { // how much of the section is over
+        objectName: "sectionProgress"
+        visible: view.inPlan
+        width: view.inPlan ? parent.width * view.live.plan.progress : 0
+        height: parent.height
+        color: "#11000000" // darker takes the texts below a contrast of 4.5 on red
+    }
 
     HeartBeat {
         id: heartBeat
@@ -90,10 +97,10 @@ LiveView {
     }
 
     // ---- Display fields
-    MetricField { // time left of the section, as soon as there is a target
+    MetricField { // time left of the section, without a plan the time of the training
         id: time
         objectName: "fieldTime"
-        host: view; name: "time"; standard: "elapsed"
+        host: view; name: "time"; standard: view.timeMetric; standardText: view.timeText
         x: view.landscape ? view.columnX : zoneName.x + zoneName.width + 12
         y: view.landscape ? Math.max(view.height * 0.23, zoneName.y + zoneName.height + 4) : zoneName.y
         // Landscape: left of the badge under the buttons, it is up to 170 wide

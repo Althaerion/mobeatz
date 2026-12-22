@@ -167,10 +167,10 @@ LiveView {
     readonly property real fieldSize: landscape ? height * 0.125 : 44
     readonly property real fieldWidth: landscape ? centerX - 1.45 * radius - marginLeft : (width - marginLeft - marginRight - 20) / 2
     readonly property real upperY: landscape ? Math.max(height * 0.1, controlsRoom + 6) : time.y + time.size + 24
-    MetricField { // time left of the section, as soon as there is a target
+    MetricField { // time left of the section, without a plan the time of the training
         id: time
         objectName: "fieldTime"
-        host: view; name: "time"; standard: "elapsed"
+        host: view; name: "time"; standard: view.timeMetric; standardText: view.timeText
         width: 170
         x: view.centerX - width / 2
         y: view.landscape ? view.marginTop : view.controlsRoom + 8

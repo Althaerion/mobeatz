@@ -204,7 +204,7 @@ LiveView {
     MetricField {
         id: time
         objectName: "fieldTime"
-        host: view; name: "time"; standard: "elapsed"
+        host: view; name: "time"; standard: view.timeMetric; standardText: view.timeText
         x: view.fieldsX
         y: view.landscape ? view.marginTop : orbit.y + orbit.height + 14
         width: view.landscape ? view.width - x - view.controlsWidth - 12 : view.fieldsWidth

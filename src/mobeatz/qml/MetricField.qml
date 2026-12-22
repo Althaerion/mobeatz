@@ -21,6 +21,7 @@ Item {
     readonly property bool selected: configuring && editor.selected === field
     property real size: 40 // of the digits
     property real labelSize: 15
+    property string standardText // instead of the name of the standard metric
     property string family: Style.numberFont
     property bool standardLabel: true // false: the standard metric needs no name here, all others show it
     property color ink: "#ffffff"
@@ -63,11 +64,11 @@ Item {
     Text {
         id: label
         objectName: "label"
-        visible: field.standardLabel || field.metricId !== field.standard
+        visible: field.standardLabel || field.standardText !== "" || field.metricId !== field.standard
         anchors.top: number.bottom
         width: parent.width
         horizontalAlignment: field.alignment
-        text: field.metric ? field.metric.label : ""
+        text: field.metricId === field.standard && field.standardText !== "" ? field.standardText : field.metric ? field.metric.label : ""
         color: field.labelInk
         fontSizeMode: Text.HorizontalFit
         minimumPixelSize: 11
