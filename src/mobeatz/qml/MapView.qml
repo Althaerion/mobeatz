@@ -54,7 +54,7 @@ LiveView {
     readonly property var bpmMarks: multiples(fromBpm, toBpm, stepOf(toBpm - fromBpm, Math.max(2, plot.height / 45), [10, 20, 50]))
     readonly property var efficiencies: {
         var from = fromWatts / toBpm, to = 2 * toWatts / (fromBpm + toBpm) // up to the middle of the right edge
-        return multiples(Math.max(from, 0.1), to, stepOf(to - from, 8, [0.1, 0.2, 0.5, 1, 2, 5, 10]))
+        return multiples(Math.max(from, 0.1), to, stepOf(to - from, 10, [0.1, 0.2, 0.5, 1, 2, 5, 10]))
     }
 
     // ---- Dots: x watts, y bpm, z from 0 (old) to 1 (now)
