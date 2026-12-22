@@ -2667,6 +2667,13 @@ void QZSettings::qDebugAllSettings(bool showDefaults) {
     }
 }
 
+QVariantMap QZSettings::defaults() {
+    QVariantMap defaults;
+    for (uint32_t i = 0; i < allSettingsCount; i++)
+        defaults.insert(allSettings[i][0].toString(), allSettings[i][1]);
+    return defaults;
+}
+
 void QZSettings::restoreAll() {
     qDebug() << QStringLiteral("RESTORING SETTINGS!");
     QSettings settings;

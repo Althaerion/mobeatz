@@ -118,6 +118,7 @@ class TrainingStore : public QObject {
     mutable Training m_previewed; // of preview(), until something changes
     /** The trainings of a query on the table trainings. */
     QList<TrainingInfo> read(QSqlQuery query) const;
+    friend class Backup;
     friend class TrainingImport;
     friend class TrainingComparison;
     friend class TrainingSummary;

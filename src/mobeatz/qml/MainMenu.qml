@@ -42,6 +42,15 @@ Rectangle {
             Column {
                 id: list
                 width: parent.width
+                FrameButton {
+                    objectName: "backupHint"
+                    readonly property int unsaved: menu.app && menu.app.backup ? menu.app.backup.unsaved : 0
+                    width: list.width
+                    visible: unsaved >= 3
+                    text: unsaved + " Trainings nicht gesichert"
+                    fill: "transparent"; ink: Style.accent
+                    onClicked: menu.pageRequested("BackupPage.qml")
+                }
                 Repeater {
                     model: menu.entries
                     FrameButton {

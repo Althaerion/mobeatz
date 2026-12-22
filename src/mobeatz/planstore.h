@@ -15,6 +15,7 @@ class PlanStore : public QObject {
     explicit PlanStore(const QString &folder = defaultFolder(), QObject *parent = nullptr);
     /** Documents/Mobeatz/Vorgaben. Programs of QZ (.xml) that are put there appear in the list. */
     static QString defaultFolder();
+    QString folder() const { return m_folder; }
 
     QVariantList plans() const;
     /** Also a Standardtest, which is not in the list. Without sections for an unknown id. */

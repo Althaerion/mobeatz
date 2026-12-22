@@ -104,6 +104,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
 void MobeatzApp::setTrainings(TrainingStore *trainings) {
     m_trainings = trainings;
     m_live.earlier()->setStore(trainings);
+    m_backup = new Backup(trainings, &m_plans, this);
+    QQmlEngine::setObjectOwnership(m_backup, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(trainings, QQmlEngine::CppOwnership);
     connect(trainings, &TrainingStore::finished, this, [this](const QString &id) {
         const QString plan = m_live.plan()->trainingId();

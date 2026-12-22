@@ -19,6 +19,7 @@
 #include "bluetooth.h"
 #include "devices/domyostreadmill/domyostreadmill.h"
 #include "homeform.h"
+#include "mobeatz/backup.h"
 #include "mobeatz/rawrecordingstore.h"
 #include "mainwindow.h"
 #include "mobeatz/healthconnect.h"
@@ -1595,6 +1596,7 @@ int main(int argc, char *argv[]) {
     app->setOrganizationDomain(QStringLiteral("robertoviola.cloud"));
     app->setApplicationName(QStringLiteral("qDomyos-Zwift"));
 
+    Backup::applySettings(); // Mobeatz: those of a restored Datensicherung, before anything reads them
     QSettings settings;
 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
