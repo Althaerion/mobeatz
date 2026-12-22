@@ -91,6 +91,9 @@ void ResistanceControl::expect(int level) {
 int ResistanceControl::reported() const {
     if (!m_device)
         return 0;
+    // Some drivers estimate a level from the power, or begin with a fixed one. That says nothing about the trainer
+    if (m_device->evaluation.enabled() && m_device->evaluation.resistance().source != Evaluation::Sent)
+        return 0;
     metric level = m_device->currentResistance();
     return level.updateSequence() > 0 ? qRound(level.value()) : 0;
 }

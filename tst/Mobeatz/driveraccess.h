@@ -19,7 +19,7 @@ class RecordingElliptical : public ypooelliptical {
 // defining it in a second file: the test program may contain only one.
 class TreadmillHeartRateTestAccess {
   public:
-    static void selectMatrix(ypooelliptical &device) { device.MX_AS = true; }
+    static void selectMatrix(ypooelliptical &device) { device.selectMatrix(); }
     // Every mode besides MX_AS in which forceResistance() sends the FTMS op code.
     static QList<bool ypooelliptical::*> otherFtmsModes() {
         return {&ypooelliptical::E35,       &ypooelliptical::SCH_590E,         &ypooelliptical::SCH_411_510E,
