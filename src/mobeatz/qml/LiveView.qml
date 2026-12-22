@@ -19,6 +19,7 @@ Item {
     // Room of the buttons of the frame in the top right corner, measured from the edges of the view
     readonly property real controlsWidth: frame ? frame.controlsWidth : 0
     readonly property real controlsHeight: frame ? frame.controlsHeight : 0
+    readonly property real upperControlsWidth: frame ? frame.upperControlsWidth : 0 // landscape: down to 48 below marginTop
     // The same with every button and the badge, whether they are visible or not: what lies below this never moves
     readonly property real controlsRoom: Math.max(8, frame ? frame.insetTop : 0) + (landscape ? 142 : 86)
 
@@ -27,6 +28,32 @@ Item {
     readonly property bool inPlan: live !== null && live.plan !== null && live.plan.started
     readonly property string timeMetric: inPlan ? "planRemaining" : "elapsed"
     readonly property string timeText: inPlan ? live.plan.target + ", dann " + live.plan.nextTarget : ""
+
+    // The earlier training that runs along (Vorlage), and what the fields of watts and efficiency say about it
+    readonly property QtObject templateTraining: live ? live.templateTraining : null
+    readonly property bool withTemplate: templateTraining !== null && templateTraining.active
+    readonly property string powerText: gapText("templateGap", function (gap) {
+        return gap === "0" ? "Watt wie die Vorlage" : "Watt, " + gap + " zur Vorlage"
+    })
+    readonly property string efficiencyText: gapText("templateEfficiency", function (gap) { return "Effizienz " + gap + " %" })
+    function gapText(id, write) {
+        var gap = live ? live.metric(id) : null
+        return gap && gap.offered && gap.available ? write(gap.text) : ""
+    }
+
+    // The pieces of a course (points of second and value) between its gaps, each point where place(second, value) puts it
+    function pieces(points, place) {
+        var all = [], piece = []
+        for (var i = 0; i <= points.length; i++) {
+            if (i < points.length && !isNaN(points[i].y)) {
+                piece.push(place(points[i].x, points[i].y))
+            } else { // a gap or the end
+                if (piece.length > 1) all.push(piece)
+                piece = []
+            }
+        }
+        return all
+    }
 
     // The second of the training shown now. Runs smoothly behind live.seconds and arrives with the next value
     property real shownSeconds: 0

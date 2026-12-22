@@ -32,7 +32,7 @@ LiveView {
     readonly property color groundColor: Style.mix(mountainColor, "#000000", 0.45)
 
     // ---- Layout: sky, sun and mountain above the ground, display fields on the ground
-    readonly property real nowX: width * 0.68
+    readonly property real nowX: landscape ? Math.min(width * 0.68, width - controlsWidth - haloRadius - 6) : width * 0.68
     readonly property real fieldSize: landscape ? Math.min(48, height * 0.11) : 36
     readonly property real groundHeight: fieldSize + 18 + marginBottom + 10
     readonly property real groundY: height - groundHeight
@@ -50,8 +50,14 @@ LiveView {
         var from = limits[0] - 15
         return sunLow + (sunHigh - sunLow) * Math.max(0, Math.min(1, (bpm - from) / (limits[5] - from)))
     }
-    function powerY(watts) { return groundY - Math.max(0, watts) / powerScale * height * 0.34 }
-    function stepY(level) { return groundY - Math.max(0, level) / resistanceScale * height * 0.13 }
+    // Portrait: the panel of the plan lies across the whole width, the ridges stay below it
+    readonly property real powerRoom: Math.min(height * 0.34, landscape || !planPanel.visible ? height
+                                               : groundY - planPanel.y - planPanel.height - 10)
+    function powerY(watts) { return groundY - Math.max(0, watts) / powerScale * powerRoom }
+    // Landscape: the coming sections stay below the panel
+    readonly property real stepRoom: Math.max(12, Math.min(height * 0.13, landscape && planPanel.visible
+                                                           ? groundY - planPanel.y - planPanel.height - 4 : height))
+    function stepY(level) { return groundY - Math.max(0, level) / resistanceScale * stepRoom }
 
     // ---- Curves
     // Horizontal scale in pixels per second: the time window lies left of the sun
@@ -59,21 +65,12 @@ LiveView {
     property int drawnSecond: 0
     property real drawnScale: 1
 
-    // Pieces of a course between gaps, in coordinates of the picture
-    function pieces(metric, y) {
+    // Pieces of a course between gaps, in coordinates of the picture. source: live or its template
+    function course(source, metric, until, y) {
         var from = timeWindow > 0 ? drawnSecond - timeWindow - 15 : 0
-        var points = live.series(metric, from, drawnSecond, 260)
-        var all = [], piece = []
-        for (var i = 0; i < points.length; i++) {
-            if (isNaN(points[i].y)) {
-                if (piece.length > 1) all.push(piece)
-                piece = []
-            } else {
-                piece.push(Qt.point(curves.overlap + nowX + (points[i].x - drawnSecond) * drawnScale, y(points[i].y)))
-            }
-        }
-        if (piece.length > 1) all.push(piece)
-        return all
+        return pieces(source.series(metric, from, until, 260), function (second, value) {
+            return Qt.point(curves.overlap + nowX + (second - drawnSecond) * drawnScale, y(value))
+        })
     }
     function closed(piece) {
         var bottom = height + 2
@@ -100,22 +97,33 @@ LiveView {
 
     function draw() {
         if (!live || width <= 0 || height <= 0) return
-        powerScale = Math.max(highestPower, live.highest("power"))
+        powerScale = Math.max(highestPower, live.highest("power"), withTemplate ? templateTraining.highest("power") : 0)
         resistanceScale = Math.max(highestResistance, live.highest("resistance"))
         drawnSecond = live.seconds
         drawnScale = scaleAt(drawnSecond)
-        ridge.paths = pieces("power", powerY).map(closed)
+        ridge.paths = course(live, "power", drawnSecond, powerY).map(closed)
         var steps = []
-        pieces("resistance", function (level) { return stepY(Math.round(level)) })
+        course(live, "resistance", drawnSecond, function (level) { return stepY(Math.round(level)) })
             .forEach(function (piece) { steps = steps.concat(blocks(piece)) })
         stairs.paths = steps
-        pulse.paths = pieces("heart", heartY)
+        pulse.paths = course(live, "heart", drawnSecond, heartY)
+        // The template is known beyond now, up to the right edge and a little more that comes in while the picture glides
+        var template = withTemplate ? course(templateTraining, "power", drawnSecond + (width - nowX) / drawnScale + 15, powerY) : []
+        templateRidge.paths = template.map(closed)
+        templatePath.paths = template
     }
     Connections {
         target: view.live
         function onSecondsChanged() { view.draw() }
         function onZoneLimitsChanged() { view.draw() }
     }
+    Connections {
+        target: view.templateTraining
+        function onChanged() { Qt.callLater(view.draw) }
+    }
+    onNowXChanged: Qt.callLater(draw)
+    onPowerRoomChanged: Qt.callLater(draw)
+    onStepRoomChanged: Qt.callLater(draw)
     onTimeWindowChanged: draw()
     onWidthChanged: Qt.callLater(draw)
     onHeightChanged: Qt.callLater(draw)
@@ -126,6 +134,41 @@ LiveView {
         gradient: Gradient {
             GradientStop { position: 0; color: view.topColor }
             GradientStop { position: 1; color: view.lowColor }
+        }
+    }
+
+    // Around a picture of the template. Its past lies under the own ridge or over it. What comes is only shown without
+    // a plan, whose sections are there
+    component TemplateArea: Item {
+        default property alias shapes: picture.data
+        readonly property real room: view.powerRoom + 2 // half the line at the highest power
+        readonly property bool ahead: view.live === null || !view.live.plan.active
+        visible: view.withTemplate
+        y: view.groundY - room
+        width: ahead ? view.width : view.nowX
+        height: room
+        clip: true
+        Item {
+            id: picture
+            x: -curves.overlap
+            y: -parent.y
+            width: view.width + curves.overlap
+            height: view.height
+            transform: [
+                Scale { origin.x: curves.width; xScale: view.scaleAt(view.shownSeconds) / view.drawnScale },
+                Translate { x: (view.drawnSecond - view.shownSeconds) * view.scaleAt(view.shownSeconds) }
+            ]
+        }
+    }
+    TemplateArea {
+        objectName: "templateArea"
+        Shape {
+            anchors.fill: parent
+            ShapePath {
+                fillColor: Style.mix("#f3e6c0", view.mountainColor, 0.38)
+                strokeWidth: -1
+                PathMultiline { id: templateRidge }
+            }
         }
     }
 
@@ -194,6 +237,22 @@ LiveView {
         }
     }
 
+    TemplateArea { // the line is over the own ridge, a weaker template would be hidden behind it
+        Shape {
+            objectName: "templateLine"
+            anchors.fill: parent
+            layer.enabled: true
+            layer.samples: 4
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: "#fffbe9"
+                strokeWidth: 1.7
+                joinStyle: ShapePath.RoundJoin
+                PathMultiline { id: templatePath }
+            }
+        }
+    }
+
     // The coming sections of the plan, right of the sun up to the edge, on the time scale of the curves. Levels and
     // watts have the height of the scales on the left, the other targets a height in their own range
     Item {
@@ -204,7 +263,7 @@ LiveView {
         readonly property int current: plan ? plan.index : 0
         // The second of the training at which the current section ends
         readonly property real ends: view.live && plan ? view.live.seconds + plan.remaining : 0
-        readonly property real highest: view.height * 0.13
+        readonly property real highest: view.stepRoom
         visible: sections.length > 0
         x: view.nowX
         y: view.groundY - highest
@@ -313,6 +372,7 @@ LiveView {
     }
 
     PlanPanel {
+        id: planPanel
         plan: view.live ? view.live.plan : null
         wide: !view.landscape
         x: view.landscape ? sun.x + sun.width + 10 : view.marginLeft
@@ -335,7 +395,7 @@ LiveView {
     MetricField {
         id: mainField
         objectName: "fieldMain"
-        host: view; name: "main"; standard: "power"
+        host: view; name: "main"; standard: "power"; standardText: view.powerText
         x: view.marginLeft
         y: view.landscape ? time.y + time.height + 6 : view.marginTop + view.controlsHeight + 8
         size: view.landscape ? Math.min(110, view.height * 0.24) : view.width * 0.22
@@ -348,6 +408,7 @@ LiveView {
         MetricField {
             objectName: "field" + index
             host: view; name: "bottom" + (index + 1); standard: modelData
+            standardText: modelData === "efficiency" ? view.efficiencyText : ""
             readonly property real space: (view.width - view.marginLeft - view.marginRight) / 3
             x: view.marginLeft + index * space
             y: view.groundY + 8

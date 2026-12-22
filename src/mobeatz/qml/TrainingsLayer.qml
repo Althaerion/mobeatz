@@ -7,6 +7,7 @@ import "trainingtext.js" as Texts
 Item {
     id: over
     objectName: "trainingsLayer"
+    property QtObject app // MobeatzApp, takes the template
     property QtObject trainings // TrainingStore
     property QtObject health // HealthConnect, null without
     property bool running: false // a training runs
@@ -17,6 +18,7 @@ Item {
     property real insetBottom: 0
 
     property bool listOpen: false
+    property bool choosing: false // the list is there to choose a template
     property bool showSimulated: false
     property string shownId: ""   // the training whose page is open
     property string editedId: ""  // the training whose form is open
@@ -24,11 +26,12 @@ Item {
     property bool deleting: false // the question is open
     property bool deleteFailed: false
     property bool importOpen: false
+    property bool comparisonOpen: false
     property string correctingId: "" // the training whose correction page is open
     property int revision: 0      // counts the changes, details() is no property
 
     // The form stays: what was typed is not lost
-    function closePages() { deleting = false; correctingId = ""; closeImport(); shownId = ""; listOpen = false }
+    function closePages() { deleting = false; correctingId = ""; closeImport(); shownId = ""; comparisonOpen = false; listOpen = false }
     // A running import goes on, its result is there when the page is opened again
     function closeImport() {
         importOpen = false
@@ -36,7 +39,7 @@ Item {
     }
     // The back button of Android, see MobeatzShell.goBack(). The question after a crash needs an answer and stays
     readonly property bool canGoBack: recovery.active || editedId !== "" || correctingId !== "" || importOpen
-                                      || shownId !== "" || listOpen
+                                      || shownId !== "" || comparisonOpen || listOpen
     function goBack() {
         if (recovery.active) return
         if (deleting) deleting = false
@@ -44,7 +47,16 @@ Item {
         else if (correctingId !== "") correctingId = ""
         else if (importOpen) closeImport()
         else if (shownId !== "") shownId = ""
+        else if (comparisonOpen) { if (!comparisonLoader.item.goBack()) comparisonOpen = false }
         else listOpen = false
+    }
+    onListOpenChanged: if (!listOpen) choosing = false
+    function openTemplates() { choosing = true; listOpen = true }
+    readonly property string templateId: app ? app.live.templateTraining.id : ""
+    // Its page says what is wrong with a training that cannot run along
+    function chooseTemplate(id) {
+        if (app.chooseTemplate(id)) closePages()
+        else shownId = id
     }
     function detailsOf(id) { return revision >= 0 && trainings && id !== "" ? trainings.details(id) : ({}) }
 
@@ -60,11 +72,27 @@ Item {
         sourceComponent: TrainingsPage {
             trainings: over.trainings
             simulated: over.showSimulated
+            choosing: over.choosing
+            templateId: over.templateId
             insetLeft: over.insetLeft; insetRight: over.insetRight
             insetTop: over.insetTop; insetBottom: over.insetBottom
             onOpened: over.shownId = id
+            onTemplateChosen: over.chooseTemplate(id)
             onCloseRequested: over.listOpen = false
             onImportRequested: over.importOpen = true
+            onComparisonRequested: over.comparisonOpen = true
+        }
+    }
+    Loader {
+        id: comparisonLoader
+        anchors.fill: parent
+        active: over.comparisonOpen
+        sourceComponent: ComparisonPage {
+            trainings: over.trainings
+            insetLeft: over.insetLeft; insetRight: over.insetRight
+            insetTop: over.insetTop; insetBottom: over.insetBottom
+            onOpened: over.shownId = id
+            onCloseRequested: over.comparisonOpen = false
         }
     }
     Loader {
@@ -73,6 +101,9 @@ Item {
         active: over.shownId !== ""
         sourceComponent: TrainingPage {
             training: over.detailsOf(over.shownId)
+            templates: over.app !== null && over.asksForEntries // the history is on
+            isTemplate: over.templateId === over.shownId
+            onTemplateToggled: isTemplate ? over.app.chooseTemplate("") : over.chooseTemplate(over.shownId)
             insetLeft: over.insetLeft; insetRight: over.insetRight
             insetTop: over.insetTop; insetBottom: over.insetBottom
             onCloseRequested: over.shownId = ""

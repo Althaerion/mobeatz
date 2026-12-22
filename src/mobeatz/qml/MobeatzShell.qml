@@ -78,6 +78,11 @@ Item {
         return true
     }
 
+    // An earlier training can run along as long as there is a history
+    readonly property bool templates: {
+        app && app.functions.list // again when it changes
+        return app !== null && app.trainings !== null && app.functions.isMenuVisible("history")
+    }
     Binding {
         target: shell.app ? shell.app.devices : null
         property: "open"
@@ -115,6 +120,8 @@ Item {
                 insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
                 onDevicesClicked: shell.devicesOpen = true
+                templates: shell.templates
+                onTemplateClicked: trainingsLayer.openTemplates()
                 onPauseClicked: shell.running ? shell.startPauseRequested() : shell.menuOpen = true
             }
         }
@@ -163,10 +170,11 @@ Item {
                     Text {
                         objectName: "cardDevices"
                         width: parent.width
-                        text: shell.live === null ? "" : !shell.connected ? "Mobeatz verbindet sich wieder mit " + (shell.live.trainerName || "dem Trainer") + "."
+                        text: shell.live === null ? "" : (!shell.connected ? "Mobeatz verbindet sich wieder mit " + (shell.live.trainerName || "dem Trainer") + "."
                               : (shell.live.simulated ? "Simulierter Trainer"
                                  : (shell.live.trainerName || "Trainer") + " · " + (shell.live.pulseSource ? "Puls: " + shell.live.pulseSource : "Kein Puls"))
-                                + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : "")
+                                + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : ""))
+                              + (shell.live.templateTraining.active ? "\nVorlage: " + shell.live.templateTraining.title : "")
                         color: Style.dimText
                         wrapMode: Text.WordWrap
                         font { family: Style.textFont; pixelSize: 17 }
@@ -244,11 +252,19 @@ Item {
     }
 
     FrameButton {
+        id: menuButton
         objectName: "menuButton"
         visible: !shell.classic && !shell.choosing && !shell.running && (shell.connected || shell.menuOpen) // the page of the devices has its own
         anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
         text: "Menü"
         onClicked: shell.openPage("MainMenu.qml")
+    }
+    FrameButton {
+        objectName: "chooseTemplateButton"
+        visible: menuButton.visible && shell.templates
+        anchors { left: menuButton.right; bottom: menuButton.bottom; leftMargin: 8 }
+        text: "Vorlage"
+        onClicked: trainingsLayer.openTemplates()
     }
 
     Loader {
@@ -276,6 +292,7 @@ Item {
         id: trainingsLayer
         anchors.fill: parent
         visible: !shell.classic
+        app: shell.app
         trainings: shell.app ? shell.app.trainings : null
         health: {
             shell.app && shell.app.functions.list

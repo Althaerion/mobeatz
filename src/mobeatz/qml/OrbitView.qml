@@ -29,8 +29,8 @@ LiveView {
 
     // ---- Time and power on the ring
     // Nobody knows how long the training will be. One round is 30 minutes. When 95 % of it are over it grows with the
-    // training: the hand waits just before the start and the past moves together behind it
-    readonly property real round: Math.max(1800, (live ? live.seconds : 0) / 0.95)
+    // training: the hand waits just before the start and the past moves together behind it. A template has room in it
+    readonly property real round: Math.max(1800, (live ? live.seconds : 0) / 0.95, withTemplate ? templateTraining.seconds : 0)
     function angleOf(second) { return second / round * 360 }
     readonly property int markStep: { // seconds
         var steps = [5, 10, 15, 30, 60, 120]
@@ -45,7 +45,7 @@ LiveView {
     // One list of closed shapes per zone. Without a power there is a gap
     function draw() {
         if (!live || radius <= 0) return
-        powerScale = Math.max(260, live.highest("power"))
+        powerScale = Math.max(260, live.highest("power"), withTemplate ? templateTraining.highest("power") : 0)
         var power = live.series("power", 0, live.seconds, 260)
         var pulse = live.series("heart", 0, live.seconds, 260)
         var shapes = [[], [], [], [], [], []]
@@ -71,6 +71,18 @@ LiveView {
         }
         finish()
         for (var z = 0; z < 6; z++) course.itemAt(z).paths = shapes[z]
+
+        // The whole template, also ahead of the hand
+        var line = withTemplate ? pieces(templateTraining.series("power", 0, templateTraining.seconds, 260), function (second, watts) {
+            var angle = angleOf(second) * Math.PI / 180, r = radiusOf(watts)
+            return Qt.point(radius + Math.sin(angle) * r, radius - Math.cos(angle) * r)
+        }) : []
+        templateEdge.paths = line
+        templatePath.paths = line
+    }
+    Connections {
+        target: view.templateTraining
+        function onChanged() { Qt.callLater(view.draw) }
     }
     Connections {
         target: view.live
@@ -139,6 +151,28 @@ LiveView {
                         PathMultiline { id: lines }
                     }
                 }
+            }
+        }
+        Shape {
+            objectName: "templateLine"
+            visible: view.withTemplate
+            anchors.centerIn: parent
+            width: 2 * view.radius; height: width
+            layer.enabled: true
+            layer.samples: 4
+            ShapePath { // on the bright zones
+                fillColor: "transparent"
+                strokeColor: "#70000000"
+                strokeWidth: 4
+                joinStyle: ShapePath.RoundJoin
+                PathMultiline { id: templateEdge }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: "#e0ffffff"
+                strokeWidth: 1.7
+                joinStyle: ShapePath.RoundJoin
+                PathMultiline { id: templatePath }
             }
         }
         Item { // now
@@ -218,6 +252,7 @@ LiveView {
         MetricField {
             objectName: "field" + index
             host: view; name: "value" + (index + 1); standard: modelData
+            standardText: modelData === "power" ? view.powerText : modelData === "efficiency" ? view.efficiencyText : ""
             x: view.fieldsX + index % 2 * (view.fieldsWidth + 16) / 2
             y: view.gridY + Math.floor(index / 2) * view.rowHeight
             width: (view.fieldsWidth - 16) / 2

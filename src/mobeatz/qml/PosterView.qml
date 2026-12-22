@@ -23,7 +23,9 @@ LiveView {
     TextMetrics { id: widest; font { family: Style.posterFont; pixelSize: 100 } text: "188" } // more than 199 becomes a little smaller
 
     // Landscape: the pulse on the left, the rest in a column. Portrait: one below the other
-    readonly property real columnX: landscape ? Math.max(width * 0.665, marginLeft + width * 0.6) : marginLeft
+    readonly property real columnX: landscape ? Math.min(Math.max(width * 0.665, marginLeft + width * 0.6), width - timeRight - 80) : marginLeft
+    // Landscape: the time is left of the buttons and of the badge under them, that is up to 170 wide
+    readonly property real timeRight: landscape ? Math.max(controlsWidth + 8, marginRight + 170) : marginRight
     readonly property real columnWidth: width - marginRight - columnX
     readonly property real pulseTop: landscape ? marginTop : controlsRoom + height * 0.02
     readonly property real pulseSize: landscape ? Math.min((columnX - 24 - marginLeft) / threeDigits, (height - marginTop - marginBottom) / digitHeight)
@@ -86,7 +88,7 @@ LiveView {
         objectName: "zoneName"
         x: view.columnX
         y: view.landscape ? view.marginTop : pulse.y + pulse.height + view.height * 0.03
-        width: view.landscape ? view.width - view.controlsWidth - 8 - x : view.columnWidth * 0.56
+        width: view.landscape ? view.width - view.upperControlsWidth - 8 - x : view.columnWidth * 0.56
         height: view.landscape ? 48 : view.height * 0.062
         verticalAlignment: Text.AlignVCenter
         text: view.beating ? view.live.zoneName : "kein Puls"
@@ -103,8 +105,7 @@ LiveView {
         host: view; name: "time"; standard: view.timeMetric; standardText: view.timeText
         x: view.landscape ? view.columnX : zoneName.x + zoneName.width + 12
         y: view.landscape ? Math.max(view.height * 0.23, zoneName.y + zoneName.height + 4) : zoneName.y
-        // Landscape: left of the badge under the buttons, it is up to 170 wide
-        width: view.width - x - (view.landscape ? view.controlsWidth + 130 : view.marginRight)
+        width: view.width - x - view.timeRight
         size: view.landscape ? 40 : zoneName.height
         standardLabel: false
         family: Style.posterFont
