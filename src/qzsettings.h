@@ -2,6 +2,7 @@
 #define QZSETTINGS_H
 
 #include <QString>
+#include <QVariantMap>
 #include "fit-sdk/fit_profile.hpp"
 
 class QZSettings {
@@ -3765,6 +3766,11 @@ class QZSettings {
      * before keep being decrypted with it
      */
     static void restoreAll();
+
+    /**
+     * @brief The default values of all the settings by key.
+     */
+    static QVariantMap defaults();
 };
 
 #endif
