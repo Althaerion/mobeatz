@@ -1,6 +1,8 @@
 #ifndef MOBEATZ_TRAININGFILES_H
 #define MOBEATZ_TRAININGFILES_H
 
+#include "devices/fakeelliptical/fakeelliptical.h"
+#include "livestate.h"
 #include "qfit.h"
 #include "trainingstore.h"
 
@@ -41,6 +43,17 @@ inline QString storeTraining(TrainingStore &store, const QDateTime &start, int s
                              const std::function<TrainingSecond(int)> &second = {}) {
     QTemporaryDir folder;
     return store.finish(writeTraining(folder.filePath(QStringLiteral("export.fit")), trainingLines(start, seconds, second)));
+}
+
+/** The same with the simulated trainer. */
+inline void fakeSimulatedTraining(TrainingStore &store, const QDateTime &start) {
+    fakeelliptical trainer(false, false, true);
+    trainer.setProperty(LiveState::simulatedProperty, true);
+    trainer.advance(1);
+    LiveState live;
+    live.update(&trainer);
+    store.track(live, QString());
+    storeTraining(store, start);
 }
 
 #endif // MOBEATZ_TRAININGFILES_H

@@ -88,7 +88,9 @@ QVariantMap entry(const TrainingInfo &info) {
             {QStringLiteral("tags"), info.tags},
             {QStringLiteral("note"), info.note},
             {QStringLiteral("effort"), info.effort},
-            {QStringLiteral("simulated"), info.simulated}};
+            {QStringLiteral("simulated"), info.simulated},
+            {QStringLiteral("transferState"), info.transferState},
+            {QStringLiteral("transferError"), info.transferError}};
 }
 
 /** One value per step of seconds. */
@@ -490,6 +492,7 @@ QString TrainingStore::add(const QStringList &exports, const Context &context) {
                  {QStringLiteral("seconds"), training.info.seconds},
                  {QStringLiteral("average_power"), orNull(training.info.averagePower)},
                  {QStringLiteral("average_heart"), orNull(training.info.averageHeart)}});
+        emit extended(id);
     }
     return id;
 }

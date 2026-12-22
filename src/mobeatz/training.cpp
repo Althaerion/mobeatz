@@ -105,6 +105,8 @@ Training Training::read(const QString &file) {
     training.info.averagePower = average(training.power);
     training.info.averageHeart = average(training.heart);
     const double calories = lines.constLast().calories;
+    const double distance = lines.constLast().distance;
+    training.distance = distance > 0 && distance < 1000 ? distance : 0; // more is how FIT says that it is missing
     training.calories = calories < FIT_UINT16_INVALID ? calories : 0;
     return training;
 }
