@@ -38,7 +38,7 @@ LiveView {
         visible: view.inPlan
         width: view.inPlan ? parent.width * view.live.plan.progress : 0
         height: parent.height
-        color: "#18000000" // darker takes the texts below a contrast of 4.5 on red
+        color: "#11000000" // darker takes the texts below a contrast of 4.5 on red
     }
 
     HeartBeat {
