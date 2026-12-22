@@ -258,10 +258,12 @@ LiveView {
     readonly property var places: {
         if (landscape) {
             var x = ladderWidth + 20, all = width - marginRight - x, half = (all - 16) / 2, y = controlsRoom + 4
-            var row = (height - marginBottom - y - 114) / 2
-            return [{ x: x, y: y, w: all, size: 84 },
-                    { x: x, y: y + 114, w: half, size: 50 }, { x: x + half + 16, y: y + 114, w: half, size: 50 },
-                    { x: x, y: y + 114 + row, w: all, size: 50 },
+            // Three rows of 84, 50 and 50, each with a name of 24. Below a status bar the digits get smaller
+            var rows = height - marginBottom - y, scale = Math.min(1, (rows - 72) / 184), gap = (rows - 72 - 184 * scale) / 2
+            var second = y + 84 * scale + 24 + gap, third = second + 50 * scale + 24 + gap
+            return [{ x: x, y: y, w: all, size: 84 * scale },
+                    { x: x, y: second, w: half, size: 50 * scale }, { x: x + half + 16, y: second, w: half, size: 50 * scale },
+                    { x: x, y: third, w: all, size: 50 * scale },
                     { x: x, y: marginTop, w: width - controlsWidth - 12 - x, size: 44 }]
         }
         var room = width - marginLeft - marginRight, two = (room - 16) / 2, three = (room - 24) / 3
