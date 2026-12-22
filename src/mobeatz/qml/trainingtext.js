@@ -1,0 +1,22 @@
+.pragma library
+
+// Texts of the pages of the trainings
+
+// The ids are stored (TrainingInfo::kind), never change them
+var kinds = [{ id: "grundlage", name: "Grundlage" }, { id: "intervall", name: "Intervall" },
+             { id: "test", name: "Test" }, { id: "locker", name: "Locker" }]
+var zoneNames = ["Locker", "Grundlage", "Ausdauer", "Schwelle", "Maximum"] // as HeartZones::name()
+
+function kindName(id) {
+    for (var i = 0; i < kinds.length; i++)
+        if (kinds[i].id === id) return kinds[i].name
+    return ""
+}
+function duration(seconds) {
+    function two(n) { return (n < 10 ? "0" : "") + n }
+    var h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = seconds % 60
+    return h > 0 ? h + ":" + two(m) + ":" + two(s) : m + ":" + two(s)
+}
+function number(value, decimals) {
+    return value === undefined || isNaN(value) ? "–" : value.toFixed(decimals || 0).replace(".", ",")
+}

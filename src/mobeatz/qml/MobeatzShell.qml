@@ -23,7 +23,7 @@ Item {
     property bool menuOpen: false // asked for while the connection is broken
     property bool zonesOpen: false // the page of the heart rate zones
     property bool viewsOpen: false // the page for order and visibility of the views
-    onRunningChanged: if (running) { ended = false; menuOpen = false; zonesOpen = false; viewsOpen = false }
+    onRunningChanged: if (running) { ended = false; menuOpen = false; zonesOpen = false; viewsOpen = false; trainingsLayer.closePages() }
 
     function endSimulation() {
         ended = false
@@ -118,11 +118,20 @@ Item {
                 }
             }
 
-            FrameButton {
-                objectName: "zonesButton"
+            Row {
                 anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
-                text: "Pulszonen"
-                onClicked: shell.zonesOpen = true
+                spacing: 8
+                FrameButton {
+                    objectName: "zonesButton"
+                    text: "Pulszonen"
+                    onClicked: shell.zonesOpen = true
+                }
+                FrameButton {
+                    objectName: "trainingsButton"
+                    visible: trainingsLayer.trainings !== null
+                    text: "Trainings"
+                    onClicked: trainingsLayer.listOpen = true
+                }
             }
             FrameButton {
                 objectName: "viewsButton"
@@ -150,6 +159,15 @@ Item {
                 insetTop: shell.insetTop; insetBottom: shell.insetBottom
                 onCloseRequested: shell.viewsOpen = false
             }
+        }
+
+        TrainingsLayer {
+            id: trainingsLayer
+            anchors.fill: parent
+            trainings: shell.app ? shell.app.trainings : null
+            running: shell.running
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
         }
     }
 
