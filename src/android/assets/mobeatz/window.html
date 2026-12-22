@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<!-- Floating window of Mobeatz (TrainingInBackground.java). Fonts and colors as in src/mobeatz/qml/Style.qml -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Mobeatz</title>
+<style>
+@font-face { font-family: Number; src: url(Lexend-ExtraBold.ttf) }
+@font-face { font-family: Text; src: url(FamiljenGrotesk-Bold.ttf) }
+* { box-sizing: border-box; margin: 0 }
+html, body { height: 100%; overflow: hidden; background: #1d1420 }
+body { display: flex; font: 13px/1.2 Text, sans-serif; color: #fff6ea; white-space: nowrap; user-select: none }
+#pulse, #rest { display: flex; flex-direction: column; justify-content: center }
+#pulse { width: 54%; padding-left: 14px; background: #33263a }
+#rest { flex: 1; padding-left: 12px }
+b { font: 32px/1.05 Number, sans-serif }
+#rest b { font-size: 20px }
+#rest.stopped #time, #rest.stopped #state { color: #f3b25e }
+#state:empty { display: none }
+</style>
+<div id="pulse"><b id="heart">–</b><span id="zone"></span></div>
+<div id="rest"><b><span id="power">–</span> W</b><b id="time">–</b><span id="state"></span></div>
+<script>
+// Zones 1 to 5 as on the page of the zones, and the text color with the higher contrast
+var fills = ["#33263a", "#9fd0cf", "#7cc3a8", "#f3b25e", "#ea6f4c", "#b32650"];
+var inks = ["#fff6ea", "#1d1420", "#1d1420", "#1d1420", "#1d1420", "#ffffff"];
+function put(id, text) { document.getElementById(id).textContent = text }
+function show() {
+    var json = Android.trainingValues();
+    if (!json) return;
+    var values = JSON.parse(json);
+    put("heart", values.heart);
+    put("zone", values.zone ? "Z" + values.zone + " " + values.zoneName : "kein Puls");
+    put("power", values.power);
+    put("time", values.time);
+    put("state", values.state === "Verbindung unterbrochen" ? "getrennt" : values.state);
+    var pulse = document.getElementById("pulse").style;
+    pulse.background = fills[values.zone];
+    pulse.color = inks[values.zone];
+    document.getElementById("rest").className = values.state ? "stopped" : "";
+}
+show();
+setInterval(show, 500);
+</script>
+</html>

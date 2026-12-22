@@ -3,6 +3,7 @@
 #include "devices/bluetooth.h"
 #include "qzsettings.h"
 
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QQmlEngine>
 #include <QSettings>
@@ -20,6 +21,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_background, QQmlEngine::CppOwnership);
 
     // The app was closed during a simulation: the next start searches for a real trainer
     QSettings settings;
@@ -32,6 +34,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     connect(&m_timer, &QTimer::timeout, this, [this] {
         m_live.update(m_manager->device());
         m_evaluation.update(m_manager->device());
+        m_background.update(m_live, QDateTime::currentMSecsSinceEpoch());
         HeartZones::current().applyToQz(); // the settings of QZ may change them
     });
     HeartZones::current().applyToQz();
@@ -43,6 +46,9 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive)
             readReducedMotion();
+        // Inactive is still visible, e.g. below the notifications
+        if (state != Qt::ApplicationInactive)
+            m_background.setAppActive(state == Qt::ApplicationActive);
     });
 }
 
