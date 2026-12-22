@@ -301,11 +301,21 @@ TEST(MobeatzAppTest, APlanSetsTheResistanceAndIsStoredWithTheTraining) {
     EXPECT_TRUE(levelBecomes(14));
     EXPECT_EQ(1, app.live()->plan()->index());
     EXPECT_EQ(ResistanceControl::Plan, app.resistance()->owner());
+    QTest::qWait(1500); // QZ notes a line per second
 
     press("stopButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
     EXPECT_EQ(QStringLiteral("intervall-5x2"), trainings.all().at(0).plan);
     EXPECT_TRUE(QTest::qWaitFor([&] { return app.resistance()->owner() == ResistanceControl::Nobody; }, 1000));
+
+    // The program QZ writes of every training has the levels too, not only the time
+    const QStringList programs = QDir(folder.filePath(QStringLiteral("workout"))).entryList({QStringLiteral("*_session.xml")});
+    ASSERT_EQ(1, programs.size());
+    QSet<int> levels;
+    for (const trainrow &row : trainprogram::loadXML(folder.filePath("workout/" + programs.at(0)), ELLIPTICAL))
+        levels.insert(row.resistance);
+    EXPECT_TRUE(levels.contains(6));
+    EXPECT_TRUE(levels.contains(14));
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
