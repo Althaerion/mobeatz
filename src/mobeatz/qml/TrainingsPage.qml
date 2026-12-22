@@ -15,7 +15,10 @@ Rectangle {
     property string kind: ""
     property string tag: ""
     property bool simulated: false
+    property bool choosing: false // a tap chooses the template instead of opening the training
+    property string templateId: "" // the training that runs along
     signal opened(string id)
+    signal templateChosen(string id) // empty: none
     signal closeRequested()
     signal importRequested()
     signal comparisonRequested()
@@ -33,7 +36,7 @@ Rectangle {
             filter.from = new Date()
             filter.from.setDate(filter.from.getDate() - days)
         }
-        found = trainings.find(filter)
+        found = trainings.find(filter).filter(function (training) { return !page.choosing || !training.excluded })
     }
     onDaysChanged: search()
     onKindChanged: search()
@@ -64,7 +67,8 @@ Rectangle {
         }
         Text {
             anchors.verticalCenter: closeButton.verticalCenter
-            text: "Trainings"
+            objectName: "trainingsTitle"
+            text: page.choosing ? "Vorlage wählen" : "Trainings"
             color: Style.text
             font { family: Style.numberFont; pixelSize: 24 }
         }
@@ -72,12 +76,13 @@ Rectangle {
             id: importButton
             anchors { right: closeButton.left; rightMargin: 8 }
             objectName: "importButton"
+            visible: !page.choosing
             text: "Import"
             Accessible.name: "Trainings importieren"
             onClicked: page.importRequested()
         }
         FrameButton {
-            anchors { right: importButton.left; rightMargin: 8 }
+            anchors { right: page.choosing ? closeButton.left : importButton.left; rightMargin: 8 }
             objectName: "filterButton"
             visible: !page.landscape
             text: page.filtersOpen ? "Zu" : page.filtered || page.simulated ? "Filter an" : "Filter"
@@ -87,7 +92,7 @@ Rectangle {
             id: closeButton
             objectName: "closeTrainingsButton"
             anchors.right: parent.right
-            text: "Fertig"
+            text: page.choosing ? "Zurück" : "Fertig"
             fill: Style.accent; ink: Style.ink
             onClicked: page.closeRequested()
         }
@@ -169,15 +174,29 @@ Rectangle {
             spacing: 8
             boundsBehavior: Flickable.StopAtBounds
             model: page.found
-            header: FrameButton {
-                objectName: "comparisonButton"
+            header: Item {
                 width: list.width
-                height: 56
-                bottomInset: 8
-                bottomPadding: 8
-                text: "Vergleich und Trends"
-                fill: Style.card
-                onClicked: page.comparisonRequested()
+                height: comparisonButton.visible ? comparisonButton.height : noTemplate.visible ? noTemplate.height + 8 : 0
+                FrameButton {
+                    id: noTemplate
+                    objectName: "noTemplateButton"
+                    visible: page.choosing && page.templateId !== ""
+                    width: parent.width
+                    text: "Ohne Vorlage trainieren"
+                    onClicked: page.templateChosen("")
+                }
+                FrameButton {
+                    id: comparisonButton
+                    objectName: "comparisonButton"
+                    visible: !page.choosing
+                    width: parent.width
+                    height: 56
+                    bottomInset: 8
+                    bottomPadding: 8
+                    text: "Vergleich und Trends"
+                    fill: Style.card
+                    onClicked: page.comparisonRequested()
+                }
             }
             delegate: Rectangle {
                 id: row
@@ -189,7 +208,8 @@ Rectangle {
                 color: touch.pressed ? "#574560" : Style.card
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.title + ", " + facts.text
-                Accessible.onPressAction: page.opened(modelData.id)
+                Accessible.onPressAction: open()
+                function open() { page.choosing ? page.templateChosen(modelData.id) : page.opened(modelData.id) }
                 Column {
                     id: entry
                     y: 12
@@ -206,12 +226,12 @@ Rectangle {
                     Text {
                         width: parent.width
                         visible: text !== ""
-                        text: [modelData.simulated ? "Simuliert" : "", modelData.transferState === "failed" ? "Nicht in Health Connect" : "",
+                        text: [modelData.id === page.templateId ? "Läuft als Vorlage mit" : "", modelData.simulated ? "Simuliert" : "", modelData.transferState === "failed" ? "Nicht in Health Connect" : "",
                                modelData.excluded ? "Nicht im Vergleich" : "",
                                modelData.corrected ? "Korrigiert" : "", modelData.name !== "" ? Qt.formatDateTime(modelData.start, "dd.MM.yyyy, HH:mm") : "",
                                row.kindName, modelData.tags.join(", ")].filter(function (part) { return part !== "" }).join(" · ")
                         elide: Text.ElideRight
-                        color: modelData.simulated ? Style.accent : Style.dimText
+                        color: modelData.simulated || modelData.id === page.templateId ? Style.accent : Style.dimText
                         font { family: Style.textFont; pixelSize: 15 }
                     }
                     Text {
@@ -224,7 +244,7 @@ Rectangle {
                         font { family: Style.textFont; pixelSize: 15 }
                     }
                 }
-                MouseArea { id: touch; anchors.fill: parent; onClicked: page.opened(modelData.id) }
+                MouseArea { id: touch; anchors.fill: parent; onClicked: row.open() }
             }
         }
         Text {

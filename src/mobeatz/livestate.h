@@ -6,6 +6,7 @@
 #include "livemetric.h"
 #include "planstate.h"
 #include "pulsecontrol.h"
+#include "templatestate.h"
 
 #include <QObject>
 #include <QVariantList>
@@ -33,6 +34,8 @@ class LiveState : public QObject {
     Q_PROPERTY(QVariantList zoneLimits READ zoneLimits NOTIFY zoneLimitsChanged)
     /** The plan with its sections, see PlanState. Always there, look at plan.active. */
     Q_PROPERTY(PlanState *plan READ plan CONSTANT)
+    /** The earlier training that runs along, see TemplateState. Always there, look at active. */
+    Q_PROPERTY(TemplateState *templateTraining READ templateTraining CONSTANT)
     /** The control of the resistance by the pulse. Always there, look at pulseControl.offered. */
     Q_PROPERTY(PulseControl *pulseControl READ pulseControl CONSTANT)
     /** All metrics (LiveMetric) in the order of the list. */
@@ -61,6 +64,8 @@ class LiveState : public QObject {
     QList<QObject *> metrics() const { return m_metrics; }
     PlanState *plan() { return &m_plan; }
     const PlanState &plan() const { return m_plan; }
+    TemplateState *templateTraining() { return &m_template; }
+    const TemplateState &templateTraining() const { return m_template; }
     PulseControl *pulseControl() { return &m_pulseControl; }
     const PulseControl &pulseControl() const { return m_pulseControl; }
     const LiveHistory &history() const { return m_history; }
@@ -87,6 +92,7 @@ class LiveState : public QObject {
     HeartZones m_zones = HeartZones::current();
     LiveHistory m_history;
     PlanState m_plan;
+    TemplateState m_template;
     PulseControl m_pulseControl;
     QList<QObject *> m_metrics;
     bool m_connected = false;

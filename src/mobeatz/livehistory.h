@@ -28,8 +28,8 @@ class LiveHistory {
     QVector<QPointF> series(const QString &metric, double from, double to, int maximumPoints) const;
     /** Highest value so far, 0 without values. */
     double highest(const QString &metric) const;
-    /** Mean of the last seconds without the gaps, NaN without values. */
-    double average(const QString &metric, int lastSeconds) const;
+    /** Mean of the last seconds without the gaps, NaN without values. until: the first second after them, -1 for the end. */
+    double average(const QString &metric, int lastSeconds, int until = -1) const;
 
   private:
     QHash<QString, QVector<float>> m_values;
