@@ -3,10 +3,23 @@
 #include "trainingstore.h"
 
 #include <cmath>
+#include <functional>
 
 using Progress::Entry;
 
 namespace {
+
+// QThread::create() is missing in the Qt of the Android build
+class WorkThread : public QThread {
+public:
+    explicit WorkThread(std::function<void()> work) : m_work(std::move(work)) {}
+
+protected:
+    void run() override { m_work(); }
+
+private:
+    const std::function<void()> m_work;
+};
 
 constexpr int coursePoints = 300;
 constexpr int smoothing = 30; // seconds, as the live efficiency
@@ -194,7 +207,7 @@ void TrainingComparison::update() {
     m_done = 0;
     m_total = jobs.size();
     emit progressed();
-    m_figuring = QThread::create([this, jobs] {
+    m_figuring = new WorkThread([this, jobs] {
         for (const Job &job : jobs) {
             if (m_stopping)
                 return;
@@ -349,7 +362,7 @@ void TrainingComparison::compare(const QStringList &ids) {
     }
     if (m_reading)
         return; // asks again when it is done
-    m_reading = QThread::create([this, jobs, request = m_request] {
+    m_reading = new WorkThread([this, jobs, request = m_request] {
         QVector<Training> trainings;
         for (const Job &job : jobs) {
             if (m_stopping)

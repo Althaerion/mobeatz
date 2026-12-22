@@ -135,7 +135,8 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
 
     QTest::qWait(300);
     picture("app-angaben.png");
-    EXPECT_TRUE(item("trainingForm"));
+    ASSERT_TRUE(item("trainingForm"));
+    EXPECT_TRUE(item("trainingForm")->isVisible()); // no page of QZ over it
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
@@ -189,6 +190,15 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
     EXPECT_FALSE(evaluate("popupPelotonAuth.visible").toBool());
     EXPECT_FALSE(evaluate("rootItem.modernOfferRequested").toBool());
     ASSERT_TRUE(shown("wizardPage"));
+
+    // On Android the header of QZ is as tall as the status bar. Mobeatz reaches the top of the window all the same,
+    // its pages keep clear of the status bar themselves
+    evaluate("headerToolbar.implicitHeight = 40");
+    QTest::qWait(100);
+    EXPECT_EQ(40, evaluate("headerToolbar.height").toInt());
+    EXPECT_EQ(0, evaluate("mobeatzShell.mapToItem(null, 0, 0).y").toInt());
+    EXPECT_EQ(window->height(), evaluate("mobeatzShell.height").toInt());
+    evaluate("headerToolbar.implicitHeight = 0");
 
     window->close(); // what the back button does
     EXPECT_TRUE(window->isVisible());

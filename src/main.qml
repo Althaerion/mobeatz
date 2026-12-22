@@ -626,11 +626,15 @@ ApplicationWindow {
     // the contrast of the page; the classic look keeps the black bar, as before
     property bool systemBarsColored: false
     function applySystemBars() {
-        if ((Qt.platform.os !== "ios" && Qt.platform.os !== "android") || (!ui.modern && !systemBarsColored))
+        if ((Qt.platform.os !== "ios" && Qt.platform.os !== "android") || (!ui.modern && !mobeatzShown && !systemBarsColored))
             return
-        AndroidStatusBar.setSystemBarsColor(ui.modern ? ui.bg : "black", ui.dark, ui.modern)
-        systemBarsColored = ui.modern
+        // Mobeatz is dark in either look
+        AndroidStatusBar.setSystemBarsColor(mobeatzShown ? Mobeatz.Style.ground : ui.modern ? ui.bg : "black",
+                                            mobeatzShown || ui.dark, mobeatzShown || ui.modern)
+        systemBarsColored = mobeatzShown || ui.modern
     }
+    readonly property bool mobeatzShown: mobeatzShell.visible && !mobeatzShell.classic
+    onMobeatzShownChanged: applySystemBars()
     Connections {
         target: window.ui
         function onBgChanged() { window.applySystemBars() }
@@ -1349,7 +1353,8 @@ ApplicationWindow {
     // In landscape the camera side keeps an empty margin as wide as the cutout. The first time
     // it happens (the cutout inset is wider than the system bar one), ask once whether to let
     // the content go under the cutout instead. The delay lets the rotation settle first.
-    readonly property bool landscapeCutoutPromptDue: Qt.platform.os === "android" && AndroidStatusBar.apiLevel >= 31 &&
+    // Not over a view of Mobeatz: its texts keep clear of the camera, its backgrounds use the full width anyway
+    readonly property bool landscapeCutoutPromptDue: !mobeatzShown && Qt.platform.os === "android" && AndroidStatusBar.apiLevel >= 31 &&
         (Screen.orientation === Qt.LandscapeOrientation || Screen.orientation === Qt.InvertedLandscapeOrientation) &&
         cutoutMarginSettings.android_landscape_cutout_margin && !cutoutPromptSettings.android_landscape_cutout_prompt_shown &&
         // the cutout safe inset also covers curved (waterfall) edges, which are not a camera
@@ -3396,6 +3401,7 @@ ApplicationWindow {
         id: mobeatzShell
         parent: headerToolbar.parent
         anchors.fill: parent
+        anchors.topMargin: -headerToolbar.height // that parent begins below the header, which is as tall as the status bar
         z: 1
         visible: stackView.depth === 1
         app: mobeatz

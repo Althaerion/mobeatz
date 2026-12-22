@@ -1,0 +1,29 @@
+# Mobeatz am Trainer ausprobieren
+
+**Nichts hiervon ist bisher an einem echten Trainer geprüft**, nur mit dem Simulator und selbst erzeugten Daten. Das Wichtigste steht oben. Hast du nur 5 Minuten, tippe nach Punkt 3 auf Pause und „Training beenden“, dann ist die Aufzeichnung vollständig.
+
+**Zu Hause vorbereiten**
+
+- Mobeatz öffnen und die Einrichtung durchgehen. Unter „Menü“, „Health Connect“ soll „Bereit“ stehen.
+- „Menü“, „Vorgaben“, „Neue Vorgabe“: Name „Test 26“, „Stufe“ antippen, 1:00 und Stufe 24 einstellen. „Abschnitt dazu“, dort 1:00 und Stufe 26. „Speichern“.
+
+**Im Studio zuerst QZ beenden:** Android-Einstellungen, Apps, QZ, „Beenden erzwingen“. Sonst hält QZ den Trainer oder den Gurt fest.
+
+| Punkt | Das tust du | Das sollte passieren | Wenn nicht |
+|---|---|---|---|
+| **1. Verbinden** | Kurz treten, Mobeatz öffnen, Bildschirmfoto der Liste machen. Bei mehreren Trainern den obersten antippen (stärkstes Signal). Unter „Pulsgurt“ deinen Gurt wählen. | Es steht „Bereit“ da, darunter der Name des Trainers. | Falscher Trainer: „Trainer und Pulsgurt“, „Trennen“, den nächsten wählen. Keiner in der Liste: Bluetooth aus- und wieder einschalten. |
+| **2. Treiber** | 10 Sekunden treten. Steht da „Der Trainer sendet Crosstrainer-Daten, läuft aber als Laufband“: „Treiber umstellen“, dann „Crosstrainer (FTMS)“. | Der Trainer verbindet sich neu, der Hinweis ist weg. | Verbindet er sich nicht: „Trennen“ und neu wählen. Hilft das nicht: zurück auf „Automatik“. |
+| **3. Werte** | „Training starten“, 3 Minuten gleichmäßig treten, dann auf ≠ tippen. Bildschirmfoto machen, sofort Watt, UPM und Stufe am Trainer ablesen. Die Aufzeichnung läuft von selbst mit. | Watt, UPM und Stufe sind etwa gleich. Unten steht bei „Treiber“ das Wort „Crosstrainer“. | Nacheinander „UPM halbiert“, „Watt halbiert“, „Beides halbiert“ und „Rohwerte“ antippen, je 10 Sekunden warten, Bildschirmfoto. Was passt, bleibt an. Steht dort „Laufband“: Training beenden, „Trainer und Pulsgurt“, „Crosstrainer (FTMS)“. |
+| **4. Über Stufe 25** | Pause, „Training beenden“, „Überspringen“. „Menü“, „Vorgaben“, bei „Test 26“ auf „Wählen“. Ganz oben „Widerstand von der App stellen lassen“ einschalten, „Fertig“, „Training starten“. | Der Trainer geht auf 24, nach einer Minute auf 26. | Angezeigte Stufe aufschreiben. Zu schwer: am Trainer herunterschalten. |
+| **5. Spotify** | Musik in Spotify starten, 2 Minuten dort bleiben, zurück zu Mobeatz. | Die Musik spielt weiter, die Zeit in Mobeatz ist mitgelaufen. | Aufschreiben, was stehen geblieben ist. |
+| **6. Health Connect** | Pause, „Training beenden“. Die abgelesenen Werte in „Notiz“ schreiben, „Übernehmen“. „Menü“, „Trainings“, das Training antippen. | Unter „Health Connect“ steht „Übertragen“. | Bildschirmfoto vom Grund, dann „Erneut senden“. |
+| **7. Pulsquelle** | Mobeatz schließen (aus der Liste der letzten Apps wischen), Gurt anlassen, auf den Trainer schauen. | Zeigt der Trainer weiter deinen Puls, empfängt er den Gurt selbst. | Kein Puls ist auch in Ordnung. Nur aufschreiben. |
+
+**Danach die Aufzeichnung teilen:** „Menü“, „Einstellungen“, „Rohdaten“, beim Training „Teilen“, dann „Als Testdaten teilen“. Schick sie dir selbst, etwa per E-Mail, mit Bildschirmfotos und Notizen. Datum, Gewicht und Geräteadresse sind nicht enthalten, Trainername, Puls und Trainingswerte schon.
+
+**Was offen ist oder noch nicht geht**
+
+- Läuft der Trainer als „Laufband“, kann die App ihn nicht steuern, und die Watt können aus Gewicht und Tempo berechnet sein.
+- Nimmt der Trainer hohe Stufen nicht an, stellt die App höchstens Stufe 25. Von Hand geht mehr.
+- Warum die Werte früher doppelt so hoch waren, ist nicht geklärt. Dafür braucht es Punkt 3.
+- Die Pulsregelung lass bei diesem Besuch aus.

@@ -557,6 +557,8 @@ HomeForm {
 
     function finish_stop() {
         rootItem.save_screenshot();
+        if (window.mobeatzShown)
+            return // Mobeatz has its own page after a training, this one would cover it
         if(CHARTJS)
             stackView.push("ChartJsTest.qml")
         else
