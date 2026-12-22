@@ -138,6 +138,27 @@ TEST_F(MobeatzSummaryPageTest, MakesRoomForANewTraining) {
     EXPECT_EQ(1, store->all().size());
 }
 
+TEST_F(MobeatzSummaryPageTest, IsNotCoveredByTheQuestionForTheWeight) {
+    Shell shell(*app, landscape);
+    const auto open = [&] { // the app comes back to the front, the weight was never entered
+        QMetaObject::invokeMethod(shell.item.data(), "appOpened");
+        QTest::qWait(50);
+    };
+    add(0, 60);
+    QTest::qWait(100);
+    ASSERT_TRUE(shows(shell, "summaryPage"));
+    open();
+    EXPECT_FALSE(shell["weightReminder"]);
+    shell.click("continueButton");
+    QTest::qWait(50);
+    open();
+    EXPECT_FALSE(shell["weightReminder"]); // nor the form
+    shell.click("cancelButton");
+    QTest::qWait(50);
+    open();
+    EXPECT_TRUE(shell["weightReminder"]);
+}
+
 TEST_F(MobeatzSummaryPageTest, LeadsToTheResultOfAStandardtest) {
     Shell shell(*app, portrait);
     const QString id = add(0, 60, 1800, true, 12);
