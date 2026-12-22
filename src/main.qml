@@ -626,11 +626,15 @@ ApplicationWindow {
     // the contrast of the page; the classic look keeps the black bar, as before
     property bool systemBarsColored: false
     function applySystemBars() {
-        if ((Qt.platform.os !== "ios" && Qt.platform.os !== "android") || (!ui.modern && !systemBarsColored))
+        if ((Qt.platform.os !== "ios" && Qt.platform.os !== "android") || (!ui.modern && !mobeatzShown && !systemBarsColored))
             return
-        AndroidStatusBar.setSystemBarsColor(ui.modern ? ui.bg : "black", ui.dark, ui.modern)
-        systemBarsColored = ui.modern
+        // Mobeatz is dark in either look
+        AndroidStatusBar.setSystemBarsColor(mobeatzShown ? Mobeatz.Style.ground : ui.modern ? ui.bg : "black",
+                                            mobeatzShown || ui.dark, mobeatzShown || ui.modern)
+        systemBarsColored = mobeatzShown || ui.modern
     }
+    readonly property bool mobeatzShown: mobeatzShell.visible && !mobeatzShell.classic
+    onMobeatzShownChanged: applySystemBars()
     Connections {
         target: window.ui
         function onBgChanged() { window.applySystemBars() }
@@ -3396,6 +3400,7 @@ ApplicationWindow {
         id: mobeatzShell
         parent: headerToolbar.parent
         anchors.fill: parent
+        anchors.topMargin: -headerToolbar.height // that parent begins below the header, which is as tall as the status bar
         z: 1
         visible: stackView.depth === 1
         app: mobeatz

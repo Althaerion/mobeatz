@@ -182,6 +182,15 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
     EXPECT_FALSE(evaluate("rootItem.modernOfferRequested").toBool());
     ASSERT_TRUE(shown("wizardPage"));
 
+    // On Android the header of QZ is as tall as the status bar. Mobeatz reaches the top of the window all the same,
+    // its pages keep clear of the status bar themselves
+    evaluate("headerToolbar.implicitHeight = 40");
+    QTest::qWait(100);
+    EXPECT_EQ(40, evaluate("headerToolbar.height").toInt());
+    EXPECT_EQ(0, evaluate("mobeatzShell.mapToItem(null, 0, 0).y").toInt());
+    EXPECT_EQ(window->height(), evaluate("mobeatzShell.height").toInt());
+    evaluate("headerToolbar.implicitHeight = 0");
+
     window->close(); // what the back button does
     EXPECT_TRUE(window->isVisible());
     EXPECT_TRUE(QTest::qWaitFor([&] { return !item("wizardPage"); }, 1000));
