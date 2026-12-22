@@ -92,7 +92,7 @@ Rectangle {
                         objectName: "importHow"
                         text: "QZ speichert deine Trainings auf diesem Telefon unter Dokumente, im Ordner QZ. Mobeatz darf dort nicht von selbst lesen.\n"
                               + "1. Tippe auf „Ordner wählen“.\n"
-                              + "2. Öffne „Dokumente“, dann „QZ“, falls der Ordner nicht schon offen ist.\n"
+                              + "2. Du landest unter „Dokumente“. Tippe dort auf den Ordner „QZ“.\n"
                               + "3. Tippe unten auf „Diesen Ordner verwenden“ und dann auf „Zulassen“.\n"
                               + "Die Dateien werden nur gelesen und kopiert. Bei QZ ändert sich nichts."
                     }

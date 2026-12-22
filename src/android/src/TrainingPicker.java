@@ -25,7 +25,7 @@ import java.util.List;
 public class TrainingPicker {
     private static final String TAG = "TrainingPicker";
 
-    /** folder: a whole folder, else one or more files. Both dialogs open in Documents/QZ. */
+    /** folder: a whole folder, else one or more files. Both dialogs open in Documents, next to the folder of QZ. */
     public static Intent intent(boolean folder) {
         Intent intent;
         if (folder) {
@@ -38,7 +38,7 @@ public class TrainingPicker {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
-                    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents/QZ"));
+                    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents"));
         }
         return intent;
     }
