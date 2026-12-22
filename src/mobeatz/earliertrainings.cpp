@@ -3,8 +3,8 @@
 #include "appfunctions.h"
 #include "livestate.h"
 #include "trainingstore.h"
+#include "workthread.h"
 
-#include <QThread>
 #include <QTimer>
 #include <cmath>
 
@@ -61,7 +61,7 @@ void EarlierTrainings::update() {
         return; // looks again when the thread is done
     const QVector<Job> jobs = publish();
     if (!jobs.isEmpty()) {
-        m_thread = QThread::create([this, jobs] {
+        m_thread = new WorkThread([this, jobs] {
             for (const Job &job : jobs) {
                 if (QThread::currentThread()->isInterruptionRequested())
                     return;

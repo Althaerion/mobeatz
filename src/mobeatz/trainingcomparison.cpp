@@ -1,25 +1,13 @@
 #include "trainingcomparison.h"
 
 #include "trainingstore.h"
+#include "workthread.h"
 
 #include <cmath>
-#include <functional>
 
 using Progress::Entry;
 
 namespace {
-
-// QThread::create() is missing in the Qt of the Android build
-class WorkThread : public QThread {
-public:
-    explicit WorkThread(std::function<void()> work) : m_work(std::move(work)) {}
-
-protected:
-    void run() override { m_work(); }
-
-private:
-    const std::function<void()> m_work;
-};
 
 constexpr int coursePoints = 300;
 constexpr int smoothing = 30; // seconds, as the live efficiency
