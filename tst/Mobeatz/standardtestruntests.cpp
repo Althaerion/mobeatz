@@ -1,6 +1,7 @@
 #include "standardtests.h"
 
 #include "plantraining.h"
+#include "trainerdriver.h"
 #include "trainingfiles.h"
 
 namespace {
@@ -128,6 +129,16 @@ TEST_F(MobeatzStandardTestRunTest, NeverComparesAnotherEvaluationSilently) {
     const double power = tests.result(first)[QStringLiteral("power")].toDouble();
     ASSERT_TRUE(store.correct(first, 0.5, 1));
     EXPECT_NEAR(power / 2, tests.result(first)[QStringLiteral("power")].toDouble(), 0.01);
+}
+
+TEST_F(MobeatzStandardTestRunTest, AnotherDriverBeginsAnotherSeries) {
+    wholeTest(12);
+    trainer->setProperty(TrainerDriver::chosenProperty, true);
+    EXPECT_EQ("So wie jetzt beginnt eine neue Vergleichsreihe. Beim letzten Test auf dieser Stufe: anderer Trainer oder "
+              "Treiber.",
+              tests.outlook(12, true).toStdString());
+    EXPECT_EQ("Der erste gewertete Test unter diesen Bedingungen. Ab dem nächsten steht hier der Vergleich.",
+              said(wholeTest(12), "comparison"));
 }
 
 TEST_F(MobeatzStandardTestRunTest, SaysATrendFromFourTestsOn) {

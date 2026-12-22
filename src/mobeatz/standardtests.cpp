@@ -4,6 +4,7 @@
 #include "livestate.h"
 #include "progress.h"
 #include "resistancecontrol.h"
+#include "trainerdriver.h"
 #include "trainingstore.h"
 
 #include <QLocale>
@@ -17,6 +18,12 @@ namespace {
 const QString testKind = QStringLiteral("test");
 constexpr int shownTests = 12;        // each is a file to read
 constexpr double smallestChange = 2;  // percent, as in Progress
+
+/** Each decodes the values in its own way, the chosen one other than the same by the name of the trainer. */
+QString driverOf(const bluetoothdevice &device) {
+    const QString name = QString::fromLatin1(device.metaObject()->className());
+    return device.property(TrainerDriver::chosenProperty).toBool() ? name + QStringLiteral("-ftms") : name;
+}
 
 QString day(const TrainingInfo &info) {
     return QLocale(QLocale::German).toString(info.start.toLocalTime().date(), QStringLiteral("d. MMMM yyyy"));
@@ -71,7 +78,7 @@ void StandardTests::update(const LiveState &live, bluetoothdevice *device, qint6
         m_run = Run();
         m_run.level = level;
         m_run.begin = m_seconds;
-        m_run.driver = device ? QString::fromLatin1(device->metaObject()->className()) : QString();
+        m_run.driver = device ? driverOf(*device) : QString();
         m_storedId.clear();
         m_pause[0] = m_pause[1] = 0;
     }
@@ -141,7 +148,7 @@ QString StandardTests::outlook(int level, bool simulated) const {
     if (m_device && m_device->connected()) { // as the next test would be stored
         TrainingInfo next;
         Run run = Run::fromString(last.plan);
-        run.driver = QString::fromLatin1(m_device->metaObject()->className());
+        run.driver = driverOf(*m_device);
         next.plan = run.toString();
         next.simulated = simulated;
         next.modes = {{0, m_device->evaluation.mode()}};
