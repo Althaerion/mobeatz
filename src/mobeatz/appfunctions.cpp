@@ -154,7 +154,8 @@ const QVector<AppFunction> &AppFunctions::table() {
         // PulseControl asks isOn()
         {"pulseControl", extras, "Pulsregelung", "Hält den Puls über den Widerstand. Noch ungeprüft", false, false, {},
          {}, {}, {}, {}},
-        {"history", extras, "Historie", "Gespeicherte Trainings ansehen und vergleichen", true, false, {"history"}, {},
+        {"history", extras, "Historie", "Gespeicherte Trainings ansehen und vergleichen", true, false, {"history"},
+         {"templateGap", "templateEfficiency"},
          {"Workout History Charts"},
          {},
          {}},

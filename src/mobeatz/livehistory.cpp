@@ -64,11 +64,12 @@ QVector<QPointF> LiveHistory::series(const QString &metric, double from, double 
 
 double LiveHistory::highest(const QString &metric) const { return m_highest.value(metric); }
 
-double LiveHistory::average(const QString &metric, int lastSeconds) const {
+double LiveHistory::average(const QString &metric, int lastSeconds, int until) const {
+    const int end = until < 0 ? m_seconds : until;
     const QVector<float> values = m_values.value(metric);
     double sum = 0;
     int count = 0;
-    for (int i = qMax(0, m_seconds - lastSeconds); i < values.size(); i++) {
+    for (int i = qMax(0, end - lastSeconds); i < qMin(end, values.size()); i++) {
         if (!std::isnan(values.at(i))) {
             sum += values.at(i);
             count++;

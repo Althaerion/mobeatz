@@ -68,6 +68,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     connect(&m_functions, &AppFunctions::changed, this, [this] {
         for (QObject *metric : m_live.metrics())
             emit static_cast<LiveMetric *>(metric)->changed(); // offered
+        if (!AppFunctions::isOn(QStringLiteral("history")))
+            m_live.templateTraining()->clear();
     });
     HeartZones::current().applyToQz();
     m_functions.enforce(); // before homeform starts the services
@@ -101,8 +103,34 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
         const QString plan = m_live.plan()->trainingId();
         if (!plan.isEmpty())
             m_trainings->set(id, {{QStringLiteral("plan"), plan}});
+        // For one training: the next one has none until it is chosen again
+        if (m_live.templateTraining()->used()) {
+            const QString templateId = m_live.templateTraining()->id();
+            m_live.templateTraining()->clear();
+            m_trainings->set(id, {{QStringLiteral("template"), templateId}});
+        }
     });
     m_standardTests.setStore(trainings); // after the plan was noted, it adds to that
+    connect(trainings, &TrainingStore::changed, this, [this] {
+        TemplateState *current = m_live.templateTraining();
+        if (!current->active())
+            return;
+        // Only what matters here is worth reading the file again: deleted, excluded, corrected or renamed
+        const TrainingInfo info = m_trainings->info(current->id()), &before = current->info();
+        if (info.id == before.id && info.excluded == before.excluded && info.name == before.name &&
+            info.powerFactor == before.powerFactor && info.cadenceFactor == before.cadenceFactor)
+            return;
+        if (!chooseTemplate(before.id))
+            current->clear();
+    });
+}
+
+bool MobeatzApp::chooseTemplate(const QString &id) {
+    if (id.isEmpty()) {
+        m_live.templateTraining()->clear();
+        return true;
+    }
+    return m_trainings && !m_trainings->info(id).excluded && m_live.templateTraining()->load(m_trainings->load(id));
 }
 
 void MobeatzApp::setHealth(HealthConnect *health) {

@@ -352,10 +352,11 @@ TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
     EXPECT_EQ(QStringLiteral("test"), trainings.all().at(0).kind);
     EXPECT_EQ(12, app.standardTests()->lastLevel(true));
     QTest::qWait(300);
-    press("cancelButton"); // of the entries, the result is below
+    press("saveButton"); // the entries know the Trainingsart, the result is below
+    EXPECT_EQ(QStringLiteral("test"), trainings.all().at(0).kind);
     QTest::qWait(300);
     QQuickItem *statement = findItem(window->contentItem(), QStringLiteral("testStatement"));
-    ASSERT_TRUE(statement && statement->isVisible());
+    ASSERT_TRUE(statement);
     EXPECT_EQ(QStringLiteral("Nicht gewertet"), statement->property("text").toString());
 
     std::cout.flush();

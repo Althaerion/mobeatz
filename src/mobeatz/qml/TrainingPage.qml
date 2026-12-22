@@ -15,6 +15,9 @@ Rectangle {
     property real insetBottom: 0
     property var test: ({}) // StandardTests.result(), empty if it was none
     signal testRequested(string id) // another test
+    property bool templates: false // it can run along with the next or current training
+    property bool isTemplate: false
+    signal templateToggled()
     signal closeRequested()
     signal editRequested()
     signal deleteRequested()
@@ -117,6 +120,13 @@ Rectangle {
                     Flow {
                         width: parent.width
                         spacing: 8
+                        FrameButton {
+                            objectName: "templateToggle"
+                            visible: page.isTemplate || (page.templates && page.shown.valid === true && !page.shown.excluded)
+                            text: page.isTemplate ? "Vorlage ausschalten" : "Als Vorlage mitlaufen lassen"
+                            fill: Style.card
+                            onClicked: page.templateToggled()
+                        }
                         FrameButton {
                             objectName: "correctButton"
                             visible: page.shown.valid === true
