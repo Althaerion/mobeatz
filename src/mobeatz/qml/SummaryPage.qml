@@ -166,12 +166,13 @@ MobeatzPage {
                         Rectangle {
                             objectName: "newBest-" + modelData.id
                             width: columns.columnWidth
-                            height: 58
+                            height: bestTexts.height + 18
                             radius: 14
                             color: Style.card
                             Accessible.role: Accessible.StaticText
                             Accessible.name: page.bestNames[modelData.id] + ", " + value.text + ", " + earlier.text
                             Column {
+                                id: bestTexts
                                 x: 14
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 42 - value.width
