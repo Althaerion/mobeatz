@@ -1,4 +1,5 @@
 #include "Tools/testsettings.h"
+#include "devices/bluetooth.h"
 #include "mobeatzapp.h"
 #include "page.h"
 #include "screenshot.h"
@@ -105,6 +106,23 @@ TEST_F(MobeatzHealthConnectPageTest, ASimulatedTrainingCannotBeSent) {
     auto page = training(store->all().at(0).id);
     EXPECT_EQ("Simulierte Trainings werden nie übertragen.", page->text("transferText"));
     EXPECT_FALSE(shows(*page, "sendButton"));
+}
+
+TEST_F(MobeatzHealthConnectPageTest, OpensFromTheStartPage) {
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    MobeatzApp app(&manager);
+    app.setTrainings(store.get());
+    app.setHealth(health.get());
+    for (const QSize &size : {landscape, portrait}) {
+        Page shell("MobeatzShell.qml", {{"app", QVariant::fromValue(&app)}}, size);
+        QTest::qWait(50);
+        ASSERT_LE(shell["healthButton"]->mapToScene(QPointF(shell["healthButton"]->width(), 0)).x(), size.width());
+        shell.click("healthButton");
+        EXPECT_TRUE(shows(shell, "healthConnectPage"));
+        shell.click("closeButton");
+        QTest::qWait(50);
+        EXPECT_FALSE(shows(shell, "healthConnectPage"));
+    }
 }
 
 TEST_F(MobeatzHealthConnectPageTest, IsPictured) {

@@ -22,8 +22,9 @@ Item {
     property bool ended: false
     property bool menuOpen: false // asked for while the connection is broken
     property bool zonesOpen: false // the page of the heart rate zones
+    property bool healthOpen: false // the page of Health Connect
     property bool viewsOpen: false // the page for order and visibility of the views
-    onRunningChanged: if (running) { ended = false; menuOpen = false; zonesOpen = false; viewsOpen = false; trainingsLayer.closePages() }
+    onRunningChanged: if (running) { ended = false; menuOpen = false; zonesOpen = false; healthOpen = false; viewsOpen = false; trainingsLayer.closePages() }
 
     function endSimulation() {
         ended = false
@@ -132,6 +133,12 @@ Item {
                     text: "Trainings"
                     onClicked: trainingsLayer.listOpen = true
                 }
+                FrameButton {
+                    objectName: "healthButton"
+                    visible: shell.app !== null && shell.app.health !== null
+                    text: "Health Connect"
+                    onClicked: shell.healthOpen = true
+                }
             }
             FrameButton {
                 objectName: "viewsButton"
@@ -161,10 +168,22 @@ Item {
             }
         }
 
+        Loader {
+            anchors.fill: parent
+            active: shell.healthOpen
+            sourceComponent: HealthConnectPage {
+                app: shell.app
+                insetLeft: shell.insetLeft; insetRight: shell.insetRight
+                insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                onCloseRequested: shell.healthOpen = false
+            }
+        }
+
         TrainingsLayer {
             id: trainingsLayer
             anchors.fill: parent
             trainings: shell.app ? shell.app.trainings : null
+            health: shell.app ? shell.app.health : null
             running: shell.running
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
