@@ -1,4 +1,5 @@
 #include "healthconnect.h"
+#include "jniexception.h"
 
 #include "appfunctions.h"
 #include "trainingstore.h"
@@ -11,7 +12,6 @@
 #include <QTimer>
 #include <cmath>
 #ifdef Q_OS_ANDROID
-#include <QAndroidJniEnvironment>
 #include <QMutex>
 #include <QtAndroid>
 #endif
@@ -45,11 +45,6 @@ constexpr const char *javaClass = "org/cagnulen/qdomyoszwift/MobeatzHealth";
 QMutex instanceMutex;
 HealthConnect *instance = nullptr;
 
-void clearException() {
-    QAndroidJniEnvironment environment;
-    if (environment->ExceptionCheck())
-        environment->ExceptionClear();
-}
 #endif
 
 } // namespace

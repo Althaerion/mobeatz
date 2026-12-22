@@ -1,4 +1,5 @@
 #include "mobeatzapp.h"
+#include "jniexception.h"
 
 #include "devices/bluetooth.h"
 #include "homeform.h"
@@ -9,7 +10,6 @@
 #include <QQmlEngine>
 #include <QSettings>
 #ifdef Q_OS_ANDROID
-#include <QAndroidJniEnvironment>
 #include <QtAndroid>
 #endif
 
@@ -213,9 +213,7 @@ void MobeatzApp::readReducedMotion() {
     const float scale = QAndroidJniObject::callStaticMethod<jfloat>(
         "android/provider/Settings$Global", "getFloat", "(Landroid/content/ContentResolver;Ljava/lang/String;F)F",
         resolver.object(), name.object<jstring>(), 1.0f);
-    QAndroidJniEnvironment environment;
-    if (environment->ExceptionCheck())
-        environment->ExceptionClear();
+    clearException();
     if (m_reducedMotion != (scale == 0)) {
         m_reducedMotion = scale == 0;
         emit reducedMotionChanged();
@@ -236,9 +234,7 @@ void MobeatzApp::keepScreenOn() {
         constexpr jint flagKeepScreenOn = 128;
         if (window.isValid())
             window.callMethod<void>(on ? "addFlags" : "clearFlags", "(I)V", flagKeepScreenOn);
-        QAndroidJniEnvironment environment;
-        if (environment->ExceptionCheck())
-            environment->ExceptionClear();
+        clearException();
     });
 #endif
 }

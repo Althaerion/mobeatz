@@ -1,11 +1,11 @@
 #include "trainingimport.h"
+#include "jniexception.h"
 
 #include "trainingstore.h"
 
 #include <QDir>
 #include <QFileInfo>
 #ifdef Q_OS_ANDROID
-#include <QAndroidJniEnvironment>
 #include <QStandardPaths>
 #include <QtConcurrent>
 #include <QtAndroid>
@@ -96,13 +96,6 @@ namespace {
 constexpr int pickRequest = 4201; // apart from those of CustomQtActivity
 const char *picker = "org/cagnulen/qdomyoszwift/TrainingPicker";
 
-void clearException() {
-    QAndroidJniEnvironment environment;
-    if (environment->ExceptionCheck()) {
-        environment->ExceptionDescribe();
-        environment->ExceptionClear();
-    }
-}
 } // namespace
 
 void TrainingImport::pick(bool folder, const QString &device) {
