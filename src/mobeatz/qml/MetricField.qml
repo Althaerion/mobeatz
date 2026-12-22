@@ -14,7 +14,8 @@ Item {
     readonly property QtObject live: host ? host.live : null
     readonly property string metricId: {
         var id = editor ? editor.assigned(field) : ""
-        return id !== "" && live && live.metric(id) ? id : standard
+        var given = id !== "" && live ? live.metric(id) : null
+        return given && given.offered ? id : standard
     }
     readonly property bool configuring: editor !== null && editor.active
     readonly property bool selected: configuring && editor.selected === field
@@ -33,6 +34,8 @@ Item {
 
     readonly property real numberWidth: number.contentWidth
     height: number.height + (label.visible ? label.height : 0)
+
+    visible: configuring || metric === null || metric.offered
 
     Accessible.role: Accessible.StaticText
     Accessible.name: metric ? metric.name + ": " + (available ? text + " " + metric.unit : "nicht verfügbar") : ""

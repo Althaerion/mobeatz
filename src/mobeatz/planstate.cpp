@@ -146,6 +146,9 @@ void PlanState::update(const LiveState &live) {
         over();
         return;
     }
+    // QZ hears of the first turn of the pedals only from bikes and treadmills, not from an elliptical
+    if (m_running && !m_started && !m_program->isStarted())
+        m_program->onTapeStarted();
     if (!m_program->isStarted()) {
         if (m_started) {
             m_finished = true;

@@ -217,6 +217,16 @@ TEST_F(MobeatzPlanStateTest, GivesQzNoTargetsItWouldActOn) {
 }
 
 // Only what the trainer reports counts as set
+// QZ hears of the first turn of the pedals only from bikes and treadmills
+TEST_F(MobeatzPlanStateTest, StartsWithTheTrainingWithoutTheButton) {
+    ASSERT_TRUE(load({{1, {section(60, PlanSection::Resistance, 9), section(60, PlanSection::Resistance, 5)}}}));
+    control.allow(ResistanceControl::Plan);
+    run(20);
+    EXPECT_TRUE(plan.started());
+    EXPECT_EQ(QList<int>({9}), levels());
+    EXPECT_NEAR(40, plan.remaining(), 2);
+}
+
 TEST_F(MobeatzPlanStateTest, SaysWhoSetsTheLevel) {
     load({{1, {section(60, PlanSection::Resistance, 12), section(60, PlanSection::Resistance, 8), section(60, PlanSection::Zone, 2)}}});
     EXPECT_EQ(QStringLiteral("Bitte selbst einstellen"), plan.resistanceText());

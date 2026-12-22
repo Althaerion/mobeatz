@@ -15,6 +15,10 @@ Item {
     property real insetBottom: 0
     signal pauseClicked()
 
+    // The back button of Android closes a page over the view, see MobeatzShell.goBack()
+    readonly property bool canGoBack: evaluationPage.active
+    function goBack() { evaluationPage.active = false }
+
     property var views: ViewOrder.shown // in the order of wiping
     readonly property string currentView: pages.currentIndex >= 0 ? views[pages.currentIndex].id : ""
     readonly property alias timeWindow: stored.time_window // seconds, 0 for the whole training

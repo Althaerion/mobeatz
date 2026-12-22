@@ -1,11 +1,13 @@
 #ifndef MOBEATZ_MOBEATZAPP_H
 #define MOBEATZ_MOBEATZAPP_H
 
+#include "appfunctions.h"
 #include "evaluationstate.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
 #include "planstore.h"
 #include "resistancecontrol.h"
+#include "settingsdirectory.h"
 #include "trainingstore.h"
 
 #include <QElapsedTimer>
@@ -24,6 +26,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
     /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
     Q_PROPERTY(bool programLoaded READ programLoaded NOTIFY programLoadedChanged)
+    Q_PROPERTY(AppFunctions *functions READ functions CONSTANT)
+    Q_PROPERTY(SettingsDirectory *settings READ settings CONSTANT)
     /** Null in tests without stored trainings. */
     Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
     /** Animations are switched off in the settings of the phone. */
@@ -38,6 +42,8 @@ class MobeatzApp : public QObject {
     PlanStore *plans() { return &m_plans; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
     bool programLoaded() const { return m_programLoaded; }
+    AppFunctions *functions() { return &m_functions; }
+    SettingsDirectory *settings() { return &m_settings; }
     TrainingStore *trainings() { return m_trainings; }
     /** Before the pages are loaded. */
     void setTrainings(TrainingStore *trainings);
@@ -65,6 +71,8 @@ class MobeatzApp : public QObject {
     PlanStore m_plans;
     QPointer<trainprogram> m_program;
     bool m_programLoaded = false;
+    AppFunctions m_functions;
+    SettingsDirectory m_settings;
     TrainingStore *m_trainings = nullptr;
     QTimer m_timer;
     QElapsedTimer m_clock;

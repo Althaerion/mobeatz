@@ -21,6 +21,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_settings, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_plans, QQmlEngine::CppOwnership);
 
     m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
@@ -47,8 +49,14 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>());
         m_evaluation.update(device);
         HeartZones::current().applyToQz(); // the settings of QZ may change them
+        m_functions.enforce();
+    });
+    connect(&m_functions, &AppFunctions::changed, this, [this] {
+        for (QObject *metric : m_live.metrics())
+            emit static_cast<LiveMetric *>(metric)->changed(); // offered
     });
     HeartZones::current().applyToQz();
+    m_functions.enforce(); // before homeform starts the services
     m_timer.start(200);
 
     connect(&m_live, &LiveState::statusChanged, this, &MobeatzApp::keepScreenOn);
@@ -96,6 +104,8 @@ bool MobeatzApp::loadPlan(const QString &id) {
 
 // The permission to set the resistance belongs to one program. Without it or with another one it has to be given again
 void MobeatzApp::followProgram() {
+    if (m_live.plan()->active() && !AppFunctions::isOn(QStringLiteral("targets")))
+        m_live.plan()->abort();
     homeform *home = homeform::singleton();
     trainprogram *program = home ? home->trainingProgram() : nullptr;
     const bool loaded = program && !program->rows.isEmpty();

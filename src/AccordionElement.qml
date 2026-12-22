@@ -5,6 +5,8 @@ ColumnLayout {
     id: rootElement
     property bool isOpen: false
     property string title: ""
+    // Mobeatz: not for a function that is off
+    visible: typeof mobeatz === "undefined" || mobeatz.settings.showsSection(title)
     // Modern look: icon before the title of a top-level section (a key of UiIcons.codes)
     property string iconName: ""
     property alias color: accordionHeader.color

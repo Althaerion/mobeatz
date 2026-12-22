@@ -13,6 +13,7 @@ MobeatzPage {
     property int revision: 0 // the entries of groups are changed in place, this tells the bindings
     property bool changed: false
     property string error
+    signal discardRequested()
 
     title: planId === "" ? "Neue Vorgabe" : "Vorgabe ändern"
     closeText: "Speichern"
@@ -266,6 +267,13 @@ MobeatzPage {
                 width: parent.width
                 text: "Neue Gruppe"
                 onClicked: editor.addGroup()
+            }
+            FrameButton {
+                objectName: "discardButton"
+                width: parent.width
+                fill: "transparent"
+                text: "Ohne Speichern schließen"
+                onClicked: editor.discardRequested()
             }
         }
     }

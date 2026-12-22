@@ -170,6 +170,7 @@ MobeatzPage {
     Loader {
         id: editorLoader
         parent: page
+        z: 1
         anchors.fill: parent
         active: false
         sourceComponent: PlanEditor {
@@ -177,10 +178,12 @@ MobeatzPage {
             insetLeft: page.insetLeft; insetRight: page.insetRight
             insetTop: page.insetTop; insetBottom: page.insetBottom
             onCloseRequested: if (save()) editorLoader.active = false
+            onDiscardRequested: page.goBack()
         }
     }
     Loader {
         parent: page
+        z: 2
         anchors.fill: parent
         active: page.asked !== null || page.leaving
         sourceComponent: Question {

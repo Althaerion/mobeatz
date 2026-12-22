@@ -2,6 +2,7 @@
 #include "deviceregistry.h"
 #include "homeform.h"
 #include <QOperatingSystemVersion>
+#include "mobeatz/appfunctions.h"
 #include "mywhooshlink.h"
 #include <QBluetoothLocalDevice>
 #include <QRegularExpression>
@@ -3615,7 +3616,8 @@ void bluetooth::deviceDiscovered(const QBluetoothDeviceInfo &device) {
                 moxy5Sensor = new moxy5sensor();
                 connect(moxy5Sensor, &moxy5sensor::debug, this, &bluetooth::debug);
                 moxy5Sensor->deviceDiscovered(b);
-            } else if (b.name().toUpper().startsWith(QStringLiteral("CORE ")) && !coreSensor) {
+            } else if (b.name().toUpper().startsWith(QStringLiteral("CORE ")) && !coreSensor &&
+                       AppFunctions::isOn(QStringLiteral("coreSensor"))) {
                 // *** SPECIAL DEVICE ****
                 coreSensor = new coresensor();
                 connect(coreSensor, &coresensor::debug, this, &bluetooth::debug);
