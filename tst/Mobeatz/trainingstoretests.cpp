@@ -293,6 +293,10 @@ TEST_F(MobeatzTrainingStoreTest, TakesANoAlsoDuringTheNextTraining) {
         trainWith(store, live);
         exported("0QZ-backup-x.fit", trainingLines(evening, 600));
     }
+    { // a second crash before the first backup
+        TrainingStore store(folder.path(), qz.path());
+        trainWith(store, live);
+    }
     {
         TrainingStore store(folder.path(), qz.path());
         ASSERT_FALSE(store.recoverable().isEmpty());
