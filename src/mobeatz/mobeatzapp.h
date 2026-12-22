@@ -11,6 +11,7 @@
 #include "heartzoneeditor.h"
 #include "livestate.h"
 #include "planstore.h"
+#include "pulserecovery.h"
 #include "replay.h"
 #include "resistancecontrol.h"
 #include "settingsdirectory.h"
@@ -42,6 +43,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(bool programLoaded READ programLoaded NOTIFY programLoadedChanged)
     Q_PROPERTY(AppFunctions *functions READ functions CONSTANT)
     Q_PROPERTY(SettingsDirectory *settings READ settings CONSTANT)
+    /** The measurement after a training. */
+    Q_PROPERTY(PulseRecovery *recovery READ recovery CONSTANT)
     /** Null in tests without stored trainings. */
     Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
     /** The Datensicherung. Null without stored trainings. */
@@ -66,6 +69,7 @@ class MobeatzApp : public QObject {
     Replay *replay() { return &m_replay; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
     StandardTests *standardTests() { return &m_standardTests; }
+    PulseRecovery *recovery() { return &m_recovery; }
     bool programLoaded() const { return m_programLoaded; }
     AppFunctions *functions() { return &m_functions; }
     SettingsDirectory *settings() { return &m_settings; }
@@ -113,6 +117,7 @@ class MobeatzApp : public QObject {
     PlanStore m_plans;
     Replay m_replay{this};
     StandardTests m_standardTests;
+    PulseRecovery m_recovery;
     QPointer<trainprogram> m_program;
     bool m_programLoaded = false;
     AppFunctions m_functions;

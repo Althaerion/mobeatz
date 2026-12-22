@@ -6,7 +6,11 @@
 #include "qfit.h"
 #include "trainingstore.h"
 
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QSqlRecord>
 #include <QTemporaryDir>
+#include <gtest/gtest.h>
 
 #include <functional>
 
@@ -54,6 +58,29 @@ inline void fakeSimulatedTraining(TrainingStore &store, const QDateTime &start) 
     live.update(&trainer);
     store.track(live, QString());
     storeTraining(store, start);
+}
+
+/** Turns the database of a closed store into the one build 41 has: its five steps, without all later columns. */
+inline void leaveAsBuild41(const QString &folder) {
+    const QString path = QDir(folder).filePath(QStringLiteral("mobeatz.sqlite")), newer = path + QStringLiteral("-new");
+    ASSERT_TRUE(QFile::rename(path, newer));
+    {
+        QSqlDatabase old = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("build41"));
+        old.setDatabaseName(path);
+        ASSERT_TRUE(old.open() && TrainingStore::migrate(old, TrainingStore::schema().mid(0, 5)));
+        QSqlQuery query(old);
+        ASSERT_TRUE(query.exec(QStringLiteral("ATTACH '%1' AS newer").arg(newer)));
+        for (const char *table : {"trainings", "deleted", "running", "figures"}) {
+            QStringList columns;
+            const QSqlRecord record = old.record(QLatin1String(table));
+            for (int i = 0; i < record.count(); i++)
+                columns.append(record.fieldName(i));
+            ASSERT_TRUE(query.exec(QStringLiteral("INSERT INTO main.%1 SELECT %2 FROM newer.%1")
+                                       .arg(QLatin1String(table), columns.join(QStringLiteral(", ")))));
+        }
+    }
+    QSqlDatabase::removeDatabase(QStringLiteral("build41"));
+    ASSERT_TRUE(QFile::remove(newer));
 }
 
 #endif // MOBEATZ_TRAININGFILES_H

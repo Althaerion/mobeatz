@@ -1,5 +1,6 @@
 #include "mobeatzapp.h"
 #include "jniexception.h"
+#include "pulsesource.h"
 
 #include "devices/bluetooth.h"
 #include "homeform.h"
@@ -31,6 +32,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_plans, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_replay, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_standardTests, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_recovery, QQmlEngine::CppOwnership);
 
     m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
         homeform *home = homeform::singleton();
@@ -59,6 +61,9 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_live.update(device, m_manager->heartRateDevice());
         m_live.pulseControl()->update(m_live, device, now);
         m_standardTests.update(m_live, device, now);
+        m_recovery.update(device, antHeartRate(), QDateTime::currentMSecsSinceEpoch());
+        if (m_live.running())
+            m_recovery.cancel(); // the next training
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>(),
@@ -93,6 +98,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     });
 
     connect(&m_live, &LiveState::statusChanged, this, &MobeatzApp::keepScreenOn);
+    connect(&m_recovery, &PulseRecovery::changed, this, &MobeatzApp::keepScreenOn);
 
     readReducedMotion();
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
@@ -126,6 +132,7 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
             m_trainings->set(id, {{QStringLiteral("template"), templateId}});
         }
     });
+    m_recovery.setStore(trainings);
     m_standardTests.setStore(trainings); // after the plan was noted, it adds to that
     connect(trainings, &TrainingStore::changed, this, [this] {
         TemplateState *current = m_live.templateTraining();
@@ -159,6 +166,7 @@ void MobeatzApp::setHealth(HealthConnect *health) {
 void MobeatzApp::endTraining() {
     if (homeform *home = homeform::singleton())
         home->endTrainingBeforeSwitch();
+    m_recovery.cancel(); // trainer and belt are let go now
 }
 
 void MobeatzApp::startSimulation() {
@@ -231,12 +239,12 @@ void MobeatzApp::readReducedMotion() {
 }
 
 // QZ keeps the screen on all the time, unless that is switched off (android_wakelock). Mobeatz then still does it
-// during a training.
+// during a training and while the countdown of the Pulserholung runs.
 void MobeatzApp::keepScreenOn() {
 #ifdef Q_OS_ANDROID
     if (QSettings().value(QZSettings::android_wakelock, QZSettings::default_android_wakelock).toBool())
         return;
-    const bool on = m_live.running();
+    const bool on = m_live.running() || m_recovery.state() == QStringLiteral("measuring");
     QtAndroid::runOnAndroidThread([on] {
         const QAndroidJniObject window =
             QtAndroid::androidActivity().callObjectMethod("getWindow", "()Landroid/view/Window;");

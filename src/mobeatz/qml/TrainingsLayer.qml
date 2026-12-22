@@ -79,7 +79,10 @@ Item {
         editedIsNew = true
         editedId = id
     }
-    onSummaryIdChanged: if (trainings) trainings.summary.show(summaryId)
+    onSummaryIdChanged: {
+        if (trainings) trainings.summary.show(summaryId)
+        if (app && summaryId === "") app.recovery.cancel() // whoever goes on does not stand still
+    }
     // The next training runs already, neither the summary nor the form comes over it
     onBegunChanged: if (begun) summaryId = ""
     Connections {
@@ -228,6 +231,7 @@ Item {
         anchors.fill: parent
         active: over.summaryId !== ""
         sourceComponent: SummaryPage {
+            app: over.app
             summary: over.trainings.summary.result
             insetLeft: over.insetLeft; insetRight: over.insetRight
             insetTop: over.insetTop; insetBottom: over.insetBottom
