@@ -16,7 +16,7 @@ Item {
     readonly property var range: rangeOf(bands, points)
     readonly property var steps: ["#96602e", "#f3b25e", "#fff0d6"] // start, middle, end: one hue, ever lighter
 
-    height: 300
+    height: 270
     visible: drawable
 
     function rangeOf(bands, points) {
@@ -59,7 +59,7 @@ Item {
     Label { text: "Puls in bpm" }
     Item {
         id: plot
-        anchors { fill: parent; leftMargin: 34; topMargin: 24; bottomMargin: 40; rightMargin: 4 }
+        anchors { fill: parent; leftMargin: 34; topMargin: 24; bottomMargin: 40; rightMargin: 14 }
         Repeater {
             model: chart.ticks(chart.range.bottom, chart.range.top, 7)
             Item {

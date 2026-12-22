@@ -19,7 +19,7 @@ function duration(seconds) {
     return h > 0 ? h + ":" + two(m) + ":" + two(s) : m + ":" + two(s)
 }
 function number(value, decimals) {
-    return value === undefined || isNaN(value) ? "–" : value.toFixed(decimals || 0).replace(".", ",")
+    return value === undefined || isNaN(value) ? "–" : value.toFixed(decimals || 0).replace(".", ",").replace("-", "−")
 }
 // Whole, with a real minus and no -0
 function signed(value) {
