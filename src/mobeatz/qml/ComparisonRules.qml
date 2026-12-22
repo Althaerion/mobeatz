@@ -17,7 +17,9 @@ Flickable {
                         + "so lange wie das längere. Dazu folgen beide derselben Vorgabe, oder ihre mittlere Pulszone liegt "
                         + "höchstens eine halbe Zone auseinander. Die mittlere Pulszone ist der Schnitt über die ganze Zeit mit "
                         + "Puls: halb Zone 2 und halb Zone 3 ergibt 2,5. "
-                        + "Eine Gruppe enthält alle Trainings, die mit ihrem neuesten vergleichbar sind." },
+                        + "Eine Gruppe enthält alle Trainings, die mit ihrem neuesten vergleichbar sind. "
+                        + "Ein Standardtest ist nur mit Standardtests vergleichbar, bei denen Stufe, Trainer, Auswertung und "
+                        + "Korrektur gleich waren." },
                 { title: "Welche zählen nicht?",
                   text: "Simulierte und solche, die du vom Vergleich ausgeschlossen hast, zählen nirgends. Trainings ohne "
                         + "Trainingsart zählen nur bei der Zeit je Pulszone, den besten Minuten und dem längsten Training. "

@@ -318,6 +318,18 @@ TEST_F(MobeatzReplayTest, TheStoredTrainingRefersToBothAndTheNextOneIsFree) {
     EXPECT_TRUE(nothingRuns());
 }
 
+// The column plan of a Standardtest has more than the id, and trained again it is no test
+TEST_F(MobeatzReplayTest, AStandardtestTrainedAgainIsNone) {
+    ASSERT_TRUE(store->set(id, {{"plan", "standardtest-12 begin=0 from=301 to=1501 warmUpPause=0 pause=0"}}));
+    ASSERT_TRUE(replay->start(id, false));
+    EXPECT_EQ(0, StandardTest::levelOf(plan->id()));
+    connectTrainer(true);
+    const QString again = storeLevels(0, {{100, 6}});
+    EXPECT_EQ("nachfahren-" + id, store->info(again).plan);
+    EXPECT_FALSE(app->standardTests()->isTest(again));
+    EXPECT_TRUE(app->standardTests()->isTest(id));
+}
+
 TEST_F(MobeatzReplayTest, BeginsOnlyWithATraining) {
     EXPECT_EQ(QString(), replay->offer(id, false)["refusal"].toString());
     EXPECT_TRUE(replay->offer(id, true)["refusal"].toString().contains("beginnt mit dem Training"));

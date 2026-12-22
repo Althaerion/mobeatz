@@ -12,6 +12,7 @@
 #include "replay.h"
 #include "resistancecontrol.h"
 #include "settingsdirectory.h"
+#include "standardtests.h"
 #include "trainingstore.h"
 
 #include <QElapsedTimer>
@@ -32,6 +33,7 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
     Q_PROPERTY(Replay *replay READ replay CONSTANT)
     Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
+    Q_PROPERTY(StandardTests *standardTests READ standardTests CONSTANT)
     /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
     Q_PROPERTY(bool programLoaded READ programLoaded NOTIFY programLoadedChanged)
     Q_PROPERTY(AppFunctions *functions READ functions CONSTANT)
@@ -54,6 +56,7 @@ class MobeatzApp : public QObject {
     PlanStore *plans() { return &m_plans; }
     Replay *replay() { return &m_replay; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
+    StandardTests *standardTests() { return &m_standardTests; }
     bool programLoaded() const { return m_programLoaded; }
     AppFunctions *functions() { return &m_functions; }
     SettingsDirectory *settings() { return &m_settings; }
@@ -92,6 +95,7 @@ class MobeatzApp : public QObject {
     BackgroundDisplay m_background;
     PlanStore m_plans;
     Replay m_replay{this};
+    StandardTests m_standardTests;
     QPointer<trainprogram> m_program;
     bool m_programLoaded = false;
     AppFunctions m_functions;

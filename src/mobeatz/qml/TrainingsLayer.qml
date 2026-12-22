@@ -10,6 +10,7 @@ Item {
     property QtObject app // MobeatzApp, takes the template
     property QtObject trainings // TrainingStore
     property QtObject health // HealthConnect, null without
+    readonly property QtObject standardTests: app ? app.standardTests : null
     property bool running: false // a training runs
     property bool begun: false   // also in a pause of it
     property bool asksForEntries: true // after a training
@@ -63,10 +64,15 @@ Item {
     }
     function detailsOf(id) { return revision >= 0 && trainings && id !== "" ? trainings.details(id) : ({}) }
 
+    function trainingFinished(id) {
+        if (standardTests && standardTests.isTest(id)) shownId = id // the result, below the form
+        if (asksForEntries) { editedIsNew = true; editedId = id }
+    }
     Connections {
         target: over.trainings
         function onChanged() { over.revision++ }
-        function onFinished(id) { if (over.asksForEntries) { over.editedIsNew = true; over.editedId = id } }
+        // QML hears of a signal before C++ does: MobeatzApp has not noted the Vorgabe and the Trainingsart yet
+        function onFinished(id) { Qt.callLater(over.trainingFinished, id) }
     }
 
     Loader {
@@ -104,6 +110,8 @@ Item {
         active: over.shownId !== ""
         sourceComponent: TrainingPage {
             training: over.detailsOf(over.shownId)
+            test: over.revision >= 0 && over.standardTests ? over.standardTests.result(over.shownId) : ({})
+            onTestRequested: over.shownId = id
             templates: over.app !== null && over.asksForEntries // the history is on
             isTemplate: over.templateId === over.shownId
             onTemplateToggled: isTemplate ? over.app.chooseTemplate("") : over.chooseTemplate(over.shownId)

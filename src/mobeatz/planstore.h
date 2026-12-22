@@ -17,7 +17,7 @@ class PlanStore : public QObject {
     static QString defaultFolder();
 
     QVariantList plans() const;
-    /** Without sections for an unknown id. */
+    /** Also a Standardtest, which is not in the list. Without sections for an unknown id. */
     TrainingPlan plan(const QString &id) const;
 
     Q_INVOKABLE void refresh();
