@@ -21,6 +21,7 @@
 #include "homeform.h"
 #include "mobeatz/rawrecordingstore.h"
 #include "mainwindow.h"
+#include "mobeatz/healthconnect.h"
 #include "mobeatz/mobeatzapp.h"
 #include "mobeatz/trainingstore.h"
 #include "qfit.h"
@@ -2052,6 +2053,8 @@ int main(int argc, char *argv[]) {
         TrainingStore trainings(TrainingStore::defaultFolder(), QDir(homeform::getWritableAppDir()).absolutePath());
         MobeatzApp mobeatz(&bl);
         mobeatz.setTrainings(&trainings);
+        HealthConnect health(&trainings);
+        mobeatz.setHealth(&health);
         engine.rootContext()->setContextProperty("mobeatz", &mobeatz);
         RawRecordingStore rawRecordings; // Mobeatz: records the raw data of every training from here on
         engine.rootContext()->setContextProperty("rawRecordings", &rawRecordings);
@@ -2073,6 +2076,7 @@ int main(int argc, char *argv[]) {
 #endif
         homeform *h = new homeform(&engine, &bl);
         QObject::connect(h, &homeform::fitFileSaved, &trainings, &TrainingStore::finish);
+        health.start();
         QObject::connect(app.data(), &QCoreApplication::aboutToQuit, h,
                          &homeform::aboutToQuit); // NOTE: clazy-unneeded-cast
 #ifdef Q_OS_ANDROID

@@ -44,10 +44,16 @@ public class NotificationClient
                   serviceIntent.putExtra(EXTRA_FOREGROUND_SERVICE_TYPE,
                                          FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
 
+		  try {
 		  if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
 			   context.startForegroundService(serviceIntent);
 		  } else {
 		      context.startService(serviceIntent);
+		  }
+		  } catch (IllegalStateException e) {
+		      // Mobeatz: from Android 12 not allowed while another app is in front, e.g. when the trainer is
+		      // found only then. An exception left pending here would end the app
+		      QLog.e("NotificationClient", "service not started", e);
 		  }
 	 }
 

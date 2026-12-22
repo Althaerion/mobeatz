@@ -89,7 +89,7 @@ const QVector<AppFunction> &AppFunctions::table() {
          {"tile_coretemperature_*", "tile_heat_time_in_zone_*"},
          {}},
 
-        // Written by homeform.cpp, which asks isOn()
+        // Sent by healthconnect.cpp, which asks isOn()
         {"healthConnect", services, "Health Connect", "Trainings an Google Fit, Samsung Health und andere geben", true,
          false, {"healthConnect"}, {}, {}, {}, {}},
         {"strava", services, "Strava", "Trainings nach dem Ende hochladen", false, false, {"strava"}, {}, {},

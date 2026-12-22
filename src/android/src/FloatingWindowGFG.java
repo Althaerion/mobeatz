@@ -69,6 +69,8 @@ public class FloatingWindowGFG extends Service {
 	 private int horizontalBarDp = 70; // .horizontal-bar height in hfloating.htm
 	 // Modern look (ui_modern): the window has rounded corners, Material 3 Corner Large
 	 private boolean modernLook = false;
+	 // Mobeatz: its small window has a page of its own, moves with the finger at once and opens the app by a tap
+	 private boolean mobeatz = false;
 	 private static final int MODERN_CORNER_DP = 16;
 	 private int currentMarginDp = 0;
 	 // While the drag margins are shown the horizontal window is moved up by this much, so the bar stays
@@ -127,7 +129,8 @@ public class FloatingWindowGFG extends Service {
 		  handler = new Handler(Looper.getMainLooper());
 		  // the page may carry the theme of the modern look as its URL fragment (homeform::floatingOpen)
 		  horizontalLayout = FloatingHandler._htmlPage.startsWith("hfloating.htm");
-		  modernLook = FloatingHandler._htmlPage.contains("modern=1");
+		  mobeatz = TrainingInBackground.isPage(FloatingHandler._htmlPage);
+		  modernLook = mobeatz || FloatingHandler._htmlPage.contains("modern=1");
 		  if (modernLook) {
 		      handleColor = themeColor("muted", 0xFFA2A8B3);
 		      handleActiveColor = themeColor("accent", 0xFFB69DF8);
@@ -172,7 +175,8 @@ public class FloatingWindowGFG extends Service {
                   // Add JavaScript interface for communication with HTML
                   webView.addJavascriptInterface(new WebAppInterface(), "Android");
                   
-                  webView.loadUrl("http://localhost:" + FloatingHandler._port + "/floating/" + FloatingHandler._htmlPage);
+                  webView.loadUrl(mobeatz ? TrainingInBackground.pageUrl()
+                          : "http://localhost:" + FloatingHandler._port + "/floating/" + FloatingHandler._htmlPage);
                   webView.clearView();
                   webView.measure(100, 100);
                   webView.setAlpha(Float.valueOf(FloatingHandler._alpha) / 100.0f);
@@ -239,12 +243,14 @@ public class FloatingWindowGFG extends Service {
 		  // The ViewGroup that inflates the floating_layout.xml is
 		  // added to the WindowManager with all the parameters
 		  windowManager.addView(floatView, floatWindowLayoutParam);
-		  addResizeHandle();
+		  if (!mobeatz) {
+		      addResizeHandle();
+		  }
 
 
 		  // Another feature of the floating window is, the window is movable.
 		  // The window can be moved at any position on the screen.
-		  floatView.setOnTouchListener(new View.OnTouchListener() {
+		  final View.OnTouchListener dragListener = new View.OnTouchListener() {
 			   final WindowManager.LayoutParams floatWindowLayoutUpdateParam = floatWindowLayoutParam;
 				int initialX;
 				int initialY;
@@ -325,6 +331,9 @@ public class FloatingWindowGFG extends Service {
 						  case MotionEvent.ACTION_UP:
 						      // If it wasn't a drag, it's a tap - let the WebView handle it
 						      if (!isDragging) {
+						          if (mobeatz) {
+						              startActivity(TrainingInBackground.openApp(FloatingWindowGFG.this));
+						          }
 						          return false; // Let the event propagate to WebView
 						      }
 						      isDragging = false;
@@ -332,7 +341,15 @@ public class FloatingWindowGFG extends Service {
 								}
 							return isDragging && isDraggingEnabled; // Consume the event only if we're dragging and dragging is enabled
 					}
-			});
+			};
+		  floatView.setOnTouchListener(dragListener);
+		  if (mobeatz) {
+		      // nothing to touch on its page
+		      webView.setOnTouchListener((view, event) -> {
+		          dragListener.onTouch(view, event);
+		          return true;
+		      });
+		  }
 	 }
 
     // It is called when stopService()
@@ -356,6 +373,9 @@ public class FloatingWindowGFG extends Service {
 	 // Method to enable dragging temporarily for 5 seconds
 	 private void enableDraggingTemporarily() {
 	     isDraggingEnabled = true;
+	     if (mobeatz) {
+	         return;
+	     }
 	     
 	     // Increase margin for better dragging experience
 	     setWebViewMargin(originalMargin);
@@ -510,7 +530,9 @@ public class FloatingWindowGFG extends Service {
 	         if (modernLook && floatView.getBackground() instanceof GradientDrawable) {
 	             ((GradientDrawable) floatView.getBackground()).setCornerRadius(MODERN_CORNER_DP * displayMetrics.density);
 	         }
-	         sizeResizeHandle();
+	         if (resizeHandle != null) {
+	             sizeResizeHandle();
+	         }
 	     }
 	     // a drag of the handle goes on from the new screen
 	     if (resizeHandle != null) {
@@ -870,6 +892,11 @@ public class FloatingWindowGFG extends Service {
 	 
 	 // JavaScript interface class
 	 public class WebAppInterface {
+	     @JavascriptInterface
+	     public String trainingValues() {
+	         return TrainingInBackground.windowValues;
+	     }
+
 	     @JavascriptInterface
 	     public void expandFloatingWindow(int additionalHeight) {
 	         handler.post(new Runnable() {

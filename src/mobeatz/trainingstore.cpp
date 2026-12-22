@@ -93,6 +93,8 @@ QVariantMap entry(const TrainingInfo &info) {
             {QStringLiteral("note"), info.note},
             {QStringLiteral("effort"), info.effort},
             {QStringLiteral("simulated"), info.simulated},
+            {QStringLiteral("transferState"), info.transferState},
+            {QStringLiteral("transferError"), info.transferError},
             {QStringLiteral("device"), info.device},
             {QStringLiteral("excluded"), info.excluded},
             {QStringLiteral("corrected"), info.corrected()}};
@@ -559,6 +561,8 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
                  {QStringLiteral("seconds"), training.info.seconds},
                  {QStringLiteral("average_power"), orNull(training.info.averagePower)},
                  {QStringLiteral("average_heart"), orNull(training.info.averageHeart)}});
+        if (importedDevice.isEmpty())
+            emit extended(id);
     }
     return id;
 }

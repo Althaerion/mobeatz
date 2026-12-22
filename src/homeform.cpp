@@ -21,7 +21,6 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include "material.h"
-#include "mobeatz/appfunctions.h"
 #include "qfit.h"
 #include "simplecrypt.h"
 #include "templateinfosenderbuilder.h"
@@ -8070,7 +8069,7 @@ void homeform::update() {
         qDebug() << "!!!!QSETTINGS ERROR!" << settings.status();
     }
 
-    updateAndroidNotification(settings);
+    // Mobeatz: BackgroundDisplay writes the notification, not updateAndroidNotification(settings)
 
     if ((paused || stopped) &&
         settings.value(QZSettings::top_bar_enabled, QZSettings::default_top_bar_enabled).toBool()) {
@@ -11692,80 +11691,6 @@ void homeform::saveSessionAsTrainingProgram() {
     }
 }
 
-#ifdef Q_OS_ANDROID
-static void healthConnectWriteWorkout(const QList<SessionLine> &session, bluetoothdevice *dev, const QString &workoutName) {
-    if (!dev || session.isEmpty()) {
-        return;
-    }
-
-    QJsonArray samples;
-    for (const SessionLine &line : session) {
-        if (!line.time.isValid()) {
-            continue;
-        }
-
-        QJsonObject sample;
-        sample.insert(QStringLiteral("time"), static_cast<double>(line.time.toMSecsSinceEpoch()));
-        sample.insert(QStringLiteral("speed"), line.speed);
-        sample.insert(QStringLiteral("inclination"), line.inclination);
-        sample.insert(QStringLiteral("distance"), line.distance);
-        sample.insert(QStringLiteral("watt"), static_cast<int>(line.watt));
-        sample.insert(QStringLiteral("resistance"), line.resistance);
-        sample.insert(QStringLiteral("peloton_resistance"), line.peloton_resistance);
-        sample.insert(QStringLiteral("heart"), static_cast<int>(line.heart));
-        sample.insert(QStringLiteral("pace"), line.pace);
-        sample.insert(QStringLiteral("cadence"), static_cast<int>(line.cadence));
-        sample.insert(QStringLiteral("calories"), line.calories);
-        sample.insert(QStringLiteral("elevationGain"), line.elevationGain);
-        sample.insert(QStringLiteral("negativeElevationGain"), line.negativeElevationGain);
-        sample.insert(QStringLiteral("elapsedTime"), static_cast<int>(line.elapsedTime));
-        sample.insert(QStringLiteral("totalStrokes"), static_cast<int>(line.totalStrokes));
-        sample.insert(QStringLiteral("avgStrokesRate"), line.avgStrokesRate);
-        sample.insert(QStringLiteral("maxStrokesRate"), line.maxStrokesRate);
-        sample.insert(QStringLiteral("avgStrokesLength"), line.avgStrokesLength);
-        sample.insert(QStringLiteral("instantaneousStrideLengthCM"), line.instantaneousStrideLengthCM);
-        sample.insert(QStringLiteral("groundContactMS"), line.groundContactMS);
-        sample.insert(QStringLiteral("verticalOscillationMM"), line.verticalOscillationMM);
-        sample.insert(QStringLiteral("stepCount"), line.stepCount);
-        sample.insert(QStringLiteral("coreTemp"), line.coreTemp);
-        sample.insert(QStringLiteral("bodyTemp"), line.bodyTemp);
-        sample.insert(QStringLiteral("heatStrainIndex"), line.heatStrainIndex);
-        sample.insert(QStringLiteral("hrv"), line.hrv);
-
-        if (line.coordinate.isValid()) {
-            sample.insert(QStringLiteral("latitude"), line.coordinate.latitude());
-            sample.insert(QStringLiteral("longitude"), line.coordinate.longitude());
-            sample.insert(QStringLiteral("altitude"), line.coordinate.altitude());
-        }
-
-        samples.append(sample);
-    }
-
-    if (samples.isEmpty()) {
-        return;
-    }
-
-    QAndroidJniObject activity = QAndroidJniObject::callStaticObjectMethod(
-        "org/qtproject/qt5/android/QtNative", "activity", "()Landroid/app/Activity;");
-    if (!activity.isValid()) {
-        qDebug() << "Health Connect upload skipped: Android activity is not available";
-        return;
-    }
-
-    const QString title = workoutName.isEmpty() ? QStringLiteral("QZ workout") : workoutName;
-    QAndroidJniObject jTitle = QAndroidJniObject::fromString(title);
-    QAndroidJniObject jDeviceName = QAndroidJniObject::fromString(dev->bluetoothDevice.name());
-    QAndroidJniObject jSamplesJson =
-        QAndroidJniObject::fromString(QString::fromUtf8(QJsonDocument(samples).toJson(QJsonDocument::Compact)));
-
-    QAndroidJniObject::callStaticMethod<void>(
-        "org/cagnulen/qdomyoszwift/HealthConnectHelper", "writeWorkoutJson",
-        "(Landroid/content/Context;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;)V",
-        activity.object<jobject>(), jTitle.object<jstring>(), static_cast<jint>(dev->deviceType()),
-        jDeviceName.object<jstring>(), jSamplesJson.object<jstring>());
-}
-#endif
-
 void homeform::fit_save_clicked() {
 
     QString path = getWritableAppDir();
@@ -11812,13 +11737,7 @@ void homeform::fit_save_clicked() {
             fitProcessor->processFile(filename);
             workoutModel->refresh();
         }
-        emit fitFileSaved(filename);
-
-#ifdef Q_OS_ANDROID
-        if (AppFunctions::isOn(QStringLiteral("healthConnect"))) {
-            healthConnectWriteWorkout(Session, dev, workoutName);
-        }
-#endif
+        emit fitFileSaved(filename); // Mobeatz: also starts the transfer to Health Connect (healthconnect.cpp)
 
         QSettings settings;
 

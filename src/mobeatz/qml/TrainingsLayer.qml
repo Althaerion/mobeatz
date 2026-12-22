@@ -6,7 +6,9 @@ import "trainingtext.js" as Texts
 // questions before deleting and after a crash
 Item {
     id: over
+    objectName: "trainingsLayer"
     property QtObject trainings // TrainingStore
+    property QtObject health // HealthConnect, null without
     property bool running: false // a training runs
     property bool asksForEntries: true // after a training
     property real insetLeft: 0
@@ -90,6 +92,8 @@ Item {
             insetTop: over.insetTop; insetBottom: over.insetBottom
             onCloseRequested: over.shownId = ""
             onEditRequested: { over.editedIsNew = false; over.editedId = over.shownId }
+            health: over.health
+            onSendRequested: over.health.send(over.shownId)
             onDeleteRequested: { over.deleteFailed = false; over.deleting = true }
             onCorrectRequested: over.correctingId = over.shownId
             onExcludeRequested: over.trainings.exclude(over.shownId, excluded)

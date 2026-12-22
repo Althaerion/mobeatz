@@ -1,0 +1,221 @@
+#include "Tools/testsettings.h"
+#include "appfunctions.h"
+#include "testhealthconnect.h"
+#include "trainingfiles.h"
+
+#include <QJsonArray>
+#include <QTest>
+#include <gtest/gtest.h>
+#include <memory>
+
+class MobeatzHealthConnectTest : public testing::Test {
+  protected:
+    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzHealthConnect")};
+    QTemporaryDir folder;
+    const QDateTime start = QDateTime(QDate(2026, 12, 20), QTime(14, 28, 53), Qt::UTC);
+    std::unique_ptr<TrainingStore> store;
+    std::unique_ptr<TestHealthConnect> health;
+
+    void SetUp() override {
+        settings.qsettings.clear();
+        settings.qsettings.setValue("mobeatz/wizard_done", true);
+        settings.activate();
+        startApp();
+    }
+    void startApp() {
+        health.reset();
+        store = std::make_unique<TrainingStore>(folder.path());
+        health = std::make_unique<TestHealthConnect>(store.get());
+        health->start();
+    }
+    QString state(const QString &id) { return store->info(id).transferState; }
+};
+
+TEST_F(MobeatzHealthConnectTest, SendsAFinishedTrainingByItself) {
+    const QString id = storeTraining(*store, start, 600, [](int s) {
+        return TrainingSecond{s == 0 ? 0.0 : 150.0, s == 1 ? 0.0 : 130.0, 72, 6};
+    });
+    ASSERT_EQ(1, health->sent.size());
+    const QJsonObject training = health->sent.at(0);
+    EXPECT_EQ(id, training["id"].toString());
+    EXPECT_EQ(QString(), training["title"].toString());
+    EXPECT_FALSE(training["simulated"].toBool());
+    EXPECT_EQ(start.toSecsSinceEpoch(), qint64(training["start"].toDouble()));
+    EXPECT_EQ("crosstrainer", training["device"].toString());
+    ASSERT_EQ(600, training["power"].toArray().size());
+    ASSERT_EQ(600, training["heart"].toArray().size());
+    ASSERT_EQ(600, training["cadence"].toArray().size());
+    EXPECT_TRUE(training["power"].toArray().at(0).isNull()); // 0 W while pedaling is no value
+    EXPECT_TRUE(training["heart"].toArray().at(1).isNull());
+    EXPECT_EQ(150, training["power"].toArray().at(9).toDouble());
+    EXPECT_EQ(130, training["heart"].toArray().at(9).toDouble());
+    EXPECT_EQ(72, training["cadence"].toArray().at(9).toDouble());
+    EXPECT_NEAR(599 * 8 / 3600.0, training["distance"].toDouble(), 0.01); // km
+    EXPECT_NEAR(90, training["calories"].toDouble(), 1);
+
+    EXPECT_EQ("waiting", state(id));
+    health->onResult(id, "sent", "Es fehlt: Puls (keine Berechtigung).");
+    EXPECT_EQ("sent", state(id));
+    EXPECT_EQ("Es fehlt: Puls (keine Berechtigung).", store->info(id).transferError);
+}
+
+TEST_F(MobeatzHealthConnectTest, SendsTheOwnNameAndTheCorrections) {
+    const QString id = storeTraining(*store, start, 60, [](int) { return TrainingSecond{200, 130, 100, 6}; });
+    store->set(id, {{"name", "Abendrunde"}, {"power_factor", 0.5}, {"cadence_factor", 0.5}});
+    EXPECT_TRUE(health->send(id));
+    ASSERT_EQ(2, health->sent.size());
+    EXPECT_EQ("Abendrunde", health->sent.at(1)["title"].toString());
+    EXPECT_EQ(100, health->sent.at(1)["power"].toArray().at(5).toDouble());
+    EXPECT_EQ(50, health->sent.at(1)["cadence"].toArray().at(5).toDouble());
+}
+
+TEST_F(MobeatzHealthConnectTest, ASecondExportOfTheSameTrainingGoesOnlyIfItIsLonger) {
+    const QString id = storeTraining(*store, start, 60);
+    health->onResult(id, "sent", "");
+    EXPECT_EQ(id, storeTraining(*store, start, 60));
+    EXPECT_EQ(1, health->sent.size());
+    EXPECT_EQ("sent", state(id));
+
+    EXPECT_EQ(id, storeTraining(*store, start, 90));
+    ASSERT_EQ(2, health->sent.size());
+    EXPECT_EQ(id, health->sent.at(1)["id"].toString());
+    EXPECT_EQ(90, health->sent.at(1)["power"].toArray().size());
+    EXPECT_EQ("waiting", state(id));
+}
+
+TEST_F(MobeatzHealthConnectTest, AFailureKeepsItsReasonUntilItIsSentAgain) {
+    const QString id = storeTraining(*store, start, 60);
+    health->onResult(id, "failed", "Health Connect antwortet nicht.");
+    EXPECT_EQ("failed", state(id));
+    EXPECT_EQ("Health Connect antwortet nicht.", store->info(id).transferError);
+    EXPECT_EQ("failed", store->details(id)["transferState"].toString());
+    EXPECT_EQ("Health Connect antwortet nicht.", store->details(id)["transferError"].toString());
+    EXPECT_EQ(1, health->openCount());
+
+    EXPECT_TRUE(health->send(id));
+    EXPECT_EQ("waiting", state(id));
+    EXPECT_EQ("", store->info(id).transferError);
+    health->onResult(id, "sent", "");
+    EXPECT_EQ(0, health->openCount());
+}
+
+TEST_F(MobeatzHealthConnectTest, NeverSendsASimulatedTraining) {
+    const QString id = storeTraining(*store, start, 60);
+    store->set(id, {{"simulated", 1}, {"transfer_state", "failed"}});
+    EXPECT_FALSE(health->send(id));
+    EXPECT_EQ(0, health->openCount());
+    health->sendOpen();
+    startApp();
+    EXPECT_EQ(0, health->sent.size());
+}
+
+TEST_F(MobeatzHealthConnectTest, DoesNotSendATrainingThatIsSimulatedFromTheStart) {
+    fakeSimulatedTraining(*store, start);
+    ASSERT_EQ(1, store->all().size());
+    ASSERT_TRUE(store->all().at(0).simulated);
+    EXPECT_EQ(0, health->sent.size());
+    EXPECT_EQ("", store->all().at(0).transferState);
+}
+
+TEST_F(MobeatzHealthConnectTest, AMissingFileIsAFailureWithAReason) {
+    const QString id = storeTraining(*store, start, 60);
+    ASSERT_TRUE(QFile::remove(folder.filePath("Trainings/" + id + ".fit")));
+    EXPECT_FALSE(health->send(id));
+    EXPECT_EQ("failed", state(id));
+    EXPECT_EQ("Die Trainingsdatei fehlt oder ist beschädigt.", store->info(id).transferError);
+    EXPECT_FALSE(health->send("unbekannt"));
+}
+
+// The app was closed before Health Connect had answered
+TEST_F(MobeatzHealthConnectTest, FinishesAtTheNextStartWhatWasWaiting) {
+    const QString waiting = storeTraining(*store, start, 60);
+    const QString failed = storeTraining(*store, start.addDays(-1), 60);
+    const QString old = storeTraining(*store, start.addDays(-2), 60);
+    health->onResult(failed, "failed", "Grund.");
+    store->set(old, {{"transfer_state", ""}});
+    startApp();
+    ASSERT_EQ(1, health->sent.size()); // a failure waits for the person, the old one was never meant to go
+    EXPECT_EQ(waiting, health->sent.at(0)["id"].toString());
+}
+
+TEST_F(MobeatzHealthConnectTest, SendsWhatIsOpenAsSoonAsThePermissionsAreThere) {
+    health->onStatus("missing", {"Trainings", "Puls"});
+    EXPECT_EQ("missing", health->status());
+    EXPECT_EQ((QStringList{"Trainings", "Puls"}), health->missing());
+    const QString id = storeTraining(*store, start, 60);
+    health->onResult(id, "failed", "Die Berechtigung, Trainings zu schreiben, fehlt.");
+    ASSERT_EQ(1, health->sent.size());
+
+    health->onStatus("ready", {});
+    EXPECT_EQ("ready", health->status());
+    EXPECT_EQ(2, health->sent.size());
+    health->onResult(id, "failed", "Health Connect antwortet nicht.");
+    health->onStatus("ready", {}); // checked again, nothing new
+    EXPECT_EQ(2, health->sent.size());
+}
+
+TEST_F(MobeatzHealthConnectTest, AsksForPermissionsByItselfOnlyOnce) {
+    EXPECT_EQ(QStringList{"refresh"}, health->asked);
+    health->onStatus("missing", {"Trainings"});
+    EXPECT_EQ((QStringList{"refresh", "requestAtStart"}), health->asked);
+    health->onStatus("missing", {"Trainings"});
+    startApp();
+    health->onStatus("missing", {"Trainings"});
+    EXPECT_EQ(QStringList{"refresh"}, health->asked);
+    health->requestPermissions(); // a person always can
+    health->openSettings();
+    EXPECT_EQ((QStringList{"refresh", "requestByPerson", "openSettings"}), health->asked);
+}
+
+TEST_F(MobeatzHealthConnectTest, DoesNotAskBeforeTheWizardIsDone) {
+    QSettings().setValue("mobeatz/wizard_done", false);
+    health->onStatus("missing", {"Trainings"});
+    EXPECT_FALSE(health->asked.contains("requestAtStart"));
+    QSettings().setValue("mobeatz/wizard_done", true);
+    health->onStatus("missing", {"Trainings"});
+    EXPECT_TRUE(health->asked.contains("requestAtStart"));
+}
+
+TEST_F(MobeatzHealthConnectTest, DoesNothingByItselfWhileTheFunctionIsOff) {
+    const QString waiting = storeTraining(*store, start.addDays(-1), 60);
+    AppFunctions().select({"elliptical", "history"});
+    startApp();
+    const QString id = storeTraining(*store, start, 60);
+    health->onStatus("missing", {"Trainings"});
+    health->onStatus("ready", {});
+    EXPECT_EQ(0, health->sent.size());
+    EXPECT_FALSE(health->asked.contains("requestAtStart"));
+    EXPECT_EQ("", state(id));
+    EXPECT_EQ("waiting", state(waiting));
+}
+
+// It may be in Health Connect already, from the app it comes from
+TEST_F(MobeatzHealthConnectTest, AnImportedTrainingGoesOnlyByHand) {
+    const auto import = [this](int seconds) {
+        TrainingImport *importer = store->importer();
+        importer->start({writeTraining(folder.filePath("old.fit"), trainingLines(start, seconds))}, "laufband");
+        ASSERT_TRUE(QTest::qWaitFor([importer] { return !importer->running(); }, 20000));
+    };
+    import(60);
+    import(90); // the longer file of the same training
+    ASSERT_EQ(1, store->all().size());
+    const TrainingInfo imported = store->all().at(0);
+    EXPECT_EQ(90, imported.seconds);
+    EXPECT_EQ(0, health->sent.size());
+    EXPECT_EQ("", imported.transferState);
+    startApp();
+    health->onStatus("missing", {"Trainings"});
+    health->onStatus("ready", {});
+    EXPECT_EQ(0, health->sent.size());
+
+    EXPECT_TRUE(health->send(imported.id));
+    ASSERT_EQ(1, health->sent.size());
+    EXPECT_EQ("laufband", health->sent.at(0)["device"].toString());
+}
+
+TEST_F(MobeatzHealthConnectTest, AnAnswerForADeletedTrainingChangesNothing) {
+    const QString id = storeTraining(*store, start, 60);
+    ASSERT_TRUE(store->remove(id, false));
+    health->onResult(id, "sent", "");
+    EXPECT_EQ(0, store->all().size());
+}
