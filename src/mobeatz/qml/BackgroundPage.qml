@@ -1,23 +1,13 @@
 import QtQuick 2.15
-import QtQuick.Templates 2.15 as T
 import "."
 
 // The switch of the floating window over other apps, and why Android has to allow it
-Rectangle {
+MobeatzPage {
     id: page
     objectName: "backgroundPage"
-    property QtObject app // MobeatzApp
+    title: "Neben anderen Apps"
     property QtObject background: app ? app.background : null // BackgroundDisplay
-    property real insetLeft: 0
-    property real insetRight: 0
-    property real insetTop: 0
-    property real insetBottom: 0
-    signal closeRequested()
-
     readonly property bool explaining: background !== null && background.permissionMissing
-    color: Style.ground
-
-    MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: wheel.accepted = true } // nothing reaches the page below
 
     component Note: Text {
         width: parent.width
@@ -26,35 +16,10 @@ Rectangle {
         font { family: Style.textFont; pixelSize: 16 }
     }
 
-    Item {
-        id: header
-        x: page.insetLeft + 16
-        y: page.insetTop + 8
-        width: page.width - page.insetLeft - page.insetRight - 32
-        height: 48
-        Text {
-            anchors { left: parent.left; right: closeButton.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-            text: "Neben anderen Apps"
-            color: Style.text
-            elide: Text.ElideRight
-            font { family: Style.numberFont; pixelSize: 24 }
-            Accessible.role: Accessible.Heading
-            Accessible.name: text
-        }
-        FrameButton {
-            id: closeButton
-            objectName: "closeButton"
-            anchors.right: parent.right
-            text: "Fertig"
-            fill: Style.accent; ink: Style.ink
-            onClicked: page.closeRequested()
-        }
-    }
-
     Flickable {
-        anchors { top: header.bottom; topMargin: 12; bottom: parent.bottom; horizontalCenter: header.horizontalCenter }
-        width: Math.min(header.width, 560)
-        contentHeight: content.height + page.insetBottom + 16
+        anchors { top: parent.top; topMargin: 4; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+        width: Math.min(parent.width, 560)
+        contentHeight: content.height + 16
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -63,56 +28,16 @@ Rectangle {
             width: parent.width
             spacing: 14
 
-            T.AbstractButton {
-                id: windowSwitch
+            FunctionRow {
                 objectName: "windowSwitch"
                 width: parent.width
-                height: texts.height + 28
-                readonly property bool selected: page.background !== null && page.background.windowOn
-                Accessible.role: Accessible.CheckBox
-                Accessible.name: "Schwebendes Fenster"
-                Accessible.description: note.text
-                Accessible.checkable: true
-                Accessible.checked: selected
-                Accessible.onPressAction: clicked()
-                Accessible.onToggleAction: clicked()
-                onClicked: page.background.switchWindow(!selected && !page.explaining)
-
-                background: Rectangle {
-                    radius: 16
-                    color: windowSwitch.down ? Qt.darker(Style.card, 1.2) : Style.card
-                    border { width: windowSwitch.visualFocus ? 3 : 0; color: Style.accent }
-                }
-                contentItem: Item {
-                    Column {
-                        id: texts
-                        anchors { left: parent.left; right: track.left; leftMargin: 16; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        spacing: 4
-                        Text {
-                            width: parent.width
-                            text: "Schwebendes Fenster"
-                            color: Style.text
-                            wrapMode: Text.WordWrap
-                            font { family: Style.boldFont; bold: true; pixelSize: 18 }
-                        }
-                        Note {
-                            id: note
-                            text: "Zeigt Puls, Pulszone, Watt und Zeit über der anderen App, sobald du Mobeatz im Training verlässt. Ziehen verschiebt es, Antippen öffnet Mobeatz."
-                        }
-                    }
-                    Rectangle {
-                        id: track
-                        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                        width: 48; height: 28; radius: 14
-                        color: windowSwitch.selected ? Style.accent : "transparent"
-                        border { width: 2; color: windowSwitch.selected ? Style.accent : Style.dimText }
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: windowSwitch.selected ? 24 : 6
-                            width: windowSwitch.selected ? 20 : 16; height: width; radius: width / 2
-                            color: windowSwitch.selected ? Style.ink : Style.dimText
-                        }
-                    }
+                text: "Schwebendes Fenster"
+                note: "Zeigt Puls, Pulszone, Watt und Zeit über der anderen App, sobald du Mobeatz im Training verlässt. Ziehen verschiebt es, Antippen öffnet Mobeatz."
+                readonly property bool windowOn: page.background !== null && page.background.windowOn
+                checked: windowOn
+                onClicked: {
+                    page.background.switchWindow(!windowOn && !page.explaining)
+                    checked = Qt.binding(function() { return windowOn }) // the click has set it, but Android decides too
                 }
             }
 
@@ -134,7 +59,7 @@ Rectangle {
                         text: "Android muss das Fenster erst erlauben"
                         color: Style.text
                         wrapMode: Text.WordWrap
-                        font { family: Style.boldFont; bold: true; pixelSize: 18 }
+                        font { family: Style.boldFont; bold: true; pixelSize: 17 }
                     }
                     Note {
                         text: "Tippe auf den Knopf, wähle in der Liste Mobeatz und schalte „Einblendung über anderen Apps zulassen“ ein. Danach kommst du mit „Zurück“ wieder hierher und das Fenster ist an."
