@@ -1,6 +1,7 @@
 package org.cagnulen.qdomyoszwift;
 
 import android.content.Context;
+import android.os.SystemClock;
 import org.cagnulen.qdomyoszwift.QLog;
 import android.app.Activity;
 
@@ -58,7 +59,7 @@ public class BikeChannelController {
     public long calories = 0;         // Total calories burned
     public EquipmentType equipmentType = EquipmentType.UNKNOWN;
     public EquipmentState equipmentState = EquipmentState.ASLEEP_OFF;
-    public int heartRate = 0;         // Heart rate from equipment
+    private final FreshHeartRate heartRate = new FreshHeartRate(SystemClock::elapsedRealtime); // from equipment
     public HeartRateDataSource heartRateSource = HeartRateDataSource.UNKNOWN;
     public BigDecimal elapsedTime = new BigDecimal(0); // Elapsed time in seconds
     
@@ -284,12 +285,12 @@ public class BikeChannelController {
                     }
 
                     if (instantaneousHeartRate != -1) {
-                        heartRate = instantaneousHeartRate;
+                        heartRate.set(instantaneousHeartRate);
                         heartRateSource = source;
                     }
 
                     QLog.d(TAG, "General Data - Time: " + elapsedTime + "s, Distance: " +
-                          distance + "m, Speed: " + speed + "m/s, HR: " + heartRate + "bpm");
+                          distance + "m, Speed: " + speed + "m/s, HR: " + heartRate.get() + "bpm");
                 }
             });
         }
@@ -529,7 +530,7 @@ public class BikeChannelController {
     }
 
     public int getHeartRate() {
-        return heartRate;
+        return heartRate.get();
     }
 
     public BigDecimal getElapsedTime() {
