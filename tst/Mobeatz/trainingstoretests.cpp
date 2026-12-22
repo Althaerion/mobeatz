@@ -9,6 +9,7 @@
 #include <QSignalSpy>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QThread>
 #include <cmath>
 #include <gtest/gtest.h>
 
@@ -29,7 +30,11 @@ class MobeatzTrainingStoreTest : public testing::Test {
     void TearDown() override { RawRecorder::setFolder(QString()); }
 
     QString exported(const char *name, const QList<SessionLine> &lines) {
-        return writeTraining(qz.filePath(QLatin1String(name)), lines);
+        // The file system stamps with a clock some ms behind the one of the app. In a training a backup is a minute away.
+        QThread::msleep(20);
+        const QString file = writeTraining(qz.filePath(QLatin1String(name)), lines);
+        QThread::msleep(20);
+        return file;
     }
     int filesOfTrainings() { return QDir(folder.filePath("Trainings")).entryList(QDir::Files).size(); }
     static QStringList ids(const QVariantList &entries) {
