@@ -292,6 +292,7 @@ TEST_F(MobeatzTrainingsPageTest, IsPictured) {
     picture("training-angaben", {{"editedId", hard}});
     picture("training-angaben-neu", {{"editedId", noPulse}, {"editedIsNew", true}});
     picture("training-loeschen", {{"shownId", hard}, {"deleting", true}});
+    app.reset(); // it still points to the store
     store = std::make_unique<TrainingStore>(folder.filePath("leer"));
     picture("trainings-leer", {{"listOpen", true}});
 }
