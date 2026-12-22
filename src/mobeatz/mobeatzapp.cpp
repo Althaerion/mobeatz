@@ -60,7 +60,9 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_standardTests.update(m_live, device, now);
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
-                               device ? device->evaluation.changes() : QVector<Evaluation::Change>());
+                               device ? device->evaluation.changes() : QVector<Evaluation::Change>(),
+                               m_standardTests.run().level > 0 ? m_standardTests.run().toString()
+                                                               : m_live.plan()->trainingId());
         m_evaluation.update(device);
         m_background.update(m_live, QDateTime::currentMSecsSinceEpoch());
         HeartZones::current().applyToQz(); // the settings of QZ may change them

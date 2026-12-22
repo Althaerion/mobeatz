@@ -54,6 +54,8 @@ class LiveState : public QObject {
 
     bool connected() const { return m_connected; }
     bool running() const { return m_running; }
+    /** No second of the training goes by: paused, or without a device at all. A lost connection is no pause. */
+    bool paused() const { return m_paused; }
     bool simulated() const { return m_simulated; }
     QString trainerName() const { return m_trainerName; }
     QString pulseSource() const { return m_pulseSource; }
@@ -113,6 +115,7 @@ class LiveState : public QObject {
     QList<QObject *> m_metrics;
     bool m_connected = false;
     bool m_running = false;
+    bool m_paused = true;
     bool m_simulated = false;
     QString m_trainerName;
     QString m_pulseSource;

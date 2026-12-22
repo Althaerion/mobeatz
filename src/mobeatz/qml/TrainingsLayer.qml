@@ -73,6 +73,7 @@ Item {
         function onChanged() { over.revision++ }
         // QML hears of a signal before C++ does: MobeatzApp has not noted the Vorgabe and the Trainingsart yet
         function onFinished(id) { Qt.callLater(over.trainingFinished, id) }
+        function onRecovered(id) { Qt.callLater(over.trainingFinished, id) }
     }
 
     Loader {

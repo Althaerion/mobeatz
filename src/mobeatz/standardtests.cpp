@@ -35,6 +35,10 @@ void StandardTests::setStore(TrainingStore *store) {
     m_store = store;
     connect(store, &TrainingStore::finished, this, [this](const QString &id) { this->store(id, true); });
     connect(store, &TrainingStore::extended, this, [this](const QString &id) { this->store(id, false); });
+    connect(store, &TrainingStore::recovered, this, [this](const QString &id) {
+        if (isTest(id))
+            m_store->set(id, {{QStringLiteral("kind"), testKind}});
+    });
     connect(store, &TrainingStore::changed, this, &StandardTests::changed);
 }
 

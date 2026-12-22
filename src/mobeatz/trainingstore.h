@@ -49,9 +49,10 @@ class TrainingStore : public QObject {
 
     /**
      * Called some times a second: notes what finish() and a recovery need to know. recording: file of RawRecorder,
-     * modes: Evaluation::changes().
+     * modes: Evaluation::changes(). plan: what the training will have in its column plan. now: ms since 1970.
      */
-    void track(const LiveState &live, const QString &recording, const QVector<Evaluation::Change> &modes = {});
+    void track(const LiveState &live, const QString &recording, const QVector<Evaluation::Change> &modes = {},
+               const QString &plan = QString(), qint64 now = QDateTime::currentMSecsSinceEpoch());
 
     QStringList tags() const;
     QVariantMap recoverable() const;
@@ -97,6 +98,8 @@ class TrainingStore : public QObject {
     void recoverableChanged();
     /** A training was added that was not there before. */
     void finished(const QString &id);
+    /** A training that a crash had cut off was added. Another one may be running, what is set now belongs to that. */
+    void recovered(const QString &id);
     /** A longer export has replaced the file of a training. */
     void extended(const QString &id);
 
@@ -112,9 +115,13 @@ class TrainingStore : public QObject {
         QStringList recordings;
         QStringList modes; // "second id"
         QStringList pulseControl; // PulseEvent::toString()
+        QStringList pauses; // "second duration"
+        QString plan; // as in the table trainings
+        QString templateId;
         bool operator==(const Context &other) const {
             return simulated == other.simulated && zoneLimits == other.zoneLimits &&
-                   recordings == other.recordings && modes == other.modes && pulseControl == other.pulseControl;
+                   recordings == other.recordings && modes == other.modes && pulseControl == other.pulseControl &&
+                   pauses == other.pauses && plan == other.plan && templateId == other.templateId;
         }
     };
     struct Interrupted {
@@ -131,7 +138,7 @@ class TrainingStore : public QObject {
      * training has none, what it came from is never deleted.
      */
     QString add(const Training &training, const QString &source, const QStringList &exports, const Context &context,
-                const QString &importedDevice = QString());
+                const QString &importedDevice = QString(), bool interrupted = false);
     static bool pedaled(const Training &training);
     void allowAgain(const QString &id);
     bool isDeleted(const QString &id) const;
@@ -141,6 +148,7 @@ class TrainingStore : public QObject {
     void endTracking();
     void writeContext();
     void trackPulseControl(const LiveState &live);
+    void trackPause(const LiveState &live, qint64 now);
 
     TrainingImport *m_importer;
     TrainingComparison *m_comparison;
@@ -154,6 +162,8 @@ class TrainingStore : public QObject {
     QStringList m_earlierPulseControl;
     int m_earlierSeconds = 0;
     int m_lastSeconds = 0;
+    qint64 m_pausedAt = 0; // ms, 0 while the training runs
+    qint64 m_written = 0;  // ms, the last writeContext()
     bool m_over = false; // finished, the clock of the trainer has not started again
     qint64 m_begin = 0;    // of the running training in ms, 0 without one
     qint64 m_opened = 0;   // ms, files that are newer belong to this run of the app

@@ -83,6 +83,7 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
                              trainerName != m_trainerName || source != m_pulseSource;
     m_connected = connected;
     m_running = running;
+    m_paused = !device || device->isPaused();
     m_simulated = simulated;
     m_trainerName = trainerName;
     m_pulseSource = source;

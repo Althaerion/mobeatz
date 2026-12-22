@@ -15,6 +15,7 @@ import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Power
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.time.Instant
@@ -113,8 +114,14 @@ object HealthTransfer {
     /** Null if the training has nothing of this kind. */
     private fun record(kind: Kind, training: JSONObject): Record? {
         val start = Instant.ofEpochSecond(training.getLong("start"))
+        // The values have the seconds of the training, the pauses before them are missing in between: second and
+        // duration in turn. A pause at second s came after the value of that second
+        val pauses = training.optJSONArray("pauses") ?: JSONArray()
+        fun time(second: Int) = start.plusSeconds(
+            second + (0 until pauses.length() - 1 step 2).filter { pauses.getInt(it) < second }.sumOf { pauses.getLong(it + 1) }
+        )
         // The last value is measured at the end, a second later would be in the future
-        val end = start.plusSeconds(maxOf(1, training.getJSONArray("power").length() - 1).toLong())
+        val end = time(maxOf(1, training.getJSONArray("power").length() - 1))
         val zone = ZoneId.systemDefault().rules
         val startOffset = zone.getOffset(start)
         val endOffset = zone.getOffset(end)
@@ -132,7 +139,7 @@ object HealthTransfer {
         fun <T> samples(name: String, range: ClosedFloatingPointRange<Double>, sample: (Instant, Double) -> T): List<T> {
             val values = training.getJSONArray(name)
             return (0 until values.length()).mapNotNull { i ->
-                values.optDouble(i, Double.NaN).takeIf { it in range }?.let { sample(start.plusSeconds(i.toLong()), it) }
+                values.optDouble(i, Double.NaN).takeIf { it in range }?.let { sample(time(i), it) }
             }
         }
 

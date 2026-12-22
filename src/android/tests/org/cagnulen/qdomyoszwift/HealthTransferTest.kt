@@ -95,6 +95,20 @@ class HealthTransferTest {
     }
 
     @Test
+    fun `the time goes on in a pause`() {
+        val store = Store()
+        // 45 s after second 10, 300 s after second 30, and one after the last value
+        val paused = training(heart = List(60) { it + 100 }).put("pauses", JSONArray(listOf(10, 45, 30, 300, 59, 20)))
+        assertEquals("sent", send(paused, store).state)
+        val times = store.only<HeartRateRecord>().samples.associate { it.beatsPerMinute.toInt() - 100 to it.time }
+        assertEquals(start.plusSeconds(10), times[10])
+        assertEquals(start.plusSeconds(11 + 45), times[11])
+        assertEquals(start.plusSeconds(30 + 45), times[30])
+        assertEquals(start.plusSeconds(31 + 345), times[31])
+        assertEquals(start.plusSeconds(59 + 345), store.only<ExerciseSessionRecord>().endTime)
+    }
+
+    @Test
     fun `a training without its own name is called by the equipment`() {
         val store = Store()
         send(training(), store)

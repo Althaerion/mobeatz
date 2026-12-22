@@ -4,6 +4,8 @@
 #include "trainerdriver.h"
 #include "trainingfiles.h"
 
+#include <QThread>
+
 namespace {
 
 /** Tests on the simulated trainer, stored as homeform does it. */
@@ -76,6 +78,28 @@ TEST_F(MobeatzStandardTestRunTest, StoresAWholeTestAndSaysHowItWent) {
     EXPECT_GT(result[QStringLiteral("heartRise")].toDouble(), 0);
     EXPECT_EQ("Der erste gewertete Test unter diesen Bedingungen. Ab dem nächsten steht hier der Vergleich.",
               said(id, "comparison"));
+}
+
+TEST_F(MobeatzStandardTestRunTest, ARecoveredTestIsStillATest) {
+    QTemporaryDir other;
+    choose(12);
+    beginTraining();
+    {
+        TrainingStore crashed(other.path(), other.path());
+        for (int i = 0; i < 300; i++) {
+            train(1);
+            crashed.track(live, QString(), {}, tests.run().toString());
+        }
+        QThread::msleep(20);
+        writeTraining(other.filePath(QStringLiteral("0QZ-backup-x.fit")), lines);
+    }
+    TrainingStore store(other.path(), other.path());
+    StandardTests later;
+    later.setStore(&store);
+    store.recover();
+    ASSERT_EQ(1, store.all().size());
+    EXPECT_EQ(QStringLiteral("test"), store.all().at(0).kind);
+    EXPECT_TRUE(later.isTest(store.all().at(0).id));
 }
 
 TEST_F(MobeatzStandardTestRunTest, ComparesTwoTestsAtTheSameLevel) {
