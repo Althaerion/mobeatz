@@ -1,6 +1,7 @@
 #include "backup.h"
 
 #include "backupfile.h"
+#include "bodydata.h"
 #include "jniexception.h"
 #include "qzsettings.h"
 #include "rawrecorder.h"
@@ -662,7 +663,8 @@ bool Backup::isAllowed(const QString &key) {
     if (looksLikeAccount(key))
         return false;
     if (key.startsWith(own) && !key.startsWith(kept)) // not what only this phone knows
-        return key != simulating && !key.startsWith(QStringLiteral("mobeatz/backup_")) &&
+        return key != simulating && key != QStringLiteral("mobeatz/weight_asked") &&
+               !key.startsWith(QStringLiteral("mobeatz/backup_")) &&
                !key.startsWith(QStringLiteral("mobeatz/health_connect_"));
     const QVariant standard = defaults().value(qzKey(key));
     return standard.isValid() && (standard.userType() != QMetaType::QString || isKnownText(qzKey(key)));
@@ -676,6 +678,9 @@ void Backup::applySettings() {
     settings.remove(pendingKey); // first: whatever happens, only once
     settings.remove(QStringLiteral("mobeatz/kept")); // both belong together
     settings.remove(QStringLiteral("mobeatz/functions"));
+    for (const QString &key : {QZSettings::weight, QZSettings::height})
+        if (pending.contains(key))
+            BodyData::forgetTimes(key); // it comes with its own, or without any
     for (auto entry = pending.begin(); entry != pending.end(); ++entry) {
         const QJsonValue value = checked(entry.key(), entry.value().toVariant());
         if (!value.isNull() && !value.isUndefined())

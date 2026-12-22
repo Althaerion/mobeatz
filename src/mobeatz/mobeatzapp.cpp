@@ -24,6 +24,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_devices, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_body, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_background, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_settings, QQmlEngine::CppOwnership);
@@ -67,6 +68,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_evaluation.update(device);
         m_background.update(m_live, QDateTime::currentMSecsSinceEpoch());
         HeartZones::current().applyToQz(); // the settings of QZ may change them
+        m_body.update();
         m_functions.enforce();
     });
     connect(&m_functions, &AppFunctions::changed, this, [this] {
@@ -77,6 +79,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_live.earlier()->update();
     });
     HeartZones::current().applyToQz();
+    m_body.update();
     m_functions.enforce(); // before homeform starts the services
     m_timer.start(200);
 
@@ -98,6 +101,10 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         // Inactive is still visible, e.g. below the notifications
         if (state != Qt::ApplicationInactive)
             m_background.setAppActive(state == Qt::ApplicationActive);
+        if (state == Qt::ApplicationActive && m_away)
+            emit returned();
+        if (state != Qt::ApplicationInactive)
+            m_away = state != Qt::ApplicationActive;
     });
 }
 
