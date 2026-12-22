@@ -18,7 +18,7 @@ class HealthConnect : public QObject {
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     /** Kinds of data without permission, in German. */
     Q_PROPERTY(QStringList missing READ missing NOTIFY statusChanged)
-    /** Trainings that failed or wait. */
+    /** Trainings that failed or wait, or arrived without data that had no permission. */
     Q_PROPERTY(int openCount READ openCount NOTIFY openCountChanged)
 
   public:
@@ -56,10 +56,13 @@ class HealthConnect : public QObject {
   private:
     static QByteArray toJson(const Training &training);
     QStringList openTrainings() const;
+    void sendLater(const QStringList &ids);
+    void sendNext();
 
     TrainingStore *m_trainings;
     QString m_status;
     QStringList m_missing;
+    QStringList m_queue; // ids to send, one in every round of the event loop: each reads its file
 };
 
 #endif // MOBEATZ_HEALTHCONNECT_H

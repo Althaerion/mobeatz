@@ -1,5 +1,7 @@
 #include "Tools/testsettings.h"
 #include "appfunctions.h"
+#include "livestate.h"
+#include "statictrainer.h"
 #include "testhealthconnect.h"
 #include "trainingfiles.h"
 
@@ -69,6 +71,61 @@ TEST_F(MobeatzHealthConnectTest, SendsTheOwnNameAndTheCorrections) {
     EXPECT_EQ(50, health->sent.at(1)["cadence"].toArray().at(5).toDouble());
 }
 
+// Health Connect gets times of day: they go on in a pause
+TEST_F(MobeatzHealthConnectTest, SendsThePauses) {
+    StaticTrainer trainer(100, 120, 60, 6);
+    LiveState live;
+    qint64 now = 1800000000000;
+    for (int i = 0; i < 20; i++) {
+        trainer.setPaused(i >= 10 && i < 15);
+        trainer.setSeconds(i < 10 ? i : i < 15 ? 9 : i - 5);
+        live.update(&trainer);
+        store->track(live, QString(), {}, QString(), now += 1000);
+    }
+    storeTraining(*store, start, 60);
+    ASSERT_EQ(1, health->sent.size());
+    EXPECT_EQ((QJsonArray{9, 5}), health->sent.at(0)["pauses"].toArray());
+}
+
+TEST_F(MobeatzHealthConnectTest, WhatWentWithoutAPermissionIsOpen) {
+    const QString id = storeTraining(*store, start, 60);
+    health->onResult(id, "sent", "Es fehlt: Puls (Health Connect lehnt die Werte ab).");
+    EXPECT_EQ(0, health->openCount()); // sending it again helps nobody
+    health->onResult(id, "sent", "Es fehlt: Puls (keine Berechtigung), Leistung (keine Berechtigung).");
+    EXPECT_EQ(1, health->openCount());
+
+    health->onStatus("missing", {"Puls", "Leistung"});
+    QCoreApplication::processEvents();
+    EXPECT_EQ(1, health->sent.size());
+    health->onStatus("missing", {"Leistung"}); // one more is allowed
+    QCoreApplication::processEvents();
+    EXPECT_EQ(2, health->sent.size());
+    health->onResult(id, "sent", "Es fehlt: Leistung (keine Berechtigung).");
+    health->onStatus("missing", {"Leistung", "Puls"}); // one is taken away
+    QCoreApplication::processEvents();
+    EXPECT_EQ(2, health->sent.size());
+
+    // allowed while the app was closed
+    startApp();
+    health->onStatus("ready", {});
+    EXPECT_TRUE(QTest::qWaitFor([this] { return health->sent.size() == 1; }));
+}
+
+// Each reads its file: many at once would hold up the training
+TEST_F(MobeatzHealthConnectTest, SendsOneAfterTheOther) {
+    for (int day = 1; day <= 3; day++)
+        health->onResult(storeTraining(*store, start.addDays(-day), 60), "failed", "Grund.");
+    const int before = health->sent.size();
+    health->sendOpen();
+    health->sendOpen(); // tapped twice
+    EXPECT_EQ(before, health->sent.size());
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    EXPECT_LT(health->sent.size(), before + 3);
+    EXPECT_TRUE(QTest::qWaitFor([&] { return health->sent.size() == before + 3; }));
+    QTest::qWait(50);
+    EXPECT_EQ(before + 3, health->sent.size());
+}
+
 TEST_F(MobeatzHealthConnectTest, ASecondExportOfTheSameTrainingGoesOnlyIfItIsLonger) {
     const QString id = storeTraining(*store, start, 60);
     health->onResult(id, "sent", "");
@@ -106,6 +163,7 @@ TEST_F(MobeatzHealthConnectTest, NeverSendsASimulatedTraining) {
     EXPECT_EQ(0, health->openCount());
     health->sendOpen();
     startApp();
+    QTest::qWait(20);
     EXPECT_EQ(0, health->sent.size());
 }
 
@@ -134,6 +192,7 @@ TEST_F(MobeatzHealthConnectTest, FinishesAtTheNextStartWhatWasWaiting) {
     health->onResult(failed, "failed", "Grund.");
     store->set(old, {{"transfer_state", ""}});
     startApp();
+    QTest::qWait(50);
     ASSERT_EQ(1, health->sent.size()); // a failure waits for the person, the old one was never meant to go
     EXPECT_EQ(waiting, health->sent.at(0)["id"].toString());
 }
@@ -148,9 +207,10 @@ TEST_F(MobeatzHealthConnectTest, SendsWhatIsOpenAsSoonAsThePermissionsAreThere) 
 
     health->onStatus("ready", {});
     EXPECT_EQ("ready", health->status());
-    EXPECT_EQ(2, health->sent.size());
+    EXPECT_TRUE(QTest::qWaitFor([this] { return health->sent.size() == 2; }));
     health->onResult(id, "failed", "Health Connect antwortet nicht.");
     health->onStatus("ready", {}); // checked again, nothing new
+    QTest::qWait(20);
     EXPECT_EQ(2, health->sent.size());
 }
 
@@ -183,6 +243,7 @@ TEST_F(MobeatzHealthConnectTest, DoesNothingByItselfWhileTheFunctionIsOff) {
     const QString id = storeTraining(*store, start, 60);
     health->onStatus("missing", {"Trainings"});
     health->onStatus("ready", {});
+    QTest::qWait(20);
     EXPECT_EQ(0, health->sent.size());
     EXPECT_FALSE(health->asked.contains("requestAtStart"));
     EXPECT_EQ("", state(id));

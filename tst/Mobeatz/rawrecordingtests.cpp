@@ -14,6 +14,10 @@
 #include <QScopedPointer>
 #include <QTemporaryDir>
 #include <gtest/gtest.h>
+#ifdef Q_OS_UNIX
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 namespace {
 
@@ -116,6 +120,80 @@ TEST_F(MobeatzRawRecordingTest, ReadsAFileWhoseLastBlockIsCutOff) {
     EXPECT_GE(read().events.size(), 54);
     EXPECT_LT(read().events.size(), 60);
 }
+
+#ifdef Q_OS_UNIX
+// No file of this process can grow beyond the size: like a full storage, in the middle of a block
+class FullStorage {
+  public:
+    explicit FullStorage(qint64 size) {
+        m_handler = signal(SIGXFSZ, SIG_IGN);
+        getrlimit(RLIMIT_FSIZE, &m_before);
+        rlimit limit = m_before;
+        limit.rlim_cur = rlim_t(size);
+        setrlimit(RLIMIT_FSIZE, &limit);
+    }
+    ~FullStorage() {
+        setrlimit(RLIMIT_FSIZE, &m_before);
+        signal(SIGXFSZ, m_handler);
+    }
+
+  private:
+    rlimit m_before;
+    void (*m_handler)(int);
+};
+
+TEST_F(MobeatzRawRecordingTest, AFullStorageCostsNothingThatWasMeasured) {
+    ypooelliptical device;
+    connectAs(device, QStringLiteral("MX-AS 1"));
+    TreadmillHeartRateTestAccess::selectMatrix(device);
+    const auto train = [&](int seconds) {
+        for (int i = 0; i < seconds; i++) {
+            wait(1000);
+            TreadmillHeartRateTestAccess::feed(device, packet);
+        }
+        RawRecorder::waitForWrites();
+    };
+    train(20);
+    const int before = events(read(), RawEvent::Packet).size();
+    ASSERT_GT(before, 0);
+    EXPECT_FALSE(RawRecorder::failing());
+    {
+        FullStorage full(QFileInfo(folder.filePath(files().value(0))).size() + 20);
+        train(20);
+        EXPECT_TRUE(RawRecorder::failing());
+        EXPECT_TRUE(read().isValid()); // no half block in it
+        EXPECT_EQ(before, events(read(), RawEvent::Packet).size());
+    }
+    train(20);
+    EXPECT_FALSE(RawRecorder::failing());
+    const QList<RawEvent> packets = events(read(), RawEvent::Packet);
+    ASSERT_GE(packets.size(), 54);
+    for (int i = 0; i < packets.size(); i++)
+        EXPECT_EQ((i + 1) * 1000, packets.at(i).ms);
+}
+
+TEST_F(MobeatzRawRecordingTest, AStorageFullFromTheStartOnlyDelaysTheFile) {
+    ypooelliptical device;
+    connectAs(device, QStringLiteral("MX-AS 1"));
+    TreadmillHeartRateTestAccess::selectMatrix(device);
+    const auto train = [&](int seconds) {
+        for (int i = 0; i < seconds; i++) {
+            wait(1000);
+            TreadmillHeartRateTestAccess::feed(device, packet);
+        }
+        RawRecorder::waitForWrites();
+    };
+    {
+        FullStorage full(20);
+        train(20);
+        EXPECT_TRUE(RawRecorder::failing());
+    }
+    train(20);
+    EXPECT_FALSE(RawRecorder::failing());
+    ASSERT_EQ(1, files().size());
+    EXPECT_GE(events(read(), RawEvent::Packet).size(), 34);
+}
+#endif
 
 // A service with an FTMS control point that accepts writes. It belongs to a controller in the peripheral role: one that
 // is connected to a trainer needs a trainer.

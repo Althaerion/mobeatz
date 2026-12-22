@@ -93,6 +93,7 @@ class ypooelliptical : public elliptical {
     resistance_t mxAwaitingAnswer = -1;  // the level sent last, -1 once it was answered
     resistance_t mxRepeatResistance = -1; // refused, to be sent again in one byte
     void resistanceAnswered(bool accepted);
+    void selectMatrix();
 
     bool initDone = false;
     bool initRequest = false;

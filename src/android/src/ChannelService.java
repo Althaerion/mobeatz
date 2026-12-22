@@ -164,7 +164,7 @@ public class ChannelService extends Service {
         int getHeart() {
             if (null != heartChannelController) {
                 QLog.v(TAG, "getHeart");
-                return heartChannelController.heart;
+                return heartChannelController.getHeartRate();
             }
             if (null != bikeChannelController) {
                 return bikeChannelController.getHeartRate();

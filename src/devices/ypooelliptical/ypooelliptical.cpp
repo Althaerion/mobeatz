@@ -123,6 +123,11 @@ void ypooelliptical::forceResistance(resistance_t requestResistance) {
     }
 }
 
+void ypooelliptical::selectMatrix() {
+    MX_AS = true;
+    Resistance = metric(); // no level until the trainer has sent one
+}
+
 // The answer of an MX_AS trainer to its last resistance command
 void ypooelliptical::resistanceAnswered(bool accepted) {
     const resistance_t level = mxAwaitingAnswer;
@@ -146,6 +151,10 @@ void ypooelliptical::evaluateStepCount() {
 }
 
 void ypooelliptical::update() {
+    if (m_control && m_control->state() != QLowEnergyController::DiscoveredState) {
+        countTimeWithoutConnection();
+        lastRefreshCharacteristicChanged = lastRefreshCharacteristicChanged2AD2 = QDateTime::currentDateTime();
+    }
     // Mobeatz: no controller while a recording is replayed
     if (m_control && m_control->state() == QLowEnergyController::UnconnectedState) {
         emit disconnected();
@@ -588,8 +597,11 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
                       (2.0 * ar)) *
                      peloton_gain) +
                     peloton_offset;
-                Resistance = m_pelotonResistance;
-                evaluation.resistanceEstimated();
+                // Mobeatz: MX_AS trainers count levels, and only what they sent is one
+                if (!MX_AS) {
+                    Resistance = m_pelotonResistance;
+                    evaluation.resistanceEstimated();
+                }
                 // emit resistanceRead(Resistance.value());
             }
         }
@@ -800,8 +812,10 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
                                        (2.0 * ar)) *
                                       peloton_gain) +
                                      peloton_offset;
-                Resistance = m_pelotonResistance;
-                evaluation.resistanceEstimated();
+                if (!MX_AS) {
+                    Resistance = m_pelotonResistance;
+                    evaluation.resistanceEstimated();
+                }
             }
         }
 
@@ -1193,7 +1207,7 @@ void ypooelliptical::deviceDiscovered(const QBluetoothDeviceInfo &device) {
         bluetoothDevice = device;
         evaluation.enable();
         if (property(TrainerDriver::chosenProperty).toBool()) {
-            MX_AS = true;
+            selectMatrix();
             qDebug() << "chosen by the user, treated like MX_AS";
         } else if(device.name().toUpper().startsWith(QStringLiteral("SCH_590E"))) {
             SCH_590E = true;
@@ -1231,7 +1245,7 @@ void ypooelliptical::deviceDiscovered(const QBluetoothDeviceInfo &device) {
             FEIER = true;
             qDebug() << "FEIER workaround ON!";
         } else if(device.name().toUpper().startsWith(QStringLiteral("MX-AS "))) {
-            MX_AS = true;
+            selectMatrix();
             qDebug() << "MX_AS workaround ON!";
         } else if(device.name().toUpper().startsWith(QStringLiteral("TRUE ELLIPTICAL ")) &&
                   device.name().length() > QStringLiteral("TRUE ELLIPTICAL ").length() &&

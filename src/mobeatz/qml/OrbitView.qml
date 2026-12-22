@@ -256,8 +256,9 @@ LiveView {
             x: view.fieldsX + index % 2 * (view.fieldsWidth + 16) / 2
             y: view.gridY + Math.floor(index / 2) * view.rowHeight
             width: (view.fieldsWidth - 16) / 2
-            size: Math.min(view.landscape ? 100 : 86, view.rowHeight - 36)
+            size: Math.min(view.landscape ? 100 : 86, view.rowHeight - 42)
             labelSize: 18
+            labelGap: 6
             labelInk: view.dimInk
         }
     }

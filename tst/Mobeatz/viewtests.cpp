@@ -44,6 +44,17 @@ TEST_F(MobeatzViewTest, LandscapeShowsTheValuesOfTheLiveState) {
     EXPECT_EQ(QStringLiteral("Simuliert"), page.text("badge"));
 }
 
+TEST_F(MobeatzViewTest, SaysThatTheStorageIsFull) {
+    StaticTrainer trainer(100, 120, 60, 7);
+    live.update(&trainer);
+    QVariantMap full = properties();
+    full[QStringLiteral("storageFull")] = true;
+    EXPECT_EQ(QStringLiteral("Speicher voll"), Page("LiveFrame.qml", full, portrait).text("badge"));
+    trainer.online = false;
+    live.update(&trainer);
+    EXPECT_EQ(QStringLiteral("Keine Verbindung"), Page("LiveFrame.qml", full, portrait).text("badge"));
+}
+
 TEST_F(MobeatzViewTest, LandscapeShowsMissingValuesAsMissing) {
     StaticTrainer trainer(qQNaN(), qQNaN(), qQNaN(), 7);
     live.update(&trainer);

@@ -1,4 +1,5 @@
 #include "rawrecordingstore.h"
+#include "jniexception.h"
 #include "rawrecorder.h"
 #include "rawrecording.h"
 
@@ -8,7 +9,6 @@
 #include <QStandardPaths>
 #include <QUrl>
 #ifdef Q_OS_ANDROID
-#include <QAndroidJniEnvironment>
 #include <QtAndroid>
 #endif
 
@@ -23,9 +23,7 @@ void openShareSheet(const QString &path) {
         QtAndroid::androidContext().object(), QAndroidJniObject::fromString(path).object<jstring>(),
         QAndroidJniObject::fromString(QStringLiteral("Aufzeichnung teilen")).object<jstring>(),
         QAndroidJniObject::fromString(QStringLiteral("Die Aufzeichnung konnte nicht geteilt werden")).object<jstring>());
-    QAndroidJniEnvironment environment;
-    if (environment->ExceptionCheck())
-        environment->ExceptionClear();
+    clearException();
 #else
     QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
 #endif

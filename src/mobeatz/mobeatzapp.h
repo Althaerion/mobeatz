@@ -42,6 +42,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
     /** Null in tests without it. */
     Q_PROPERTY(HealthConnect *health READ health CONSTANT)
+    /** The raw recording of the training cannot be written: the storage is full. */
+    Q_PROPERTY(bool storageFull READ storageFull NOTIFY storageFullChanged)
     /** Animations are switched off in the settings of the phone. */
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
 
@@ -67,6 +69,7 @@ class MobeatzApp : public QObject {
     /** Before the pages are loaded. */
     void setHealth(HealthConnect *health);
     bool reducedMotion() const { return m_reducedMotion; }
+    bool storageFull() const { return m_storageFull; }
 
     /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
     Q_INVOKABLE void startSimulation();
@@ -80,11 +83,14 @@ class MobeatzApp : public QObject {
 
   signals:
     void reducedMotionChanged();
+    void storageFullChanged();
     void programLoadedChanged();
 
   private:
     void readReducedMotion();
+    void readStorage();
     void followProgram();
+    void endTraining();
     void keepScreenOn();
 
     bluetooth *m_manager;
@@ -106,6 +112,7 @@ class MobeatzApp : public QObject {
     QTimer m_devicesTimer;
     QElapsedTimer m_clock;
     bool m_reducedMotion = false;
+    bool m_storageFull = false;
 };
 
 #endif // MOBEATZ_MOBEATZAPP_H

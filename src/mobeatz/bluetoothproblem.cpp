@@ -1,7 +1,7 @@
 #include "bluetoothproblem.h"
+#include "jniexception.h"
 
 #ifdef Q_OS_ANDROID
-#include <QAndroidJniEnvironment>
 #include <QAndroidJniObject>
 #include <QStringList>
 #include <QtAndroid>
@@ -21,12 +21,6 @@ QStringList missingPermissions() {
             missing.append(permission);
     }
     return missing;
-}
-
-void clearException() {
-    QAndroidJniEnvironment environment;
-    if (environment->ExceptionCheck())
-        environment->ExceptionClear();
 }
 
 bool bluetoothOn() {

@@ -301,6 +301,116 @@ TEST_F(MobeatzTrainingStoreTest, KeepsWhatTheControlByThePulseDid) {
     EXPECT_TRUE(store.info(second).pulseControl.isEmpty());
 }
 
+// The seconds of the training stand still in a pause. The time of day does not
+TEST_F(MobeatzTrainingStoreTest, NotesThePauses) {
+    TrainingStore store(folder.path());
+    StaticTrainer trainer(100, 120, 60, 6);
+    LiveState live;
+    qint64 now = 1800000000000;
+    const auto train = [&](int from, int to) {
+        trainer.setPaused(false);
+        for (int i = from; i <= to; i++, now += 1000) {
+            trainer.setSeconds(i);
+            live.update(&trainer);
+            store.track(live, QString(), {}, QString(), now);
+        }
+    };
+    const auto pause = [&](int seconds) {
+        trainer.setPaused(true);
+        for (int i = 0; i < seconds; i++, now += 1000) {
+            live.update(&trainer);
+            store.track(live, QString(), {}, QString(), now);
+        }
+    };
+    pause(30); // before the training
+    train(0, 10);
+    pause(45);
+    train(11, 20);
+    // a lost connection is no pause, the clock of the driver goes on
+    trainer.online = false;
+    train(21, 40);
+    trainer.online = true;
+    train(41, 50);
+    pause(300);
+    train(51, 60);
+    pause(20); // stopped in the pause: the training ends before it
+    const QString id = store.finish(exported("fit/a.fit", trainingLines(evening, 61)));
+    pause(20);
+
+    const QVector<TrainingInfo::Pause> pauses = store.info(id).pauses;
+    ASSERT_EQ(2, pauses.size());
+    EXPECT_EQ(10, pauses.at(0).second);
+    EXPECT_EQ(45, pauses.at(0).duration);
+    EXPECT_EQ(50, pauses.at(1).second);
+    EXPECT_EQ(300, pauses.at(1).duration);
+    EXPECT_TRUE(store.info(storeTraining(store, evening.addDays(1))).pauses.isEmpty());
+}
+
+TEST_F(MobeatzTrainingStoreTest, KeepsPausesPlanAndVorlageInACrash) {
+    QString templateId;
+    {
+        TrainingStore store(folder.path(), qz.path());
+        templateId = storeTraining(store, evening.addDays(-1));
+        StaticTrainer trainer(100, 120, 60, 6);
+        LiveState live;
+        ASSERT_TRUE(live.templateTraining()->load(store.load(templateId)));
+        qint64 now = QDateTime::currentMSecsSinceEpoch() - 60000;
+        const auto track = [&](int second) {
+            trainer.setSeconds(second);
+            live.update(&trainer);
+            store.track(live, QString(), {}, QStringLiteral("intervall-30"), now += 1000);
+        };
+        for (int i = 0; i < 10; i++)
+            track(i);
+        trainer.setPaused(true);
+        for (int i = 0; i < 20; i++)
+            track(9);
+        trainer.setPaused(false);
+        track(10);
+        exported("0QZ-backup-x.fit", trainingLines(evening, 600));
+    }
+    TrainingStore store(folder.path(), qz.path());
+    ASSERT_FALSE(store.recoverable().isEmpty());
+    QSignalSpy finished(&store, &TrainingStore::finished), recovered(&store, &TrainingStore::recovered);
+    store.recover();
+    EXPECT_EQ(0, finished.size()); // what is set now belongs to the training that may be running
+    ASSERT_EQ(1, recovered.size());
+    const TrainingInfo info = store.info(recovered.at(0).at(0).toString());
+    EXPECT_EQ("intervall-30", info.plan.toStdString());
+    EXPECT_EQ(templateId, info.templateId);
+    ASSERT_EQ(1, info.pauses.size());
+    EXPECT_EQ(9, info.pauses.at(0).second);
+    EXPECT_EQ(20, info.pauses.at(0).duration);
+}
+
+// A Standardtest changes its text with every second
+TEST_F(MobeatzTrainingStoreTest, WritesAChangingPlanOnceAMinute) {
+    TrainingStore store(folder.path(), qz.path());
+    StaticTrainer trainer(100, 120, 60, 6);
+    LiveState live;
+    qint64 now = 1800000000000;
+    const auto stored = [this] {
+        QString plan;
+        {
+            QSqlDatabase database = QSqlDatabase::addDatabase("QSQLITE", "check");
+            database.setDatabaseName(folder.filePath("mobeatz.sqlite"));
+            database.open();
+            QSqlQuery query("SELECT plan FROM running", database);
+            plan = query.next() ? query.value(0).toString() : QString();
+        }
+        QSqlDatabase::removeDatabase("check");
+        return plan;
+    };
+    for (int i = 0; i <= 130; i++, now += 1000) {
+        trainer.setSeconds(i);
+        live.update(&trainer);
+        store.track(live, QString(), {}, QStringLiteral("standardtest-8 %1").arg(i), now);
+        if (i == 50)
+            EXPECT_EQ("standardtest-8 1", stored().toStdString());
+    }
+    EXPECT_EQ("standardtest-8 121", stored().toStdString());
+}
+
 TEST_F(MobeatzTrainingStoreTest, OffersTheTrainingOfACrash) {
     settings.qsettings.setValue(HeartZones::maximumKey, 200);
     settings.qsettings.sync();
@@ -328,7 +438,7 @@ TEST_F(MobeatzTrainingStoreTest, OffersTheTrainingOfACrash) {
         EXPECT_EQ(540, store.recoverable()["seconds"].toInt());
         EXPECT_EQ("Training vom 21. Dezember 2026, 18:30", store.recoverable()["title"].toString().toStdString());
         EXPECT_EQ(1, store.all().size());
-        QSignalSpy finished(&store, &TrainingStore::finished);
+        QSignalSpy finished(&store, &TrainingStore::recovered);
         store.recover();
         ASSERT_EQ(1, finished.size());
         id = finished.at(0).at(0).toString();

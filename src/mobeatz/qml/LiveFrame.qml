@@ -13,6 +13,7 @@ Item {
     property real insetRight: 0
     property real insetTop: 0
     property real insetBottom: 0
+    property bool storageFull: false // the training cannot be recorded completely
     property bool templates: false // earlier trainings can be chosen to run along
     signal pauseClicked()
     signal templateClicked()
@@ -222,6 +223,7 @@ Item {
             id: badge
             objectName: "badge"
             readonly property string text: !frame.live ? "" : !frame.live.connected ? "Keine Verbindung"
+                                                      : frame.storageFull ? "Speicher voll"
                                                       : frame.live.simulated ? "Simuliert"
                                                       : evaluationButton.warning ? "QZ-Faktoren aktiv" : ""
             visible: text !== ""

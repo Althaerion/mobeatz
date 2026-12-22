@@ -124,7 +124,7 @@ LiveView {
     onNowXChanged: Qt.callLater(draw)
     onPowerRoomChanged: Qt.callLater(draw)
     onStepRoomChanged: Qt.callLater(draw)
-    onTimeWindowChanged: draw()
+    onTimeWindowChanged: Qt.callLater(draw) // it is first read in bindings that need what draw() sets
     onWidthChanged: Qt.callLater(draw)
     onHeightChanged: Qt.callLater(draw)
 

@@ -19,7 +19,8 @@ class RecordingElliptical : public ypooelliptical {
 // defining it in a second file: the test program may contain only one.
 class TreadmillHeartRateTestAccess {
   public:
-    static void selectMatrix(ypooelliptical &device) { device.MX_AS = true; }
+    static void selectMatrix(ypooelliptical &device) { device.selectMatrix(); }
+    static void selectKettler(ypooelliptical &device) { device.KETTLER = true; }
     // Every mode besides MX_AS in which forceResistance() sends the FTMS op code.
     static QList<bool ypooelliptical::*> otherFtmsModes() {
         return {&ypooelliptical::E35,       &ypooelliptical::SCH_590E,         &ypooelliptical::SCH_411_510E,
@@ -52,6 +53,21 @@ class TreadmillHeartRateTestAccess {
         device.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(), QStringLiteral("MX"), 0);
     }
     static void update(ypooelliptical &device) { device.update(); }
+    /** A controller that is not connected, as after a lost connection. */
+    static void breakConnection(ypooelliptical &device) {
+        device.m_control = QLowEnergyController::createCentral(device.bluetoothDevice, &device);
+    }
+    /** Takes a trainer that the app connects off Bluetooth: it counts as connected, the test sends the packets. */
+    static void replaceBluetooth(ypooelliptical &device) {
+        device.m_control = nullptr; // still a child of the driver or left to its events
+        device.rawRecorder.setReplaying();
+        device.initRequest = false;
+        device.initDone = true;
+    }
+    static void restoreConnection(ypooelliptical &device) {
+        delete device.m_control;
+        device.m_control = nullptr;
+    }
     static void setControlPoint(ypooelliptical &device, QLowEnergyService *service) {
         device.gattFTMSService = service;
         device.gattFTMSWriteCharControlPointId = service->characteristics().constFirst();

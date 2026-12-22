@@ -1,21 +1,13 @@
 #include "androidbackground.h"
+#include "jniexception.h"
 
 #ifdef Q_OS_ANDROID
-#include <QAndroidJniEnvironment>
 #include <QAndroidJniObject>
 #include <QtAndroid>
 
 namespace {
 
 const char javaClass[] = "org/cagnulen/qdomyoszwift/TrainingInBackground";
-
-void clearException() {
-    QAndroidJniEnvironment environment;
-    if (environment->ExceptionCheck()) {
-        environment->ExceptionDescribe();
-        environment->ExceptionClear();
-    }
-}
 
 void callWithContext(const char *method) {
     QAndroidJniObject::callStaticMethod<void>(javaClass, method, "(Landroid/content/Context;)V",

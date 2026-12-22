@@ -10,6 +10,7 @@
 #include "templatestate.h"
 
 #include <QObject>
+#include <QPointer>
 #include <QVariantList>
 
 /**
@@ -26,7 +27,8 @@ class LiveState : public QObject {
     Q_PROPERTY(QString trainerName READ trainerName NOTIFY statusChanged)
     /** Where the pulse comes from, see pulsesource.h. Empty without a pulse. */
     Q_PROPERTY(QString pulseSource READ pulseSource NOTIFY statusChanged)
-    /** Seconds of the training without pauses. Changes about once a second, the series have new points then. */
+    /** Seconds of the training without pauses, as in its file: 0 is the first movement. Changes about once a second, the
+        series have new points then. */
     Q_PROPERTY(int seconds READ seconds NOTIFY secondsChanged)
     /** Heart rate zone 1 to 5, 0 without a pulse. */
     Q_PROPERTY(int zone READ zone NOTIFY zoneChanged)
@@ -52,10 +54,16 @@ class LiveState : public QObject {
 
     bool connected() const { return m_connected; }
     bool running() const { return m_running; }
+    /** No second of the training goes by: paused, or without a device at all. A lost connection is no pause. */
+    bool paused() const { return m_paused; }
     bool simulated() const { return m_simulated; }
     QString trainerName() const { return m_trainerName; }
     QString pulseSource() const { return m_pulseSource; }
     int seconds() const { return m_seconds; }
+    /** Somebody has moved since the clock of the trainer began. Until then seconds is 0. */
+    bool begun() const { return m_begin >= 0; }
+    /** The second of the training for one of the clock of the trainer. */
+    int secondOf(int clock) const { return qMax(0, clock - qMax(0, m_begin)); }
     int zone() const { return m_zone; }
     QString zoneName() const { return HeartZones::name(m_zone); }
     QVariantList zoneLimits() const;
@@ -96,6 +104,8 @@ class LiveState : public QObject {
     void zoneLimitsChanged();
 
   private:
+    void readClock(bluetoothdevice &device);
+
     HeartZones m_zones = HeartZones::current();
     LiveHistory m_history;
     PlanState m_plan;
@@ -105,10 +115,14 @@ class LiveState : public QObject {
     QList<QObject *> m_metrics;
     bool m_connected = false;
     bool m_running = false;
+    bool m_paused = true;
     bool m_simulated = false;
     QString m_trainerName;
     QString m_pulseSource;
     int m_seconds = 0;
+    QPointer<bluetoothdevice> m_device;
+    int m_clock = -1; // of the device in s, -1 without one so far
+    int m_begin = -1; // the clock at the first movement, -1 before it
     int m_zone = 0;
     int m_zoneSeconds[5] = {};
 };

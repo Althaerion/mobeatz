@@ -57,6 +57,13 @@ void bluetoothdevice::changeInclination(double grade, double percentage) {}
 
 void bluetoothdevice::offsetElapsedTime(int offset) { elapsed += offset; }
 
+void bluetoothdevice::countTimeWithoutConnection() {
+    const QDateTime current = QDateTime::currentDateTime();
+    if (!_firstUpdate && !paused)
+        elapsed += _lastTimeUpdate.msecsTo(current) / 1000.0;
+    _lastTimeUpdate = current;
+}
+
 QTime bluetoothdevice::currentPace() {
     QSettings settings;
     bool miles = settings.value(QZSettings::miles_unit, QZSettings::default_miles_unit).toBool();

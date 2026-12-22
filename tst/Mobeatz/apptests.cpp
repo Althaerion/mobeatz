@@ -1,6 +1,7 @@
 #include "Tools/testsettings.h"
 #include "androidstatusbar.h"
 #include "devices/bluetooth.h"
+#include "driveraccess.h"
 #include "filesearcher.h"
 #include "finditem.h"
 #include "homeform.h"
@@ -16,6 +17,7 @@
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <gtest/gtest.h>
@@ -447,6 +449,111 @@ TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
     QQuickItem *statement = findItem(window->contentItem(), QStringLiteral("testStatement"));
     ASSERT_TRUE(statement);
     EXPECT_EQ(QStringLiteral("Nicht gewertet"), statement->property("text").toString());
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}
+
+// What homeform keeps between two trainers: pause, stop and the lines of the training
+TEST(MobeatzAppTest, ASimulationAndTheTrainerAfterItAreTwoTrainings) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("ASimulationAndTheTrainerAfterItAreTwoTrainings");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppSwitch"));
+    settings.qsettings.clear();
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QZSettings::virtual_device_enabled, false);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
+    QTest::qWait(500);
+    const auto press = [&](const char *name) {
+        QQuickItem *button = findItem(window->contentItem(), QLatin1String(name));
+        ASSERT_TRUE(button) << name;
+        QMetaObject::invokeMethod(button, "clicked");
+    };
+    const auto paused = [&](bool paused) {
+        return QTest::qWaitFor([&] { return manager.device() && manager.device()->isPaused() == paused; }, 3000);
+    };
+
+    // Paused and not ended: the change of the trainer ends it
+    press("simulationButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 3; }, 10000));
+    press("pauseButton");
+    ASSERT_TRUE(paused(true));
+    app.stopSimulation();
+    ASSERT_EQ(1, trainings.all().size());
+    EXPECT_TRUE(trainings.all().at(0).simulated);
+    QTest::qWait(1200); // the names of the files have seconds
+
+    // A Matrix without Bluetooth: the test sends its packets
+    using Access = TreadmillHeartRateTestAccess;
+    const QBluetoothDeviceInfo matrix(QBluetoothAddress(QStringLiteral("AA:00:00:00:00:01")), QStringLiteral("MX-AS 1"), 0);
+    manager.mobeatzGate.trainer = matrix.address();
+    manager.deviceDiscovered(matrix);
+    auto *trainer = dynamic_cast<ypooelliptical *>(manager.device());
+    ASSERT_TRUE(trainer);
+    Access::replaceBluetooth(*trainer);
+    QByteArray packet = QByteArray::fromHex("880100" "0000" "0000" "0000" "0c00" "0000" "0000");
+    QTimer sender;
+    QObject::connect(&sender, &QTimer::timeout, [&] {
+        if (trainer->connected())
+            Access::feed(*trainer, packet);
+    });
+    sender.start(200);
+
+    // Ended before: nothing runs until somebody presses start
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->connected(); }, 3000));
+    EXPECT_TRUE(trainer->isPaused());
+    EXPECT_FALSE(app.live()->running());
+    press("startButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running(); }, 3000));
+    QTest::qWait(3000); // stands still
+    EXPECT_EQ(0, app.live()->seconds());
+    packet = QByteArray::fromHex("880100" "2003" "7800" "7800" "0c00" "9600" "0000"); // 8 km/h, 60 rpm, level 12, 150 W
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 4; }, 8000));
+    press("pauseButton");
+    ASSERT_TRUE(paused(true));
+    QTest::qWait(3000);
+    press("startButton");
+    ASSERT_TRUE(paused(false));
+    QTest::qWait(2000);
+    Access::breakConnection(*trainer);
+    QTest::qWait(4000);
+    Access::restoreConnection(*trainer);
+    QTest::qWait(3000);
+    const int seconds = app.live()->seconds();
+    press("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 2; }, 3000));
+
+    const TrainingInfo info = trainings.all().at(0);
+    EXPECT_FALSE(info.simulated);
+    const Training training = trainings.load(info.id);
+    EXPECT_NEAR(seconds + 1, training.info.seconds, 2);
+    EXPECT_GE(seconds, 12);
+    EXPECT_NEAR(150, training.info.averagePower, 1);
+    int missing = 0;
+    for (const double watt : training.power)
+        missing += std::isnan(watt);
+    EXPECT_NEAR(4, missing, 1);
+    EXPECT_FALSE(std::isnan(training.power.constFirst()));
+    EXPECT_FALSE(std::isnan(training.power.constLast()));
+    ASSERT_EQ(1, info.pauses.size());
+    EXPECT_NEAR(5, info.pauses.at(0).second, 1);
+    EXPECT_NEAR(3, info.pauses.at(0).duration, 1);
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);

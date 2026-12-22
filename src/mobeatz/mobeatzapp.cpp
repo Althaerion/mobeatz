@@ -1,4 +1,5 @@
 #include "mobeatzapp.h"
+#include "jniexception.h"
 
 #include "devices/bluetooth.h"
 #include "homeform.h"
@@ -9,7 +10,6 @@
 #include <QQmlEngine>
 #include <QSettings>
 #ifdef Q_OS_ANDROID
-#include <QAndroidJniEnvironment>
 #include <QtAndroid>
 #endif
 
@@ -60,7 +60,10 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_standardTests.update(m_live, device, now);
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
-                               device ? device->evaluation.changes() : QVector<Evaluation::Change>());
+                               device ? device->evaluation.changes() : QVector<Evaluation::Change>(),
+                               m_standardTests.run().level > 0 ? m_standardTests.run().toString()
+                                                               : m_live.plan()->trainingId());
+        readStorage();
         m_evaluation.update(device);
         m_background.update(m_live, QDateTime::currentMSecsSinceEpoch());
         HeartZones::current().applyToQz(); // the settings of QZ may change them
@@ -143,7 +146,14 @@ void MobeatzApp::setHealth(HealthConnect *health) {
     connect(&m_functions, &AppFunctions::changed, health, &HealthConnect::refresh);
 }
 
+// Simulated and real seconds never belong to one training
+void MobeatzApp::endTraining() {
+    if (homeform *home = homeform::singleton())
+        home->endTrainingBeforeSwitch();
+}
+
 void MobeatzApp::startSimulation() {
+    endTraining();
     m_devices.releaseTrainer(); // else it would be connected besides the simulator
     QSettings settings;
     settings.setValue(simulating, true);
@@ -155,6 +165,7 @@ void MobeatzApp::startSimulation() {
 }
 
 void MobeatzApp::stopSimulation() {
+    endTraining();
     QSettings settings;
     settings.remove(simulating);
     settings.setValue(QZSettings::fakedevice_elliptical, false);
@@ -186,6 +197,13 @@ void MobeatzApp::followProgram() {
     }
 }
 
+void MobeatzApp::readStorage() {
+    if (m_storageFull == RawRecorder::failing())
+        return;
+    m_storageFull = !m_storageFull;
+    emit storageFullChanged();
+}
+
 void MobeatzApp::readReducedMotion() {
 #ifdef Q_OS_ANDROID
     // "Remove animations" in the accessibility settings of Android sets this scale to 0
@@ -195,9 +213,7 @@ void MobeatzApp::readReducedMotion() {
     const float scale = QAndroidJniObject::callStaticMethod<jfloat>(
         "android/provider/Settings$Global", "getFloat", "(Landroid/content/ContentResolver;Ljava/lang/String;F)F",
         resolver.object(), name.object<jstring>(), 1.0f);
-    QAndroidJniEnvironment environment;
-    if (environment->ExceptionCheck())
-        environment->ExceptionClear();
+    clearException();
     if (m_reducedMotion != (scale == 0)) {
         m_reducedMotion = scale == 0;
         emit reducedMotionChanged();
@@ -218,9 +234,7 @@ void MobeatzApp::keepScreenOn() {
         constexpr jint flagKeepScreenOn = 128;
         if (window.isValid())
             window.callMethod<void>(on ? "addFlags" : "clearFlags", "(I)V", flagKeepScreenOn);
-        QAndroidJniEnvironment environment;
-        if (environment->ExceptionCheck())
-            environment->ExceptionClear();
+        clearException();
     });
 #endif
 }

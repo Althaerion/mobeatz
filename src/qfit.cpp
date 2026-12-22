@@ -42,6 +42,14 @@ static QString fromFitString(const std::wstring &w) { return QString::fromWCharA
 
 qfit::qfit(QObject *parent) : QObject(parent) {}
 
+bool qfit::isMoving(BLUETOOTH_TYPE type, double speed, double cadence, double watt) {
+    if (type == TREADMILL || type == ELLIPTICAL)
+        return speed > 0 || cadence > 0 || watt > 0;
+    if (type == BIKE || type == ROWING)
+        return cadence > 0;
+    return true;
+}
+
 void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_TYPE type,
                 uint32_t processFlag, FIT_SPORT overrideSport, QString workoutName, QString bluetooth_device_name,
                 QString workoutSource, QString pelotonWorkoutId, QString pelotonUrl, QString trainingProgramFile,
@@ -76,8 +84,7 @@ void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_T
     std::fstream file;
     uint32_t firstRealIndex = 0;
     for (int i = 0; i < session.length(); i++) {
-        if ((session.at(i).speed > 0 && (type == TREADMILL || type == ELLIPTICAL)) ||
-            (session.at(i).cadence > 0 && (type == BIKE || type == ROWING))) {
+        if (isMoving(type, session.at(i))) {
             firstRealIndex = i;
             break;
         }
@@ -1075,6 +1082,8 @@ void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_T
 
         fit::RecordMesg newRecord;
         sl = session.at(i);
+        if (sl.missing) // Mobeatz: a gap, the timestamps of the other records count it
+            continue;
 
         fit::DeveloperField targetCadenceField(targetCadenceMesg, devIdMesg);
         targetCadenceField.AddValue(sl.target_cadence);

@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import "."
+import "trainingtext.js" as Texts
 
 // The section of the plan: target, remaining time, what comes next and who sets the resistance. For any view, the view
 // gives it place and width. wide: two columns side by side, less high
@@ -19,11 +20,6 @@ Rectangle {
     Accessible.role: Accessible.StaticText
     Accessible.name: !active ? "Vorgabe geschafft" : title.text + ": " + target.text + ", " + rest.text + ", " + next.text
                                + (hint.text !== "" ? ", " + hint.text : "")
-
-    function duration(seconds) {
-        var s = seconds % 60, m = Math.floor(seconds / 60)
-        return (m < 60 ? m : Math.floor(m / 60) + ":" + ("0" + m % 60).slice(-2)) + ":" + ("0" + s).slice(-2)
-    }
 
     component Line: Text {
         width: parent.width
@@ -71,7 +67,7 @@ Rectangle {
             Line {
                 id: rest
                 objectName: "planRest"
-                text: panel.active ? "noch " + panel.duration(panel.plan.remaining) : ""
+                text: panel.active ? "noch " + Texts.duration(panel.plan.remaining) : ""
                 color: "#ffffff"
                 font { family: Style.boldFont; bold: true; pixelSize: 20 }
             }

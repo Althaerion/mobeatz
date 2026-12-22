@@ -1,6 +1,7 @@
 package org.cagnulen.qdomyoszwift;
 
 import android.content.Context;
+import android.os.SystemClock;
 import org.cagnulen.qdomyoszwift.QLog;
 import android.app.Activity;
 
@@ -40,7 +41,7 @@ public class HeartChannelController {
     private AntPlusHeartRatePcc hrPcc = null;
     private PccReleaseHandle<AntPlusHeartRatePcc> releaseHandle = null;
     private boolean isConnected = false;
-    public int heart = 0; // Public to be accessible from ChannelService
+    private final FreshHeartRate heart = new FreshHeartRate(SystemClock::elapsedRealtime);
 
     public HeartChannelController(int antHeartDeviceNumber) {
         this.context = Ant.activity;
@@ -87,6 +88,7 @@ public class HeartChannelController {
                     QLog.d(TAG, "Device State Changed to: " + newDeviceState);
                     if (newDeviceState == DeviceState.DEAD) {
                         isConnected = false;
+                        heart.clear();
                     }
                 }
             }
@@ -103,8 +105,8 @@ public class HeartChannelController {
                     int computedHeartRate, long heartBeatCount,
                     BigDecimal heartBeatEventTime, DataState dataState) {
                     
-                    heart = computedHeartRate;
-                    QLog.d(TAG, "Heart Rate: " + heart);
+                    heart.set(computedHeartRate);
+                    QLog.d(TAG, "Heart Rate: " + computedHeartRate);
                 }
             });
         }
@@ -117,11 +119,12 @@ public class HeartChannelController {
         }
         hrPcc = null;
         isConnected = false;
+        heart.clear();
         QLog.d(TAG, "Channel Closed");
     }
 
     public int getHeartRate() {
-        return heart;
+        return heart.get();
     }
 
     public boolean isConnected() {

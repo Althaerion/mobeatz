@@ -1,4 +1,5 @@
 #include "healthconnect.h"
+#include "jniexception.h"
 
 #include "appfunctions.h"
 #include "trainingstore.h"
@@ -8,9 +9,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
+#include <QTimer>
 #include <cmath>
 #ifdef Q_OS_ANDROID
-#include <QAndroidJniEnvironment>
 #include <QMutex>
 #include <QtAndroid>
 #endif
@@ -20,8 +21,13 @@ namespace {
 // Stored in TrainingInfo::transferState, never change them
 const QString waiting = QStringLiteral("waiting");
 const QString failed = QStringLiteral("failed");
+const QString sent = QStringLiteral("sent");
 const QString ready = QStringLiteral("ready");
 const QString missingPermissions = QStringLiteral("missing");
+// Part of the message of HealthTransfer.kt for a kind of data that did not go over
+const QString withoutPermission = QStringLiteral(" (keine Berechtigung)");
+// The kinds without permission when Android was asked last, with commas. It can change while the app is closed
+const QString lastMissing = QStringLiteral("mobeatz/health_connect_missing");
 // The app has asked for the permissions once by itself
 const QString asked = QStringLiteral("mobeatz/health_connect_asked");
 
@@ -39,11 +45,6 @@ constexpr const char *javaClass = "org/cagnulen/qdomyoszwift/MobeatzHealth";
 QMutex instanceMutex;
 HealthConnect *instance = nullptr;
 
-void clearException() {
-    QAndroidJniEnvironment environment;
-    if (environment->ExceptionCheck())
-        environment->ExceptionClear();
-}
 #endif
 
 } // namespace
@@ -54,6 +55,7 @@ HealthConnect::HealthConnect(TrainingStore *trainings, QObject *parent) : QObjec
             send(id);
     };
     connect(trainings, &TrainingStore::finished, this, sendIfOn);
+    connect(trainings, &TrainingStore::recovered, this, sendIfOn);
     connect(trainings, &TrainingStore::extended, this, sendIfOn);
     connect(trainings, &TrainingStore::changed, this, &HealthConnect::openCountChanged);
     // The person may come back from the settings
@@ -78,9 +80,11 @@ void HealthConnect::start() {
     refresh();
     if (!isOn())
         return;
+    QStringList ids;
     for (const TrainingInfo &info : m_trainings->all())
         if (info.transferState == waiting)
-            send(info.id);
+            ids.append(info.id);
+    sendLater(ids);
 }
 
 void HealthConnect::refresh() { askAndroid("refresh"); }
@@ -103,20 +107,40 @@ bool HealthConnect::send(const QString &id) {
 QStringList HealthConnect::openTrainings() const {
     QStringList open;
     for (const TrainingInfo &info : m_trainings->all())
-        if (!info.simulated && (info.transferState == waiting || info.transferState == failed))
+        if (!info.simulated && (info.transferState == waiting || info.transferState == failed ||
+                                (info.transferState == sent && info.transferError.contains(withoutPermission))))
             open.append(info.id);
     return open;
 }
 
 int HealthConnect::openCount() const { return openTrainings().size(); }
 
-void HealthConnect::sendOpen() {
-    for (const QString &id : openTrainings())
-        send(id);
+void HealthConnect::sendOpen() { sendLater(openTrainings()); }
+
+void HealthConnect::sendLater(const QStringList &ids) {
+    const bool idle = m_queue.isEmpty();
+    for (const QString &id : ids)
+        if (!m_queue.contains(id))
+            m_queue.append(id);
+    if (idle && !m_queue.isEmpty())
+        QTimer::singleShot(0, this, &HealthConnect::sendNext);
+}
+
+void HealthConnect::sendNext() {
+    if (m_queue.isEmpty())
+        return;
+    send(m_queue.takeFirst());
+    if (!m_queue.isEmpty())
+        QTimer::singleShot(0, this, &HealthConnect::sendNext);
 }
 
 void HealthConnect::onStatus(const QString &status, const QStringList &missing) {
-    const bool granted = m_status == missingPermissions && status == ready;
+    QSettings settings;
+    bool granted = false; // less is missing than before
+    if (status == ready || status == missingPermissions) {
+        for (const QString &kind : settings.value(lastMissing).toString().split(QLatin1Char(','), Qt::SkipEmptyParts))
+            granted = granted || !missing.contains(kind);
+    }
     if (status != m_status || missing != m_missing) {
         m_status = status;
         m_missing = missing;
@@ -124,9 +148,10 @@ void HealthConnect::onStatus(const QString &status, const QStringList &missing) 
     }
     if (!isOn())
         return;
+    if (status == ready || status == missingPermissions)
+        settings.setValue(lastMissing, missing.join(QLatin1Char(',')));
     if (granted)
         sendOpen();
-    QSettings settings;
     // Not over the wizard, there the function can still be switched off
     if (status == missingPermissions && !AppFunctions().firstStart() && !settings.value(asked).toBool()) {
         settings.setValue(asked, true);
@@ -142,11 +167,17 @@ void HealthConnect::onResult(const QString &id, const QString &state, const QStr
 
 // Read by HealthTransfer.kt. One value per second, null is missing
 QByteArray HealthConnect::toJson(const Training &training) {
+    QJsonArray pauses; // second, duration, second, duration ...
+    for (const TrainingInfo::Pause &pause : training.info.pauses) {
+        pauses.append(pause.second);
+        pauses.append(pause.duration);
+    }
     const QJsonObject object{{QStringLiteral("id"), training.info.id},
                              {QStringLiteral("title"), training.info.name},
                              {QStringLiteral("device"), training.info.device},
                              {QStringLiteral("simulated"), training.info.simulated},
                              {QStringLiteral("start"), training.info.start.toSecsSinceEpoch()},
+                             {QStringLiteral("pauses"), pauses},
                              {QStringLiteral("power"), json(training.power)},
                              {QStringLiteral("heart"), json(training.heart)},
                              {QStringLiteral("cadence"), json(training.cadence)},

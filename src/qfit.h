@@ -21,6 +21,11 @@ class qfit : public QObject {
                      uint32_t processFlag = QFIT_PROCESS_NONE, FIT_SPORT overrideSport = FIT_SPORT_INVALID, QString workoutName = "", QString bluetooth_device_name = "",
                      QString workoutSource = "", QString pelotonWorkoutId = "", QString pelotonUrl = "", QString trainingProgramFile = "",
                      int workoutRpe = -1, int workoutFeel = -1);
+    /** Mobeatz: the training begins with the first movement, here and in the live state. */
+    static bool isMoving(BLUETOOTH_TYPE type, double speed, double cadence, double watt);
+    static bool isMoving(BLUETOOTH_TYPE type, const SessionLine &line) {
+        return isMoving(type, line.speed, line.cadence, line.watt);
+    }
     static void open(const QString &filename, QList<SessionLine>* output, FIT_SPORT *sport);
     static void open(const QString &filename, QList<SessionLine>* output, FIT_SPORT *sport, QString *workoutName);
     static void open(const QString &filename, QList<SessionLine>* output, FIT_SPORT *sport, QString *workoutName, 

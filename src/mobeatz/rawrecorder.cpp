@@ -11,8 +11,11 @@
 #include <QJsonDocument>
 #include <QRunnable>
 #include <QSettings>
+#include <QSharedPointer>
 #include <QThreadPool>
 #include <QtDebug>
+#include <atomic>
+#include <cerrno>
 #ifdef Q_OS_UNIX
 #include <unistd.h>
 #endif
@@ -27,6 +30,46 @@ const qint64 leadInMs = 30000;
 
 QString recordingFolder;
 QStringList filesInUse;
+std::atomic_bool writeFailed{false};
+
+/** What is not in the file yet. Only for the thread that writes. */
+struct Unwritten {
+    bool created = false; // the file, by us
+    QByteArray content;
+};
+
+// All or nothing: half a block would make everything behind it unreadable
+bool append(QFile &file, const QByteArray &content) {
+    const qint64 before = file.size();
+    bool written = file.write(content) == content.size() && file.flush();
+#ifdef Q_OS_UNIX
+    // to the storage, so that it also survives an empty battery
+    // Not every file system can do that, then there is nothing to try again
+    written = written && (fsync(file.handle()) == 0 || errno == EINVAL || errno == ENOSYS);
+#endif
+    if (written)
+        return true;
+    qWarning() << "raw recording not written" << file.fileName() << file.errorString();
+    file.close(); // gives up what is still in its buffer
+    QFile::resize(file.fileName(), before);
+    return false;
+}
+
+void write(const QString &path, Unwritten &unwritten) {
+    QFile file(path);
+    // A deleted file does not come back
+    if (unwritten.created && !file.exists()) {
+        unwritten.content.clear();
+        return;
+    }
+    const auto mode = QIODevice::Append | (unwritten.created ? QIODevice::ExistingOnly : QIODevice::NewOnly);
+    const bool open = file.open(mode);
+    unwritten.created = unwritten.created || open;
+    const bool written = open && append(file, unwritten.content);
+    if (written)
+        unwritten.content.clear();
+    writeFailed = !written;
+}
 
 // One thread: the blocks arrive in the file in their order
 QThreadPool &writer() {
@@ -60,6 +103,7 @@ struct RawRecorder::Private {
     qint64 lastFlush;       // ms since epoch
     qint64 lastWritten = 0; // time of the last event in the file
     QString file;
+    QSharedPointer<Unwritten> unwritten; // of this file
     QString mode = QStringLiteral("automatik");
     QJsonObject header; // empty until the first packet
     QJsonObject settings;
@@ -94,6 +138,8 @@ QString RawRecorder::folder() { return recordingFolder; }
 QString RawRecorder::file() const { return d->file; }
 
 bool RawRecorder::isWriting(const QString &file) { return filesInUse.contains(file); }
+
+bool RawRecorder::failing() { return writeFailed; }
 
 void RawRecorder::waitForWrites() { writer().waitForDone(); }
 
@@ -203,22 +249,13 @@ void RawRecorder::Private::flush() {
         file = freeFileName(QDir(recordingFolder), start);
         filesInUse.append(file);
         fileStart = RawRecording::encodeHeader(header);
+        unwritten.reset(new Unwritten);
     }
     qint64 last = lastWritten;
     lastWritten = events.constLast().ms;
-    writer().start(QRunnable::create([path = file, fileStart, blockEvents = events, last]() mutable {
-        QFile file(path);
-        // NewOnly creates the file, ExistingOnly does not bring a deleted one back
-        const auto mode = fileStart.isEmpty() ? QIODevice::Append | QIODevice::ExistingOnly
-                                              : QIODevice::WriteOnly | QIODevice::NewOnly;
-        const QByteArray content = fileStart + RawRecording::encodeEvents(blockEvents, last);
-        if (!file.open(mode) || file.write(content) != content.size())
-            qWarning() << "raw recording not written" << path << file.errorString();
-#ifdef Q_OS_UNIX
-        // to the storage, so that it also survives an empty battery
-        if (file.flush())
-            fsync(file.handle());
-#endif
+    writer().start(QRunnable::create([path = file, fileStart, blockEvents = events, last, rest = unwritten]() mutable {
+        rest->content += fileStart + RawRecording::encodeEvents(blockEvents, last);
+        write(path, *rest);
     }));
     recent += events;
     events.clear();

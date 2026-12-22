@@ -119,12 +119,13 @@ LiveView {
             host: view; name: "value" + (index + 1); standard: modelData
             readonly property real firstRow: view.landscape ? Math.max(time.y + 40 + 24, view.controlsRoom + 4) : zoneName.y + zoneName.height + 36
             readonly property real rowSpace: (view.height - view.marginBottom - firstRow + 14) / 2 // of a row with the gap below
-            readonly property real step: Math.min(rowSpace, size + 26 + view.height * 0.045)
+            readonly property real step: Math.min(rowSpace, size + 32 + view.height * 0.045)
             x: view.columnX + index % 2 * (view.columnWidth + 14) / 2
             y: firstRow + Math.floor(index / 2) * step
             width: (view.columnWidth - 14) / 2
-            size: Math.min(rowSpace - 14 - 26, view.landscape ? view.height * 0.18 : view.height * 0.12)
+            size: Math.min(rowSpace - 14 - 32, view.landscape ? view.height * 0.18 : view.height * 0.12)
             labelSize: 20
+            labelGap: 6
             family: Style.posterFont
             ink: view.ink
         }
