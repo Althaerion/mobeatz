@@ -58,7 +58,7 @@ struct TrainingInfo {
 /** A training with its courses, one value per second. NaN is missing. */
 struct Training {
     TrainingInfo info;
-    QVector<double> power, heart, cadence, resistance;
+    QVector<double> power, heart, cadence, resistance, speed; // speed in km/h
     double calories = 0;
     double distance = 0; // km
 

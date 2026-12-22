@@ -54,6 +54,10 @@ TEST_F(MobeatzHealthConnectTest, SendsAFinishedTrainingByItself) {
     EXPECT_EQ(72, training["cadence"].toArray().at(9).toDouble());
     EXPECT_NEAR(599 * 8 / 3600.0, training["distance"].toDouble(), 0.01); // km
     EXPECT_NEAR(90, training["calories"].toDouble(), 1);
+    ASSERT_EQ(600, training["speed"].toArray().size());
+    EXPECT_NEAR(8, training["speed"].toArray().at(9).toDouble(), 0.1);
+    // Without what the body burns at rest: about 1674 kcal a day with the default body data
+    EXPECT_NEAR(training["calories"].toDouble() - 1674 / 144.0, training["activeCalories"].toDouble(), 0.1);
 
     EXPECT_EQ("waiting", state(id));
     health->onResult(id, "sent", "Es fehlt: Puls (keine Berechtigung).");

@@ -2,17 +2,21 @@ package org.cagnulen.qdomyoszwift
 
 import android.os.RemoteException
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Power
+import androidx.health.connect.client.units.Velocity
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
@@ -46,7 +50,10 @@ object HealthTransfer {
         Kind("power", "Leistung", PowerRecord::class),
         Kind("cadence", "Tritte", CyclingPedalingCadenceRecord::class), // has the permission of the trainings
         Kind("distance", "Distanz", DistanceRecord::class),
-        Kind("calories", "Kalorien", TotalCaloriesBurnedRecord::class)
+        Kind("speed", "Geschwindigkeit", SpeedRecord::class),
+        Kind("calories", "Kalorien", TotalCaloriesBurnedRecord::class),
+        // Other apps show either these or the total ones with a training
+        Kind("active-calories", "Aktive Kalorien", ActiveCaloriesBurnedRecord::class)
     )
 
     private const val TIMEOUT_MS = 30_000L
@@ -137,7 +144,7 @@ object HealthTransfer {
 
         // One value per second. Outside of the range the record throws, the value is an error of the sensor
         fun <T> samples(name: String, range: ClosedFloatingPointRange<Double>, sample: (Instant, Double) -> T): List<T> {
-            val values = training.getJSONArray(name)
+            val values = training.optJSONArray(name) ?: return emptyList()
             return (0 until values.length()).mapNotNull { i ->
                 values.optDouble(i, Double.NaN).takeIf { it in range }?.let { sample(time(i), it) }
             }
@@ -149,7 +156,12 @@ object HealthTransfer {
                 exerciseType = if (treadmill) ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
                     else ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL,
                 title = training.optString("title").ifBlank { if (treadmill) "Laufband" else "Crosstrainer" },
-                metadata = metadata
+                metadata = metadata,
+                segments = (0 until pauses.length() - 1 step 2).mapNotNull { i ->
+                    val from = time(pauses.getInt(i))
+                    val to = minOf(from.plusSeconds(pauses.getLong(i + 1)), end) // the last one can go on after the end
+                    if (from < to) ExerciseSegment(from, to, ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE) else null
+                }
             )
             HeartRateRecord::class -> samples("heart", 1.0..300.0) { time, value ->
                 HeartRateRecord.Sample(time, Math.round(value))
@@ -162,6 +174,11 @@ object HealthTransfer {
             }.ifEmpty { null }?.let { CyclingPedalingCadenceRecord(start, startOffset, end, endOffset, it, metadata) }
             DistanceRecord::class -> training.optDouble("distance").takeIf { it > 0 }
                 ?.let { DistanceRecord(start, startOffset, end, endOffset, Length.kilometers(it), metadata) }
+            SpeedRecord::class -> samples("speed", 0.0..200.0) { time, value ->
+                SpeedRecord.Sample(time, Velocity.kilometersPerHour(value))
+            }.ifEmpty { null }?.let { SpeedRecord(start, startOffset, end, endOffset, it, metadata) }
+            ActiveCaloriesBurnedRecord::class -> training.optDouble("activeCalories").takeIf { it > 0 }
+                ?.let { ActiveCaloriesBurnedRecord(start, startOffset, end, endOffset, Energy.kilocalories(it), metadata) }
             else -> training.optDouble("calories").takeIf { it > 0 }
                 ?.let { TotalCaloriesBurnedRecord(start, startOffset, end, endOffset, Energy.kilocalories(it), metadata) }
         }

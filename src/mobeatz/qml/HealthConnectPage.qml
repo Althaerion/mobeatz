@@ -98,7 +98,7 @@ MobeatzPage {
                     text: "Mobeatz schreibt nur in Health Connect. Google Health holt sich die Trainings dort selbst ab "
                           + "und braucht dafür eigene Leserechte.\n\n"
                           + "Öffne Health Connect, dann die App-Berechtigungen und dort Google Health. Erlaube das Lesen "
-                          + "von Trainings, Puls, Leistung, Distanz und Kalorien."
+                          + "von Trainings, Puls, Leistung, Distanz, Geschwindigkeit und Kalorien (alle und aktive)."
                 }
                 Note {
                     text: "Steht bei einem Training „Übertragen“, liegt es in Health Connect. Dann fehlt nur noch dieser Schritt."

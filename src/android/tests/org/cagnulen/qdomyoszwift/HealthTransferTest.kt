@@ -1,12 +1,15 @@
 package org.cagnulen.qdomyoszwift
 
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -69,7 +72,9 @@ class HealthTransferTest {
         put("heart", JSONArray(heart.map { it ?: JSONObject.NULL }))
         put("cadence", JSONArray(cadence.map { it ?: JSONObject.NULL }))
         put("distance", distance)
+        put("speed", JSONArray(cadence.map { if (it == null) JSONObject.NULL else 9 }))
         put("calories", calories)
+        put("activeCalories", calories * 0.75)
     }
 
     private fun send(training: JSONObject, store: HealthRecords) = runBlocking { HealthTransfer.send(training, store) }
@@ -91,7 +96,9 @@ class HealthTransferTest {
         assertEquals(150.0, store.only<PowerRecord>().samples.first().power.inWatts, 0.001)
         assertEquals(72.0, store.only<CyclingPedalingCadenceRecord>().samples.first().revolutionsPerMinute, 0.001)
         assertEquals(0.5, store.only<DistanceRecord>().distance.inKilometers, 0.001)
+        assertEquals(9.0, store.only<SpeedRecord>().samples.first().speed.inKilometersPerHour, 0.001)
         assertEquals(12.0, store.only<TotalCaloriesBurnedRecord>().energy.inKilocalories, 0.001)
+        assertEquals(9.0, store.only<ActiveCaloriesBurnedRecord>().energy.inKilocalories, 0.001)
     }
 
     @Test
@@ -106,6 +113,12 @@ class HealthTransferTest {
         assertEquals(start.plusSeconds(30 + 45), times[30])
         assertEquals(start.plusSeconds(31 + 345), times[31])
         assertEquals(start.plusSeconds(59 + 345), store.only<ExerciseSessionRecord>().endTime)
+        // The pause after the last value is not part of the training
+        assertEquals(
+            listOf(start.plusSeconds(10) to start.plusSeconds(55), start.plusSeconds(75) to start.plusSeconds(375)),
+            store.only<ExerciseSessionRecord>().segments.map { it.startTime to it.endTime }
+        )
+        assertTrue(store.only<ExerciseSessionRecord>().segments.all { it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE })
     }
 
     @Test
@@ -140,7 +153,7 @@ class HealthTransferTest {
         val store = Store()
         send(training(), store)
         send(training(id = "20261208T171059Z"), store)
-        assertEquals(12, store.records.size)
+        assertEquals(16, store.records.size)
     }
 
     @Test
@@ -150,7 +163,7 @@ class HealthTransferTest {
         assertEquals("sent", result.state)
         assertEquals("Es fehlt: Puls (Health Connect lehnt die Werte ab).", result.message)
         assertFalse(store.has<HeartRateRecord>())
-        assertEquals(5, store.records.size)
+        assertEquals(7, store.records.size)
     }
 
     @Test
@@ -160,7 +173,7 @@ class HealthTransferTest {
         assertEquals("sent", result.state)
         assertEquals("Es fehlt: Leistung (keine Berechtigung).", result.message)
         assertFalse(store.has<PowerRecord>())
-        assertEquals(5, store.records.size)
+        assertEquals(7, store.records.size)
     }
 
     @Test
@@ -230,6 +243,7 @@ class HealthTransferTest {
         assertFalse(store.has<HeartRateRecord>())
         assertFalse(store.has<DistanceRecord>())
         assertFalse(store.has<TotalCaloriesBurnedRecord>())
+        assertFalse(store.has<ActiveCaloriesBurnedRecord>())
     }
 
     @Test

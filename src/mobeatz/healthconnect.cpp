@@ -2,6 +2,8 @@
 #include "jniexception.h"
 
 #include "appfunctions.h"
+#include "metric.h"
+#include "qzsettings.h"
 #include "trainingstore.h"
 
 #include <QGuiApplication>
@@ -165,6 +167,13 @@ void HealthConnect::onResult(const QString &id, const QString &state, const QStr
                           {QStringLiteral("transfer_error"), QStringLiteral("") + message}});
 }
 
+// What the training burned on top of the rest. An estimate, from the body data in the settings
+static double activeCalories(const Training &training) {
+    if (QSettings().value(QZSettings::calories_active_only, QZSettings::default_calories_active_only).toBool())
+        return training.calories; // the trainer counted only these
+    return qMax(0.0, training.calories - metric::calculateBMR() / (24 * 60 * 60) * training.power.size());
+}
+
 // Read by HealthTransfer.kt. One value per second, null is missing
 QByteArray HealthConnect::toJson(const Training &training) {
     QJsonArray pauses; // second, duration, second, duration ...
@@ -181,8 +190,10 @@ QByteArray HealthConnect::toJson(const Training &training) {
                              {QStringLiteral("power"), json(training.power)},
                              {QStringLiteral("heart"), json(training.heart)},
                              {QStringLiteral("cadence"), json(training.cadence)},
+                             {QStringLiteral("speed"), json(training.speed)},
                              {QStringLiteral("distance"), training.distance},
-                             {QStringLiteral("calories"), training.calories}};
+                             {QStringLiteral("calories"), training.calories},
+                             {QStringLiteral("activeCalories"), activeCalories(training)}};
     return QJsonDocument(object).toJson(QJsonDocument::Compact);
 }
 

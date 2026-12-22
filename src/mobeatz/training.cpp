@@ -100,7 +100,7 @@ Training Training::read(const QString &file) {
 
     const QDateTime start = lines.constFirst().time;
     const int seconds = int(qBound<qint64>(0, start.secsTo(lines.constLast().time), longestTraining)) + 1;
-    for (QVector<double> *course : {&training.power, &training.heart, &training.cadence, &training.resistance})
+    for (QVector<double> *course : {&training.power, &training.heart, &training.cadence, &training.resistance, &training.speed})
         course->fill(missing, seconds);
     // Only fields that qfit::open() fills. It leaves targets, inclination and more of SessionLine uninitialized.
     for (const SessionLine &line : qAsConst(lines)) {
@@ -111,6 +111,8 @@ Training Training::read(const QString &file) {
         training.heart[i] = measured(line.heart, FIT_UINT8_INVALID);
         training.cadence[i] = line.cadence == FIT_UINT8_INVALID ? missing : line.cadence;
         training.resistance[i] = measured(line.resistance, FIT_UINT8_INVALID);
+        // More is how FIT says that it is missing
+        training.speed[i] = line.speed >= 0 && line.speed < 200 ? line.speed : missing;
         // As in the live state: nobody pedals with 0 W, then the trainer sends no power
         training.power[i] = measured(line.watt, FIT_UINT16_INVALID);
         if (line.watt == 0 && line.cadence == 0)
