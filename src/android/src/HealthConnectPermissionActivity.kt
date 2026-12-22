@@ -1,64 +1,70 @@
 package org.cagnulen.qdomyoszwift
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import android.app.AlertDialog
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.health.connect.client.PermissionController
 
 class HealthConnectPermissionActivity : ComponentActivity() {
+    private var askedAt = 0L
+
     private val permissionLauncher = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
     ) { grantedPermissions ->
-        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(PREF_PERMISSION_PROMPT_PENDING, false)
-            .apply()
         QLog.d(TAG, "Health Connect permission request finished. Granted: $grantedPermissions")
+        val asked = intent.getStringArrayListExtra(EXTRA_PERMISSIONS).orEmpty()
+        val locked = MobeatzHealth.prompt.isLocked(
+            grantedMore = asked.any { it in grantedPermissions },
+            milliseconds = SystemClock.elapsedRealtime() - askedAt
+        )
+        if (askedAt > 0 && locked && intent.getBooleanExtra(EXTRA_BY_PERSON, false)) {
+            MobeatzHealth.openSettings(this)
+        }
+        MobeatzHealth.refresh(applicationContext)
         finish()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Exported aliases only open the privacy policy, even for explicit intents
+        // Exported aliases only show what happens to the data, even for explicit intents
         // with unexpected actions or extras. Permission requests remain internal.
         if (intent.component?.className != HealthConnectPermissionActivity::class.java.name) {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://robertoviola.cloud/privacy-policy-qdomyos-zwift/")))
-            } catch (t: Throwable) {
-                QLog.w(TAG, "Unable to open Health Connect privacy policy", t)
-            }
-            finish()
+            AlertDialog.Builder(this)
+                .setTitle("Mobeatz und Health Connect")
+                .setMessage(
+                    "Mobeatz schreibt deine beendeten Trainings in Health Connect: Dauer, Puls, Leistung, Tritte, " +
+                        "Distanz und Kalorien. Mobeatz liest dort nichts."
+                )
+                .setPositiveButton(android.R.string.ok, null)
+                .setOnDismissListener { finish() }
+                .show()
             return
         }
 
-        val permissions = intent.getStringArrayListExtra(EXTRA_PERMISSIONS)?.toSet().orEmpty()
-        if (permissions.isEmpty()) {
-            QLog.d(TAG, "Health Connect permission request skipped: no permissions")
-            finish()
-            return
+        MobeatzHealth.prompt.opened()
+        if (savedInstanceState != null) {
+            return // created again during the question, its answer still comes
         }
-
         try {
-            QLog.d(TAG, "Health Connect permission launcher starting: $permissions")
-            permissionLauncher.launch(permissions)
+            permissionLauncher.launch(intent.getStringArrayListExtra(EXTRA_PERMISSIONS).orEmpty().toSet())
+            askedAt = SystemClock.elapsedRealtime()
         } catch (t: Throwable) {
-            getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(PREF_PERMISSION_PROMPT_PENDING, false)
-                .apply()
             QLog.w(TAG, "Health Connect permission launcher failed", t)
             finish()
         }
     }
 
+    override fun onDestroy() {
+        MobeatzHealth.prompt.closed()
+        super.onDestroy()
+    }
+
     companion object {
         const val EXTRA_PERMISSIONS = "org.cagnulen.qdomyoszwift.healthconnect.PERMISSIONS"
+        const val EXTRA_BY_PERSON = "app.mobeatz.BY_PERSON"
 
         private const val TAG = "HealthConnectPermissionActivity"
-        private const val PREFS_NAME = "qz_health_connect"
-        private const val PREF_PERMISSION_PROMPT_PENDING = "permission_prompt_pending_v2"
     }
 }

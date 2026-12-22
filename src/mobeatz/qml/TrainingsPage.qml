@@ -195,7 +195,8 @@ Rectangle {
                     Text {
                         width: parent.width
                         visible: text !== ""
-                        text: [modelData.simulated ? "Simuliert" : "", modelData.excluded ? "Nicht im Vergleich" : "",
+                        text: [modelData.simulated ? "Simuliert" : "", modelData.transferState === "failed" ? "Nicht in Health Connect" : "",
+                               modelData.excluded ? "Nicht im Vergleich" : "",
                                modelData.corrected ? "Korrigiert" : "", modelData.name !== "" ? Qt.formatDateTime(modelData.start, "dd.MM.yyyy, HH:mm") : "",
                                row.kindName, modelData.tags.join(", ")].filter(function (part) { return part !== "" }).join(" · ")
                         elide: Text.ElideRight

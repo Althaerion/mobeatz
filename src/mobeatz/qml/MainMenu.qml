@@ -13,14 +13,14 @@ Rectangle {
     signal closeRequested()
     signal pageRequested(string source)
 
-    // One line per page, only finished ones. Kept free: targets (20) after history, healthConnect (06)
-    // after trainer
+    // One line per page, at most seven
     readonly property var entries: [
         { id: "history", name: "Trainings", source: "TrainingsPage.qml" },
         { id: "targets", name: "Vorgaben", source: "PlansPage.qml" },
         { id: "zones", name: "Pulszonen", source: "HeartZonesPage.qml" },
         { id: "views", name: "Ansichten", source: "ViewsPage.qml" },
         { id: "trainer", name: "Trainer", source: "DevicesPage.qml" },
+        { id: "healthConnect", name: "Health Connect", source: "HealthConnectPage.qml" },
         { id: "settings", name: "Einstellungen", source: "SettingsPage.qml" }
     ]
 

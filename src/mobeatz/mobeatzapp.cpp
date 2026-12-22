@@ -90,6 +90,12 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
     });
 }
 
+void MobeatzApp::setHealth(HealthConnect *health) {
+    m_health = health;
+    QQmlEngine::setObjectOwnership(health, QQmlEngine::CppOwnership);
+    connect(&m_functions, &AppFunctions::changed, health, &HealthConnect::refresh);
+}
+
 void MobeatzApp::startSimulation() {
     m_devices.releaseTrainer(); // else it would be connected besides the simulator
     QSettings settings;

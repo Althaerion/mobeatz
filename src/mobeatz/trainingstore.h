@@ -88,6 +88,8 @@ class TrainingStore : public QObject {
     void recoverableChanged();
     /** A training was added that was not there before. */
     void finished(const QString &id);
+    /** A longer export has replaced the file of a training. */
+    void extended(const QString &id);
 
   private:
     friend class TrainingImport;

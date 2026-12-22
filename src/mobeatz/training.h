@@ -30,7 +30,7 @@ struct TrainingInfo {
     bool simulated = false;
     QString device = QStringLiteral("crosstrainer"); // or "laufband", what was trained on
     QVector<Evaluation::Change> modes; // what the values were corrected with while training, empty is unknown
-    QString transferState; // to Health Connect: empty is not transferred, else what ticket 06 defines
+    QString transferState; // to Health Connect: empty is not transferred, waiting, sent, failed
     QString transferError;
     QString plan;       // the Vorgabe it followed
     QString templateId; // id of the training that ran along (Vorlage)
@@ -50,6 +50,7 @@ struct Training {
     TrainingInfo info;
     QVector<double> power, heart, cadence, resistance;
     double calories = 0;
+    double distance = 0; // km
 
     bool isValid() const { return !power.isEmpty(); }
     /** Seconds in zone 1 to 5 with the limits the training was stored with. */

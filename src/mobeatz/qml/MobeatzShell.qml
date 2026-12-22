@@ -243,6 +243,10 @@ Item {
         anchors.fill: parent
         visible: !shell.classic
         trainings: shell.app ? shell.app.trainings : null
+        health: {
+            shell.app && shell.app.functions.list
+            return shell.app !== null && shell.app.functions.isMenuVisible("healthConnect") ? shell.app.health : null
+        }
         asksForEntries: {
             shell.app && shell.app.functions.list // again when it changes
             return shell.app !== null && shell.app.functions.isMenuVisible("history")
