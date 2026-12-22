@@ -410,7 +410,8 @@ TEST(MobeatzAppTest, ATrainingWithATargetTimeGoesOnAfterItAndIsStored) {
 
     press("stopButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
-    EXPECT_GE(trainings.all().at(0).seconds, 180); // QZ notes a line per second, here every 20th
+    // QZ notes a line per second of the real time, a tenth of the training is 1 of them: 6 up to the target, 10 in all
+    EXPECT_GE(trainings.all().at(0).seconds, 9);
     EXPECT_EQ(QString(), trainings.all().at(0).plan);
     EXPECT_EQ(0, target->minutes()) << "the next training has none";
 

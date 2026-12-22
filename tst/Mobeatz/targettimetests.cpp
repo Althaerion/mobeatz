@@ -111,7 +111,7 @@ TEST_F(MobeatzTargetTimeTest, GoesOnAfterALostConnection) {
 }
 
 TEST_F(MobeatzTargetTimeTest, TheNextTrainingOnlyGetsItSuggested) {
-    EXPECT_EQ(30, target.suggestion()) << "none was chosen yet";
+    EXPECT_EQ(0, target.suggestion()) << "none was chosen yet";
     target.choose(45);
     train(100);
     target.trainingFinished();

@@ -23,7 +23,7 @@ class TargetTime : public QObject {
     Q_PROPERTY(int remaining READ remaining NOTIFY changed)
     /** 0 to 1 */
     Q_PROPERTY(double progress READ progress NOTIFY changed)
-    /** The last one that was chosen, in minutes. */
+    /** The last one that was chosen, in minutes. 0 if there was none yet. */
     Q_PROPERTY(int suggestion READ suggestion NOTIFY changed)
 
   public:

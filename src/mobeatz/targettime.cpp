@@ -7,7 +7,6 @@
 
 namespace {
 const QString lastKey = QStringLiteral("mobeatz/target_time"); // minutes
-constexpr int firstSuggestion = 30;
 } // namespace
 
 TargetTime::TargetTime(const PlanState &plan, QObject *parent) : QObject(parent), m_plan(plan) {
@@ -21,8 +20,8 @@ TargetTime::TargetTime(const PlanState &plan, QObject *parent) : QObject(parent)
 bool TargetTime::offered() const { return !m_plan.active() && (m_elapsed == 0 || m_plan.trainingId().isEmpty()); }
 
 int TargetTime::suggestion() const {
-    const int last = QSettings().value(lastKey, firstSuggestion).toInt();
-    return last > 0 && last <= longest ? last : firstSuggestion;
+    const int last = QSettings().value(lastKey).toInt();
+    return last > 0 && last <= longest ? last : 0;
 }
 
 bool TargetTime::choose(int minutes) {
