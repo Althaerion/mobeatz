@@ -14,7 +14,8 @@ import android.content.pm.ServiceInfo;
 import org.cagnulen.qdomyoszwift.QLog;
 
 public class ForegroundService extends Service {
-	 public static final String CHANNEL_ID = "ForegroundServiceChannel";
+	 public static final String CHANNEL_ID = "mobeatz_training";
+         private static final String OLD_CHANNEL_ID = "ForegroundServiceChannel"; // with sound
          private static final String EXTRA_FOREGROUND_SERVICE_TYPE = "FOREGROUND_SERVICE_TYPE";
          private static final int FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE = 0x10;
 
@@ -36,11 +37,7 @@ public class ForegroundService extends Service {
           *                        (the stopwatch, else the icon only); null - a plain notification, no chip
           */
          static Notification build(Context context, String title, String text, long chronometerBase, String chip) {
-                  // the same launch as the app icon: brings the running task to the front, no second activity
-                  Intent notificationIntent = new Intent(context, CustomQtActivity.class)
-                          .setAction(Intent.ACTION_MAIN)
-                          .addCategory(Intent.CATEGORY_LAUNCHER)
-                          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                  Intent notificationIntent = TrainingInBackground.openApp(context);
                   PendingIntent pendingIntent = PendingIntent.getActivity(context,
                           0, notificationIntent, PendingIntent.FLAG_IMMUTABLE);
                   Intent dismissIntent = new Intent(context, ForegroundService.class).setAction(ACTION_DISMISSED);
@@ -135,11 +132,12 @@ public class ForegroundService extends Service {
 		  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 			   NotificationChannel serviceChannel = new NotificationChannel(
 				        CHANNEL_ID,
-						  "Foreground Service Channel",
-						  NotificationManager.IMPORTANCE_DEFAULT
+						  "Laufendes Training",
+						  NotificationManager.IMPORTANCE_LOW // no sound, no vibration
 						);
 				NotificationManager manager = getSystemService(NotificationManager.class);
 				manager.createNotificationChannel(serviceChannel);
+				manager.deleteNotificationChannel(OLD_CHANNEL_ID);
 				}
 	 }
 }

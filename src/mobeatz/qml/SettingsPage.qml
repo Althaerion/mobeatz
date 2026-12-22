@@ -111,6 +111,13 @@ MobeatzPage {
             fill: Style.card; ink: Style.text
             onClicked: page.pageRequested("RawRecordings.qml")
         }
+        FrameButton {
+            objectName: "backgroundButton"
+            width: top.cellWidth
+            text: "Neben anderen Apps"
+            fill: Style.card; ink: Style.text
+            onClicked: page.pageRequested("BackgroundPage.qml")
+        }
     }
 
     Text {

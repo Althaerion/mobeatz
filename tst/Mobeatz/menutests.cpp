@@ -246,3 +246,16 @@ TEST_F(MobeatzMenuTest, IsPictured) {
     picture("SettingsPage.qml", "einstellungen-suche", {{"query", "upload"}});
     picture("RawRecordings.qml", "rohdaten", {});
 }
+
+TEST_F(MobeatzMenuTest, LeadsToTheSwitchOfTheFloatingWindow) {
+    Shell shell(*app, QSize(427, 952));
+    shell.click("menuButton");
+    shell.click("menu_settings");
+    shell.click("backgroundButton");
+    ASSERT_TRUE(shell["backgroundPage"]);
+    shell.click("windowSwitch");
+    EXPECT_TRUE(app->background()->windowOn());
+    EXPECT_TRUE(back(shell));
+    EXPECT_TRUE(gone(shell, "backgroundPage"));
+    EXPECT_TRUE(shell["settingsPage"]);
+}

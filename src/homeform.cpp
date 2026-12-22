@@ -8069,7 +8069,7 @@ void homeform::update() {
         qDebug() << "!!!!QSETTINGS ERROR!" << settings.status();
     }
 
-    updateAndroidNotification(settings);
+    // Mobeatz: BackgroundDisplay writes the notification, not updateAndroidNotification(settings)
 
     if ((paused || stopped) &&
         settings.value(QZSettings::top_bar_enabled, QZSettings::default_top_bar_enabled).toBool()) {

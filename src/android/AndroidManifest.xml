@@ -171,11 +171,6 @@
                                     </intent-filter>
                                 </activity-alias>
 
-                                <receiver android:name=".MediaButtonReceiver" android:exported="true" android:permission="android.permission.MODIFY_AUDIO_SETTINGS">
-                                    <intent-filter>
-                                        <action android:name="android.media.VOLUME_CHANGED_ACTION" />
-                                    </intent-filter>
-                                </receiver>
                                 <!-- a workout file to the share sheet (FitShare.java) -->
                                 <provider android:name=".FitFileProvider" android:authorities="${applicationId}.fitshare" android:exported="false" android:grantUriPermissions="true">
                                     <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/fit_share_paths" />

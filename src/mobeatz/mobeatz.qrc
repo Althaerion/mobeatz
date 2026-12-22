@@ -5,6 +5,7 @@
         <file>fonts/FamiljenGrotesk-Bold.ttf</file>
         <file>fonts/FamiljenGrotesk-Medium.ttf</file>
         <file>fonts/Lexend-ExtraBold.ttf</file>
+        <file>qml/BackgroundPage.qml</file>
         <file>qml/Choice.qml</file>
         <file>qml/CoreView.qml</file>
         <file>qml/CorrectionPage.qml</file>

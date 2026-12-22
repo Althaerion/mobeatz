@@ -128,6 +128,8 @@ public class CustomQtActivity extends QtActivity {
     // (a back gesture or press the user aborted) is dropped too, so it no longer goes back.
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (TrainingInBackground.passMediaKey(this, event))
+            return true;
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
             // A keyboard on the screen takes Back before the activity; here it is gone, unless the
             // insets still show it. Tell Qt before it decides whether this Back only hides it

@@ -2,6 +2,7 @@
 #define MOBEATZ_MOBEATZAPP_H
 
 #include "appfunctions.h"
+#include "backgrounddisplay.h"
 #include "deviceselection.h"
 #include "evaluationstate.h"
 #include "healthconnect.h"
@@ -25,6 +26,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(DeviceSelection *devices READ devices CONSTANT)
     Q_PROPERTY(EvaluationState *evaluation READ evaluation CONSTANT)
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
+    /** Notification and floating window while another app is in front. */
+    Q_PROPERTY(BackgroundDisplay *background READ background CONSTANT)
     Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
     Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
     /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
@@ -45,6 +48,7 @@ class MobeatzApp : public QObject {
     DeviceSelection *devices() { return &m_devices; }
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
+    BackgroundDisplay *background() { return &m_background; }
     PlanStore *plans() { return &m_plans; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
     bool programLoaded() const { return m_programLoaded; }
@@ -78,6 +82,7 @@ class MobeatzApp : public QObject {
     DeviceSelection m_devices;
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
+    BackgroundDisplay m_background;
     PlanStore m_plans;
     QPointer<trainprogram> m_program;
     bool m_programLoaded = false;
