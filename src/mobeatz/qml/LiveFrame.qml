@@ -18,6 +18,7 @@ Item {
     signal pauseClicked()
     signal templateClicked()
     signal devicesClicked()
+    signal timeClicked() // a field with the time of the training
 
     // The back button of Android closes a page over the view, see MobeatzShell.goBack()
     readonly property bool canGoBack: evaluationPage.active

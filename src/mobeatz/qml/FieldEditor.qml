@@ -62,7 +62,10 @@ Item {
         forceActiveFocus()
     }
     function tap(field) {
-        if (!active) return
+        if (!active) {
+            if (field.metricId === "elapsed") frame.timeClicked()
+            return
+        }
         if (selected === null || selected === field) {
             selected = selected ? null : field
             return

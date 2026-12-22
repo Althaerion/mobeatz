@@ -23,6 +23,7 @@ Item {
     readonly property bool inTraining: running || (live !== null && live.seconds > 0 && !ended) // or in a pause of it
     readonly property QtObject pulseControl: live ? live.pulseControl : null
     property bool pulseControlOpen: false // its page
+    property bool targetTimeOpen: false // the choice of the Zielzeit
     property bool ended: false
     property bool menuOpen: false // asked for while the connection is broken
     property bool devicesOpen: false // asked for during a training
@@ -94,9 +95,9 @@ Item {
         }
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || reminderOpen || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
+    readonly property bool canGoBack: classic || reminderOpen || targetTimeCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
     // A bright view reaches below the status bar, everything else is dark there
-    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active
+    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active && !targetTimeCard.active
                                       && !trainingsLayer.canGoBack && frameLoader.item !== null && Style.luminance(frameLoader.item.topColor) > 0.18
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
@@ -106,7 +107,9 @@ Item {
         else if (reminderOpen) {
             app.body.postponeReminder()
             reminderOpen = false
-        } else if (pulseControlPage.active)
+        } else if (targetTimeCard.active)
+            targetTimeOpen = false
+        else if (pulseControlPage.active)
             pulseControlOpen = false
         else if (trainingsLayer.canGoBack)
             trainingsLayer.goBack()
@@ -169,6 +172,7 @@ Item {
                 insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
                 onDevicesClicked: shell.devicesOpen = true
+                onTimeClicked: shell.targetTimeOpen = true
                 templates: shell.templates
                 onTemplateClicked: trainingsLayer.openTemplates()
                 onPauseClicked: shell.running ? shell.startPauseRequested() : shell.menuOpen = true
@@ -224,6 +228,7 @@ Item {
                                  : (shell.live.trainerName || "Trainer") + " · " + (shell.live.pulseSource ? "Puls: " + shell.live.pulseSource : "Kein Puls"))
                                 + (shell.live.plan.active ? "\n" + (shell.replaying ? "" : "Vorgabe: ") + shell.live.plan.name : ""))
                               + (shell.live.templateTraining.active && !(shell.replaying && shell.connected) ? "\nVorlage: " + shell.live.templateTraining.title : "")
+                              + (shell.live.targetTime.minutes > 0 ? "\nZielzeit: " + shell.live.targetTime.minutes + " min" : "")
                         color: Style.dimText
                         wrapMode: Text.WordWrap
                         font { family: Style.textFont; pixelSize: 17 }
@@ -310,11 +315,21 @@ Item {
         onClicked: shell.openPage("MainMenu.qml")
     }
     FrameButton {
+        id: chooseTemplateButton
         objectName: "chooseTemplateButton"
         visible: menuButton.visible && shell.templates
         anchors { left: menuButton.right; bottom: menuButton.bottom; leftMargin: 8 }
         text: "Vorlage"
         onClicked: trainingsLayer.openTemplates()
+    }
+    FrameButton { // landscape: above the others, beside them is the card
+        objectName: "targetTimeButton"
+        readonly property bool above: shell.width > shell.height
+        visible: menuButton.visible && shell.live.targetTime.offered
+        x: above ? menuButton.x : chooseTemplateButton.visible ? chooseTemplateButton.x + chooseTemplateButton.width + 8 : menuButton.x + menuButton.width + 8
+        y: menuButton.y - (above ? height + 8 : 0)
+        text: "Zielzeit"
+        onClicked: shell.targetTimeOpen = true
     }
 
     Loader {
@@ -368,6 +383,19 @@ Item {
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
             onCloseRequested: shell.pulseControlOpen = false
+        }
+    }
+
+    Loader {
+        id: targetTimeCard
+        anchors.fill: parent
+        active: shell.targetTimeOpen && shell.training && !shell.classic && shell.live.targetTime.offered
+        onActiveChanged: if (!active) shell.targetTimeOpen = false
+        sourceComponent: TargetTimeCard {
+            target: shell.live.targetTime
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onCloseRequested: shell.targetTimeOpen = false
         }
     }
 
