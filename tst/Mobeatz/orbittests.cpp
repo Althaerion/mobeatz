@@ -113,6 +113,10 @@ TEST_F(MobeatzOrbitTest, KeepsItsPartsApart) {
     expectPartsApart({"orbit", "fieldTime", "field0", "field1", "field2", "field3", "controls"});
 }
 
+TEST_F(MobeatzOrbitTest, NothingMovesWhenTheBadgeAppears) {
+    expectTheBadgeMovesNothing({"orbit", "fieldTime", "field0", "field1", "field2", "field3"});
+}
+
 TEST_F(MobeatzOrbitTest, EveryMetricFitsIntoEveryField) {
     expectEveryMetricFits({"fieldTime", "field0", "field1", "field2", "field3"});
 }

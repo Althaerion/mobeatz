@@ -2,6 +2,7 @@
 #define MOBEATZ_VIEWCHECKS_H
 
 #include "devices/fakeelliptical/fakeelliptical.h"
+#include "evaluationstate.h"
 #include "livestate.h"
 #include "page.h"
 #include "screenshot.h"
@@ -40,7 +41,9 @@ inline void expectPartsApart(const QVector<const char *> &names) {
             trainer.setProperty(LiveState::simulatedProperty, true);
             trainer.setSeconds(35999); // 9:59:59
             state.update(&trainer);
-            Page page("LiveFrame.qml", {{QStringLiteral("live"), QVariant::fromValue(&state)}}, size);
+            EvaluationState evaluation; // one more button, as in the app
+            Page page("LiveFrame.qml", {{QStringLiteral("live"), QVariant::fromValue(&state)},
+                                        {QStringLiteral("evaluation"), QVariant::fromValue(&evaluation)}}, size);
             QTest::qWait(50);
             for (int i = 0; i < names.size(); i++) {
                 QQuickItem *item = page[names.at(i)];
@@ -51,6 +54,29 @@ inline void expectPartsApart(const QVector<const char *> &names) {
                         << names.at(i) << " over " << names.at(k) << ", power " << v.at(0) << ", width " << size.width();
             }
         }
+    }
+}
+
+/** The badge of the frame comes and goes with the connection. Nothing moves then. */
+inline void expectTheBadgeMovesNothing(const QVector<const char *> &names) {
+    for (const QSize &size : {landscape, portrait}) {
+        LiveState state;
+        EvaluationState evaluation;
+        StaticTrainer trainer(150, 140, 60, 7);
+        state.update(&trainer);
+        Page page("LiveFrame.qml", {{QStringLiteral("live"), QVariant::fromValue(&state)},
+                                    {QStringLiteral("evaluation"), QVariant::fromValue(&evaluation)},
+                                    {QStringLiteral("reducedMotion"), true}}, size);
+        ASSERT_FALSE(page["badge"]->isVisible());
+        QVector<QPointF> before;
+        for (const char *name : names)
+            before.append(boxOf(page[name]).topLeft());
+        trainer.setProperty(LiveState::simulatedProperty, true);
+        state.update(&trainer);
+        QTest::qWait(50);
+        ASSERT_TRUE(page["badge"]->isVisible());
+        for (int i = 0; i < names.size(); i++)
+            EXPECT_EQ(before.at(i), boxOf(page[names.at(i)]).topLeft()) << names.at(i) << " of " << size.width();
     }
 }
 

@@ -23,7 +23,7 @@ LiveView {
     readonly property var limits: live ? live.zoneLimits : [120, 132, 145, 157, 170, 182]
     readonly property real ladderWidth: landscape ? width * 0.66 : width
     readonly property real ladderHeight: landscape ? height : height * 0.7
-    readonly property real ladderTop: landscape ? 0 : controlsHeight + 6 // the highest floor also fills the room above
+    readonly property real ladderTop: landscape ? 0 : controlsRoom + 4 // the highest floor also fills the room above
     // All floors are equally high, however close the limits are. The lowest one is higher, it also holds the warm-up
     readonly property real lowestPart: 1.6
     readonly property real floorHeight: (ladderHeight - ladderTop) / (4 + lowestPart)
@@ -238,12 +238,12 @@ LiveView {
     // ---- Display fields: beside the ladder below the buttons, or below the ladder
     readonly property var places: {
         if (landscape) {
-            // Always with room for the badge, so that nothing moves when it appears
-            var x = ladderWidth + 20, all = width - marginRight - x, half = (all - 16) / 2, y = marginTop + 92
-            var row = (height - marginBottom - y - 132) / 2
-            return [{ x: x, y: y, w: all, size: 100 },
-                    { x: x, y: y + 132, w: half, size: 56 }, { x: x + half + 16, y: y + 132, w: half, size: 56 },
-                    { x: x, y: y + 132 + row, w: half, size: 56 }, { x: x + half + 16, y: y + 132 + row, w: half, size: 56 }]
+            var x = ladderWidth + 20, all = width - marginRight - x, half = (all - 16) / 2, y = controlsRoom + 4
+            var row = (height - marginBottom - y - 114) / 2
+            return [{ x: x, y: y, w: all, size: 84 },
+                    { x: x, y: y + 114, w: half, size: 50 }, { x: x + half + 16, y: y + 114, w: half, size: 50 },
+                    { x: x, y: y + 114 + row, w: all, size: 50 },
+                    { x: x, y: marginTop, w: width - controlsWidth - 12 - x, size: 44 }]
         }
         var room = width - marginLeft - marginRight, two = (room - 16) / 2, three = (room - 24) / 3
         var top = ladderHeight + 14, low = top + (height - marginBottom - top) * 0.55

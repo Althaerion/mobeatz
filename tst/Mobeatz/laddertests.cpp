@@ -129,6 +129,10 @@ TEST_F(MobeatzLadderTest, KeepsItsPartsApart) {
     expectPartsApart({"ladderTexts", "past", "fieldTime", "field0", "field1", "field2", "field3"});
 }
 
+TEST_F(MobeatzLadderTest, NothingMovesWhenTheBadgeAppears) {
+    expectTheBadgeMovesNothing({"mark", "floor3", "fieldTime", "field0", "field1", "field2", "field3"});
+}
+
 TEST_F(MobeatzLadderTest, EveryMetricFitsIntoEveryField) {
     expectEveryMetricFits({"fieldTime", "field0", "field1", "field2", "field3"});
 }

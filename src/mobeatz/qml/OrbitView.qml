@@ -25,7 +25,7 @@ LiveView {
                                              : Math.min(width / 2 - markRoom - 6, height * 0.3)
     readonly property real coreRadius: radius * 0.52
     readonly property real centerX: landscape ? marginLeft + markRoom + radius : width / 2
-    readonly property real centerY: landscape ? height / 2 : Math.max(marginTop, controlsHeight) + 6 + markRoom + radius
+    readonly property real centerY: landscape ? height / 2 : controlsRoom + 4 + markRoom + radius
 
     // ---- Time and power on the ring
     // Nobody knows how long the training will be. One round is 30 minutes. When 95 % of it are over it grows with the
@@ -199,8 +199,7 @@ LiveView {
     // ---- Display fields
     readonly property real fieldsX: landscape ? orbit.x + orbit.width + 32 : marginLeft
     readonly property real fieldsWidth: width - marginRight - fieldsX
-    // Landscape: below the buttons, always with room for the badge so that nothing moves when it appears
-    readonly property real gridY: landscape ? marginTop + 94 : time.y + time.height + 16
+    readonly property real gridY: landscape ? controlsRoom + 6 : time.y + time.height + 16
     readonly property real rowHeight: (height - marginBottom - gridY) / 2
     MetricField {
         id: time
