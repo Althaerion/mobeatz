@@ -27,6 +27,7 @@ Rectangle {
     readonly property bool filtered: days > 0 || kind !== "" || tag !== ""
     property bool filtersOpen: false // in portrait, in landscape they are always there
     property var found: []
+    property bool onlySimulated: false // nothing to see before the filter shows them
     color: Style.ground
 
     function search() {
@@ -37,6 +38,7 @@ Rectangle {
             filter.from.setDate(filter.from.getDate() - days)
         }
         found = trainings.find(filter).filter(function (training) { return !page.choosing || !training.excluded })
+        onlySimulated = found.length === 0 && !filtered && !simulated && trainings.find({ simulated: true }).length > 0
     }
     onDaysChanged: search()
     onKindChanged: search()
@@ -252,6 +254,7 @@ Rectangle {
             anchors { left: list.left; right: list.right; top: list.top; topMargin: 24 }
             visible: page.found.length === 0
             text: page.filtered ? "Kein Training passt zu diesen Filtern."
+                : page.onlySimulated ? "Es gibt nur simulierte Trainings. Sie erscheinen mit dem Filter „Simulierte zeigen“."
                                 : "Noch kein Training. Jedes Training erscheint hier, sobald du es beendest."
             color: Style.dimText
             wrapMode: Text.WordWrap
