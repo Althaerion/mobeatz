@@ -2,6 +2,7 @@
 #define MOBEATZ_TRAININGSTORE_H
 
 #include "training.h"
+#include "trainingcomparison.h"
 #include "trainingimport.h"
 
 #include <QObject>
@@ -22,6 +23,8 @@ class TrainingStore : public QObject {
     Q_PROPERTY(QVariantMap recoverable READ recoverable NOTIFY recoverableChanged)
     /** Brings trainings in from files. */
     Q_PROPERTY(TrainingImport *importer READ importer CONSTANT)
+    /** Compares them and follows them over the weeks. */
+    Q_PROPERTY(TrainingComparison *comparison READ comparison CONSTANT)
 
   public:
     /** exportFolder: where QZ writes, its backups are read from there. */
@@ -53,6 +56,12 @@ class TrainingStore : public QObject {
     QStringList tags() const;
     QVariantMap recoverable() const;
     TrainingImport *importer() const { return m_importer; }
+    TrainingComparison *comparison() const { return m_comparison; }
+
+    /** What was computed of the courses, by id, with the corrections. Missing where it has to be computed (again). */
+    QHash<QString, TrainingFigures> figures() const;
+    /** figures: of the file with this many seconds, without corrections. Does not count as a change. */
+    void setFigures(const QString &id, int seconds, const TrainingFigures &figures);
 
     /** filter: from, to (dates, both included), kind, tag, simulated (true: also those). All can be left out. */
     Q_INVOKABLE QVariantList find(const QVariantMap &filter) const;
@@ -91,6 +100,7 @@ class TrainingStore : public QObject {
 
   private:
     friend class TrainingImport;
+    friend class TrainingComparison;
 
     /** What is known of the running training besides its values. */
     struct Context {
@@ -121,11 +131,14 @@ class TrainingStore : public QObject {
     static bool pedaled(const Training &training);
     void allowAgain(const QString &id);
     bool isDeleted(const QString &id) const;
+    /** Touches no database, for any thread. */
+    static Training read(const TrainingInfo &info, const QString &path);
     QString pathOf(const QString &id) const;
     void endTracking();
     void writeContext();
 
     TrainingImport *m_importer;
+    TrainingComparison *m_comparison;
     QString m_folder;
     QString m_exportFolder;
     QSqlDatabase m_database;

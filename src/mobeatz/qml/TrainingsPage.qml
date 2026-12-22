@@ -18,6 +18,7 @@ Rectangle {
     signal opened(string id)
     signal closeRequested()
     signal importRequested()
+    signal comparisonRequested()
 
     readonly property bool landscape: width > height
     readonly property bool filtered: days > 0 || kind !== "" || tag !== ""
@@ -168,6 +169,16 @@ Rectangle {
             spacing: 8
             boundsBehavior: Flickable.StopAtBounds
             model: page.found
+            header: FrameButton {
+                objectName: "comparisonButton"
+                width: list.width
+                height: 56
+                bottomInset: 8
+                bottomPadding: 8
+                text: "Vergleich und Trends"
+                fill: Style.card
+                onClicked: page.comparisonRequested()
+            }
             delegate: Rectangle {
                 id: row
                 objectName: "training-" + modelData.id

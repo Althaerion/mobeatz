@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QLocale>
 #include <QtDebug>
+#include <cmath>
 #include <sstream>
 
 namespace {
@@ -65,6 +66,22 @@ double Training::highest(const QVector<double> &course) {
         if (value > 0 && !(value <= highest))
             highest = value;
     return highest;
+}
+
+QVariantList Training::condensed(const QVector<double> &course, int step, bool average) {
+    QVariantList points;
+    for (int start = 0; start < course.size(); start += step) {
+        double sum = 0;
+        int count = 0;
+        for (int i = start; i < qMin(start + step, course.size()); i++) {
+            if (std::isnan(course.at(i)))
+                continue;
+            sum = average ? sum + course.at(i) : course.at(i); // there is no level between two levels
+            count = average ? count + 1 : 1;
+        }
+        points.append(count ? sum / count : qQNaN());
+    }
+    return points;
 }
 
 Training Training::read(const QString &file) {

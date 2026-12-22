@@ -5,6 +5,7 @@
 
 #include <QDateTime>
 #include <QStringList>
+#include <QVariantList>
 #include <QVector>
 #include <limits>
 
@@ -57,6 +58,8 @@ struct Training {
 
     static double average(const QVector<double> &course);
     static double highest(const QVector<double> &course);
+    /** For a chart, one value per step of seconds. Without average the last one: there is no level between two. */
+    static QVariantList condensed(const QVector<double> &course, int step, bool average);
 
     /**
      * Reads a FIT file as it is. Not valid if it is broken, incomplete or without records. Only for storing: whoever

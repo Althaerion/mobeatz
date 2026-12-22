@@ -22,11 +22,12 @@ Item {
     property bool deleting: false // the question is open
     property bool deleteFailed: false
     property bool importOpen: false
+    property bool comparisonOpen: false
     property string correctingId: "" // the training whose correction page is open
     property int revision: 0      // counts the changes, details() is no property
 
     // The form stays: what was typed is not lost
-    function closePages() { deleting = false; correctingId = ""; closeImport(); shownId = ""; listOpen = false }
+    function closePages() { deleting = false; correctingId = ""; closeImport(); shownId = ""; comparisonOpen = false; listOpen = false }
     // A running import goes on, its result is there when the page is opened again
     function closeImport() {
         importOpen = false
@@ -34,7 +35,7 @@ Item {
     }
     // The back button of Android, see MobeatzShell.goBack(). The question after a crash needs an answer and stays
     readonly property bool canGoBack: recovery.active || editedId !== "" || correctingId !== "" || importOpen
-                                      || shownId !== "" || listOpen
+                                      || shownId !== "" || comparisonOpen || listOpen
     function goBack() {
         if (recovery.active) return
         if (deleting) deleting = false
@@ -42,6 +43,7 @@ Item {
         else if (correctingId !== "") correctingId = ""
         else if (importOpen) closeImport()
         else if (shownId !== "") shownId = ""
+        else if (comparisonOpen) { if (!comparisonLoader.item.goBack()) comparisonOpen = false }
         else listOpen = false
     }
     function detailsOf(id) { return revision >= 0 && trainings && id !== "" ? trainings.details(id) : ({}) }
@@ -63,6 +65,19 @@ Item {
             onOpened: over.shownId = id
             onCloseRequested: over.listOpen = false
             onImportRequested: over.importOpen = true
+            onComparisonRequested: over.comparisonOpen = true
+        }
+    }
+    Loader {
+        id: comparisonLoader
+        anchors.fill: parent
+        active: over.comparisonOpen
+        sourceComponent: ComparisonPage {
+            trainings: over.trainings
+            insetLeft: over.insetLeft; insetRight: over.insetRight
+            insetTop: over.insetTop; insetBottom: over.insetBottom
+            onOpened: over.shownId = id
+            onCloseRequested: over.comparisonOpen = false
         }
     }
     Loader {

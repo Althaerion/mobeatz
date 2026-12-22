@@ -98,23 +98,6 @@ QVariantMap entry(const TrainingInfo &info) {
             {QStringLiteral("corrected"), info.corrected()}};
 }
 
-/** One value per step of seconds. */
-QVariantList condensed(const QVector<double> &course, int step, bool average) {
-    QVariantList points;
-    for (int start = 0; start < course.size(); start += step) {
-        double sum = 0;
-        int count = 0;
-        for (int i = start; i < qMin(start + step, course.size()); i++) {
-            if (std::isnan(course.at(i)))
-                continue;
-            sum = average ? sum + course.at(i) : course.at(i); // there is no level between two levels
-            count = average ? count + 1 : 1;
-        }
-        points.append(count ? sum / count : qQNaN());
-    }
-    return points;
-}
-
 void scale(QVector<double> &course, double factor) {
     for (double &value : course)
         value *= factor;
@@ -162,6 +145,10 @@ QVector<QStringList> TrainingStore::schema() {
     }, {
         QStringLiteral("ALTER TABLE trainings ADD COLUMN device TEXT NOT NULL DEFAULT 'crosstrainer'"),
         QStringLiteral("ALTER TABLE trainings ADD COLUMN imported INTEGER NOT NULL DEFAULT 0"),
+    }, {
+        // TrainingFigures::toString(). Counts while version and seconds fit
+        QStringLiteral("CREATE TABLE figures (id TEXT PRIMARY KEY, version INTEGER NOT NULL, seconds INTEGER NOT NULL,"
+                       "data TEXT NOT NULL)"),
     }};
 }
 
@@ -191,7 +178,8 @@ bool TrainingStore::migrate(QSqlDatabase &database, const QVector<QStringList> &
 }
 
 TrainingStore::TrainingStore(const QString &folder, const QString &exportFolder, QObject *parent)
-    : QObject(parent), m_importer(new TrainingImport(this)), m_folder(folder), m_exportFolder(exportFolder) {
+    : QObject(parent), m_importer(new TrainingImport(this)), m_comparison(new TrainingComparison(this)),
+      m_folder(folder), m_exportFolder(exportFolder) {
     open();
     m_opened = QDateTime::currentMSecsSinceEpoch();
     findInterrupted();
@@ -278,15 +266,37 @@ QString TrainingStore::pathOf(const QString &id) const {
     return QDir(m_folder).absoluteFilePath(query.value(0).toString());
 }
 
-Training TrainingStore::load(const QString &id) const {
-    const TrainingInfo info = this->info(id);
+Training TrainingStore::load(const QString &id) const { return read(info(id), pathOf(id)); }
+
+Training TrainingStore::read(const TrainingInfo &info, const QString &path) {
     Training training;
     if (!info.id.isEmpty())
-        training = Training::read(pathOf(id));
+        training = Training::read(path);
     training.info = info;
     scale(training.power, info.powerFactor);
     scale(training.cadence, info.cadenceFactor);
     return training;
+}
+
+QHash<QString, TrainingFigures> TrainingStore::figures() const {
+    QHash<QString, TrainingFigures> all;
+    QSqlQuery query = prepared(m_database,
+                               QStringLiteral("SELECT id, data, power_factor FROM figures JOIN trainings USING (id) "
+                                              "WHERE version = ? AND figures.seconds = trainings.seconds"),
+                               {TrainingFigures::version});
+    run(query);
+    while (query.next()) {
+        TrainingFigures figures = TrainingFigures::fromString(query.value(1).toString());
+        figures.scale(query.value(2).toDouble());
+        all.insert(query.value(0).toString(), figures);
+    }
+    return all;
+}
+
+void TrainingStore::setFigures(const QString &id, int seconds, const TrainingFigures &figures) {
+    QSqlQuery query = prepared(m_database, QStringLiteral("INSERT OR REPLACE INTO figures VALUES (?, ?, ?, ?)"),
+                               {id, TrainingFigures::version, seconds, figures.toString()});
+    run(query);
 }
 
 bool TrainingStore::set(const QString &id, const QVariantMap &columns) {
@@ -343,7 +353,7 @@ QVariantMap TrainingStore::preview(const QString &id, double powerFactor, double
             {QStringLiteral("averageCadence"), cadence * cadenceFactor},
             {QStringLiteral("efficiencyBefore"), power / heart},
             {QStringLiteral("efficiency"), power * powerFactor / heart},
-            {QStringLiteral("power"), condensed(training.power, step, true)}};
+            {QStringLiteral("power"), Training::condensed(training.power, step, true)}};
 }
 
 bool TrainingStore::correct(const QString &id, double powerFactor, double cadenceFactor) {
@@ -409,9 +419,9 @@ QVariantMap TrainingStore::details(const QString &id) const {
     details[QStringLiteral("modes")] = modes;
 
     const int step = qMax(1, (training.power.size() + coursePoints - 1) / coursePoints);
-    details[QStringLiteral("power")] = condensed(training.power, step, true);
-    details[QStringLiteral("heart")] = condensed(training.heart, step, true);
-    details[QStringLiteral("resistance")] = condensed(training.resistance, step, false);
+    details[QStringLiteral("power")] = Training::condensed(training.power, step, true);
+    details[QStringLiteral("heart")] = Training::condensed(training.heart, step, true);
+    details[QStringLiteral("resistance")] = Training::condensed(training.resistance, step, false);
 
     // What a question before deleting has to say
     int recordings = 0;
@@ -583,7 +593,8 @@ bool TrainingStore::remove(const QString &id, bool withRecording) {
     m_database.transaction();
     QSqlQuery note = prepared(m_database, QStringLiteral("INSERT OR IGNORE INTO deleted VALUES (?)"), {id});
     QSqlQuery drop = prepared(m_database, QStringLiteral("DELETE FROM trainings WHERE id = ?"), {id});
-    if (!run(note) || !run(drop) || !m_database.commit()) {
+    QSqlQuery figures = prepared(m_database, QStringLiteral("DELETE FROM figures WHERE id = ?"), {id});
+    if (!run(note) || !run(drop) || !run(figures) || !m_database.commit()) {
         m_database.rollback();
         return false;
     }
