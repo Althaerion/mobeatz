@@ -2,6 +2,7 @@
 #define MOBEATZ_MOBEATZAPP_H
 
 #include "deviceselection.h"
+#include "evaluationstate.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
 
@@ -15,6 +16,7 @@ class MobeatzApp : public QObject {
     Q_OBJECT
     Q_PROPERTY(LiveState *live READ live CONSTANT)
     Q_PROPERTY(DeviceSelection *devices READ devices CONSTANT)
+    Q_PROPERTY(EvaluationState *evaluation READ evaluation CONSTANT)
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
     /** Animations are switched off in the settings of the phone. */
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
@@ -24,6 +26,7 @@ class MobeatzApp : public QObject {
 
     LiveState *live() { return &m_live; }
     DeviceSelection *devices() { return &m_devices; }
+    EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
     bool reducedMotion() const { return m_reducedMotion; }
 
@@ -41,6 +44,7 @@ class MobeatzApp : public QObject {
     bluetooth *m_manager;
     LiveState m_live;
     DeviceSelection m_devices;
+    EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
     QTimer m_timer;
     QTimer m_devicesTimer;

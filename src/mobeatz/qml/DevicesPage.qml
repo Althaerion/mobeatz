@@ -17,6 +17,8 @@ Rectangle {
     signal classicRequested()
     signal zonesRequested()
 
+    property string forgetAddress: "" // the row that asks whether to forget its trainer
+    onBeltsChanged: forgetAddress = ""
     property bool belts: false // the belts are shown, else the trainers
     readonly property bool landscape: width > height
     readonly property QtObject list: !devices ? null : belts ? devices.belts : devices.trainers
@@ -142,6 +144,7 @@ Rectangle {
         property bool touched: false
         Binding { target: page.list; property: "frozen"; value: rows.touched || rows.moving; when: page.list !== null }
         Timer { id: justMoved; interval: 400 }
+        readonly property bool settled: !justMoved.running
         Connections {
             target: page.list
             function onMoved() { justMoved.restart() }
@@ -243,6 +246,39 @@ Rectangle {
                     if (!meant) return
                     if (page.belts) page.devices.chooseBelt(model.address)
                     else page.devices.chooseTrainer(model.address)
+                }
+                onPressAndHold: if (known) page.forgetAddress = model.address
+            }
+            Rectangle {
+                visible: page.forgetAddress === model.address
+                width: parent.width; height: 64; radius: 16
+                color: Style.card
+                border { width: 2; color: Style.accent }
+                MouseArea { anchors.fill: parent }
+                Text {
+                    objectName: "forgetQuestion"
+                    anchors { left: parent.left; leftMargin: 16; right: answers.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    text: model.name + " vergessen?"
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    color: Style.text
+                    font { family: Style.boldFont; bold: true; pixelSize: 17 }
+                }
+                Row {
+                    id: answers
+                    anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    spacing: 8
+                    FrameButton {
+                        objectName: "forgetYes"
+                        text: "Ja"
+                        onClicked: { page.forgetAddress = ""; page.devices.forgetTrainer(model.address) }
+                    }
+                    FrameButton {
+                        objectName: "forgetNo"
+                        text: "Nein"
+                        onClicked: page.forgetAddress = ""
+                    }
                 }
             }
         }

@@ -51,7 +51,15 @@ class MobeatzDevicesPageTest : public testing::Test {
         for (const QBluetoothDeviceInfo &device : devices)
             manager.deviceDiscovered(device);
         app->devices()->update(manager.device(), QDateTime::currentMSecsSinceEpoch());
-        QTest::qWait(500); // the rows have moved to their places
+        settle();
+    }
+    /** The rows have moved to their places and take a tap. */
+    void settle() {
+        QTest::qWait(300);
+        EXPECT_TRUE(QTest::qWaitFor([this] {
+            QQuickItem *rows = page ? item(QStringLiteral("deviceRows")) : nullptr;
+            return !rows || rows->property("settled").toBool();
+        }, 5000));
     }
     QQuickItem *item(const QString &name) { return findItem(page.data(), name); }
     QString text(const char *name) {
@@ -103,6 +111,36 @@ TEST_F(MobeatzDevicesPageTest, MarksTheKnownOneOfTwoTrainersWithTheSameName) {
     EXPECT_FALSE(marked(otherAddress));
 }
 
+TEST_F(MobeatzDevicesPageTest, AKnownTrainerIsForgottenAfterAQuestion) {
+    KnownTrainers::remember(mineAddress, QStringLiteral("MX-AS 1234"), QDateTime::currentDateTime());
+    show(QSize(427, 952));
+    find({mine, other});
+    const auto hold = [this](const QString &address) {
+        const QPoint finger = centerOf("row " + address);
+        QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, finger);
+        QTest::qWait(1200);
+        QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, finger);
+        QTest::qWait(50);
+    };
+    hold(mineAddress);
+    EXPECT_FALSE(manager.device()); // no tap
+    EXPECT_EQ(QStringLiteral("MX-AS 1234 vergessen?"), text("forgetQuestion"));
+    if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+        window.grabWindow().save(qEnvironmentVariable("MOBEATZ_SHOTS") + QStringLiteral("/geraete-vergessen.png"));
+    click(QStringLiteral("forgetNo"));
+    EXPECT_TRUE(KnownTrainers::contains(mineAddress));
+    EXPECT_EQ(QStringLiteral("not visible"), text("forgetQuestion"));
+    hold(mineAddress);
+    click(QStringLiteral("forgetYes"));
+    EXPECT_FALSE(KnownTrainers::contains(mineAddress));
+    EXPECT_FALSE(manager.device());
+
+    app->devices()->chooseTrainer(mineAddress);
+    KnownTrainers::remember(mineAddress, QStringLiteral("MX-AS 1234"), QDateTime::currentDateTime());
+    app->devices()->forgetTrainer(mineAddress); // in use
+    EXPECT_TRUE(KnownTrainers::contains(mineAddress));
+}
+
 TEST_F(MobeatzDevicesPageTest, TheRowUnderTheFingerIsTheOneThatConnects) {
     show(QSize(427, 952));
     find({mine, other});
@@ -131,7 +169,7 @@ TEST_F(MobeatzDevicesPageTest, ATapRightAfterAMoveDoesNothing) {
     ASSERT_EQ(mineAddress, app->devices()->trainers()->addresses().constFirst());
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, first);
     EXPECT_FALSE(manager.device());
-    QTest::qWait(500);
+    settle();
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, first);
     EXPECT_EQ(mineAddress, connectedAddress());
 }

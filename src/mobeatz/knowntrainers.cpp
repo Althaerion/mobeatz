@@ -1,5 +1,7 @@
 #include "knowntrainers.h"
 
+#include "evaluation.h"
+
 #include <QBluetoothAddress>
 #include <QSettings>
 
@@ -9,8 +11,10 @@ namespace {
 const QString group = QStringLiteral("mobeatz/trainers");
 const QString nameItem = QStringLiteral("name"), lastUsedItem = QStringLiteral("last_used");
 
+// Without an item: the folder of the trainer
 QString key(const QString &address, const QString &item) {
-    return group + QLatin1Char('/') + QString(address).remove(QLatin1Char(':')) + QLatin1Char('/') + item;
+    const QString folder = group + QLatin1Char('/') + QString(address).remove(QLatin1Char(':'));
+    return item.isEmpty() ? folder : folder + QLatin1Char('/') + item;
 }
 } // namespace
 
@@ -46,4 +50,12 @@ QVariant KnownTrainers::value(const QString &address, const QString &item, const
 
 void KnownTrainers::setValue(const QString &address, const QString &item, const QVariant &value) {
     QSettings().setValue(key(address, item), value);
+}
+
+void KnownTrainers::forget(const QString &address) {
+    if (address.isEmpty()) // else the whole group would go
+        return;
+    QSettings settings;
+    settings.remove(key(address, QString()));
+    settings.remove(Evaluation::settingsKey(QBluetoothAddress(address)));
 }

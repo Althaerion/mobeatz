@@ -113,6 +113,13 @@ void DeviceSelection::releaseTrainer() {
     emit changed();
 }
 
+void DeviceSelection::forgetTrainer(const QString &address) {
+    if (address == trainerAddress())
+        return;
+    KnownTrainers::forget(address);
+    emit changed();
+}
+
 QString DeviceSelection::beltName() const {
     const QString name =
         QSettings().value(QZSettings::heart_rate_belt_name, QZSettings::default_heart_rate_belt_name).toString();

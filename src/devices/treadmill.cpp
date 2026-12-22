@@ -388,15 +388,16 @@ metric treadmill::totalCalories() {
 }
 
 uint16_t treadmill::watts(double weight) {
-    if(!powerReceivedFromPowerSensor) {
+    if(!powerReceivedFromPowerSensor && !evaluation.keepsSentPower()) {
         uint16_t watts = wattsCalc(weight, currentSpeed().value(), currentInclination().value());
-        m_watt.setValue(watts);
+        m_watt.setValue(evaluation.calculatedPower(watts));
     }
     return m_watt.value();
 }
 
 void treadmill::clearStats() {
     rawRecorder.trainingStarted();
+    evaluation.trainingStarted();
 
     moving.clear(true);
     elapsed.clear(true);
@@ -492,6 +493,7 @@ void treadmill::cadenceSensor(uint8_t cadence) {
         evaluateStepCount();
     }
     lastCadenceSensorMs = QDateTime::currentMSecsSinceEpoch();
+    evaluation.cadenceFromSensor();
     Cadence.setValue(cadence);
 }
 void treadmill::powerSensor(uint16_t power) {
@@ -518,6 +520,7 @@ void treadmill::powerSensor(uint16_t power) {
             }
         }
     }
+    evaluation.powerFromSensor();
     m_watt.setValue(power + vwatts, false);
 }
 
@@ -790,7 +793,7 @@ double treadmill::stepCountIncrement(double speed, double cadence, qint64 elapse
 void treadmill::evaluateStepCount(bool cadenceAlreadyInStepsPerMinute) {
     QSettings settings;
     const double stepGain = settings.value(QZSettings::step_gain, QZSettings::default_step_gain).toDouble();
-    StepCount += stepCountIncrement(Speed.value(), Cadence.value(),
+    StepCount += stepCountIncrement(Speed.value(), Cadence.value() / evaluation.cadenceFactor(),
                                    Cadence.lastChanged().msecsTo(QDateTime::currentDateTime()),
                                    stepGain, cadenceAlreadyInStepsPerMinute);
 }
@@ -908,7 +911,8 @@ double treadmill::calculateCadenceFromSpeed(double speed) {
     const double cadence_offset =
         settings.value(QZSettings::cadence_offset,
                        QZSettings::default_cadence_offset).toDouble();
-    calculatedCadence = (calculatedCadence * cadence_gain) + cadence_offset;
+    if (!evaluation.rawValues())
+        calculatedCadence = (calculatedCadence * cadence_gain) + cadence_offset;
 
     qDebug() << "Calculated Cadence from Speed:" << calculatedCadence
              << "SPM (speed:" << speed << "km/h, stride:" << (strideLengthM * 100) << "cm)";

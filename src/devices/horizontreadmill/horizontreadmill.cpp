@@ -1022,7 +1022,8 @@ void horizontreadmill::update() {
             }
         }
         rawRecorder.tick();
-        update_metrics(!powerReceivedFromPowerSensor, watts(settings.value(QZSettings::weight, QZSettings::default_weight).toFloat()));
+        // Mobeatz: a corrected power is already in the metric, setting it again would apply the gains twice
+        update_metrics(!powerReceivedFromPowerSensor && !evaluation.correctsPower(), watts(settings.value(QZSettings::weight, QZSettings::default_weight).toFloat()));
 
         if (firstDistanceCalculated) {
             QDateTime now = QDateTime::currentDateTime();
@@ -2024,7 +2025,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
                 double cadence = ((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
                                     (uint16_t)((uint8_t)newValue.at(index)))) /
                           2.0;
-                parseCadence(cadence);
+                parseCadence(evaluation.sentCadence(cadence));
                 cadenceAvailable = true;
                 if (cadence > 0)
                     lastDeviceCadenceMs = QDateTime::currentMSecsSinceEpoch();
@@ -2061,7 +2062,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
         emit debug(QStringLiteral("Current Distance: ") + QString::number(Distance.value()));
 
         if (Flags.resistanceLvl) {
-            Resistance = ((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
+            Resistance = evaluation.sentResistance((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
                                    (uint16_t)((uint8_t)newValue.at(index))));
             index += 2;
             emit debug(QStringLiteral("Current Resistance: ") + QString::number(Resistance.value()));
@@ -2071,7 +2072,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
             if (settings.value(QZSettings::power_sensor_name, QZSettings::default_power_sensor_name)
                            .toString()
                            .startsWith(QStringLiteral("Disabled")))
-                m_watt = ((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
+                m_watt = evaluation.sentPower((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
                                    (uint16_t)((uint8_t)newValue.at(index))));
             index += 2;
             emit debug(QStringLiteral("Current Watt: ") + QString::number(m_watt.value()));
@@ -2449,7 +2450,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
                     .startsWith(QStringLiteral("Disabled"))) {
                 double cadence = ((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
                                     (uint16_t)((uint8_t)newValue.at(index))));
-                parseCadence(cadence);
+                parseCadence(evaluation.sentCadence(cadence));
                 cadenceAvailable = true;
                 if (cadence > 0)
                     lastDeviceCadenceMs = QDateTime::currentMSecsSinceEpoch();
@@ -2475,7 +2476,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
         }
 
         if (Flags.resistanceLvl && newValue.length() > index + 1) {
-            Resistance = ((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
+            Resistance = evaluation.sentResistance((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
                                    (uint16_t)((uint8_t)newValue.at(index))));
             index += 2;
             emit debug(QStringLiteral("Current Resistance: ") + QString::number(Resistance.value()));
@@ -2483,7 +2484,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
 
         if (Flags.instantPower && newValue.length() > index + 1) {
             if (!powerReceivedFromPowerSensor)
-                m_watt = ((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
+                m_watt = evaluation.sentPower((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
                                    (uint16_t)((uint8_t)newValue.at(index))));
             emit debug(QStringLiteral("Current Watt: ") + QString::number(m_watt.value()));
             index += 2;
@@ -2585,7 +2586,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
             }
         }
 
-        parseCadence(cadence);
+        parseCadence(evaluation.sentCadence(cadence));
         cadenceAvailable = true;
         if (cadence > 0)
             lastDeviceCadenceMs = QDateTime::currentMSecsSinceEpoch();
@@ -2623,7 +2624,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
             double calculatedCadence = calculateCadenceFromSpeed(Speed.value());
             if (calculatedCadence > 0) {
                 evaluateStepCount(true);
-                parseCadence(calculatedCadence);
+                parseCadence(evaluation.calculatedCadence(calculatedCadence));
                 emit debug(QStringLiteral("Current Cadence (calculated from speed): ") + QString::number(Cadence.value()));
             }
         }
@@ -2984,6 +2985,7 @@ void horizontreadmill::deviceDiscovered(const QBluetoothDeviceInfo &device) {
     {
         QSettings settings;
         bluetoothDevice = device;
+        evaluation.enable();
         vision_treadmill = device.name().toUpper().startsWith(QStringLiteral("VISION ID "));
         if (vision_treadmill) {
             qDebug() << QStringLiteral("VISION TREADMILL workaround ON!");

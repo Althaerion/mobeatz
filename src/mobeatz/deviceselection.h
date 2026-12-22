@@ -67,6 +67,8 @@ class DeviceSelection : public QObject {
     Q_INVOKABLE void chooseTrainer(const QString &address);
     /** Disconnects. Nothing is connected until the next choice, also not automatically. */
     Q_INVOKABLE void releaseTrainer();
+    /** Deletes what is stored for a known trainer. Not for the chosen one, it would be known again at once. */
+    Q_INVOKABLE void forgetTrainer(const QString &address);
     Q_INVOKABLE void chooseBelt(const QString &address);
     /** The pulse comes from the trainer or from ANT+. */
     Q_INVOKABLE void chooseNoBelt();

@@ -1,6 +1,7 @@
 #include "devicelist.h"
 #include "founddevices.h"
 #include "knowntrainers.h"
+#include "statictrainer.h"
 
 #include <QSignalSpy>
 #include <gtest/gtest.h>
@@ -185,4 +186,35 @@ TEST_F(MobeatzKnownTrainersTest, KeepFurtherItemsPerTrainer) {
     // An item alone does not make a trainer known
     KnownTrainers::setValue(b, QStringLiteral("mode"), QStringLiteral("raw"));
     EXPECT_FALSE(KnownTrainers::contains(b));
+}
+
+// The driver remembers the mode by the address of its device, the selection hands over a text
+TEST_F(MobeatzKnownTrainersTest, ForgettingTakesTheEvaluationModeAlong) {
+    for (const char *address : {A, B}) {
+        const QBluetoothDeviceInfo trainer = foundTrainer(address);
+        StaticTrainer device(100, 120, 60, 8);
+        device.bluetoothDevice = trainer;
+        device.evaluation.enable();
+        device.evaluation.setMode(Evaluation::BothHalved);
+        KnownTrainers::remember(trainer.address().toString(), trainer.name(), monday);
+        KnownTrainers::setValue(trainer.address().toString(), QStringLiteral("other"), 1);
+    }
+    ASSERT_TRUE(QSettings().contains(Evaluation::settingsKey(QBluetoothAddress(a))));
+    KnownTrainers::forget(a);
+    EXPECT_FALSE(KnownTrainers::contains(a));
+    EXPECT_FALSE(KnownTrainers::value(a, QStringLiteral("other")).isValid());
+    EXPECT_FALSE(QSettings().contains(Evaluation::settingsKey(QBluetoothAddress(a))));
+    EXPECT_TRUE(KnownTrainers::contains(b));
+    EXPECT_TRUE(QSettings().contains(Evaluation::settingsKey(QBluetoothAddress(b))));
+
+    StaticTrainer again(100, 120, 60, 8);
+    again.bluetoothDevice = foundTrainer(A);
+    again.evaluation.enable();
+    EXPECT_EQ(Evaluation::Automatic, again.evaluation.mode());
+}
+
+TEST_F(MobeatzKnownTrainersTest, ForgettingWithoutAnAddressDeletesNothing) {
+    KnownTrainers::remember(a, QStringLiteral("One"), monday);
+    KnownTrainers::forget(QString());
+    EXPECT_TRUE(KnownTrainers::contains(a));
 }

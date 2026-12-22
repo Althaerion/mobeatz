@@ -11,6 +11,7 @@
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <functional>
 #include <gtest/gtest.h>
 
 namespace {
@@ -229,6 +230,66 @@ TEST_F(MobeatzRawReplayTest, DecodesWithTheRecordedGainsOnRequest) {
     RawReplay replay(recorded(), RawReplay::RecordedSettings);
     replay.runToEnd();
     expectSame(training, replay.device());
+}
+
+// The modes change while the training runs, the last one is not the one at the start
+template <class Device> static void changeModes(Device &device, const std::function<void(int watt)> &ride) {
+    device.evaluation.setMode(Evaluation::PowerHalved);
+    ride(140);
+    device.evaluation.setMode(Evaluation::RawValues);
+    ride(160);
+    device.evaluation.setMode(Evaluation::BothHalved);
+    ride(180);
+}
+
+TEST_F(MobeatzRawReplayTest, AppliesTheModesOfTheTraining) {
+    settings.qsettings.setValue(QZSettings::watt_gain, 1.2);
+    QMap<QString, double> onElliptical, onTreadmill;
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        changeModes(device, [&](int watt) { ride(device, 20, watt); });
+        onElliptical = measurements(&device);
+    }
+    now += 60000;
+    {
+        horizontreadmill device(false, false);
+        connectAs(device, QStringLiteral("Trainer"));
+        changeModes(device, [&](int watt) { ride(device, 20, watt); });
+        onTreadmill = measurements(&device);
+    }
+    EXPECT_LT(onElliptical["watt"], 130);
+    EXPECT_LT(onTreadmill["watt"], 130);
+    const QStringList keys = settings.qsettings.allKeys();
+    for (int i = 0; i < 2; i++) {
+        RawReplay replay(recorded(i));
+        replay.runToEnd();
+        expectSame(i == 0 ? onElliptical : onTreadmill, replay.device());
+        EXPECT_EQ(Evaluation::BothHalved, replay.device()->evaluation.mode());
+    }
+    EXPECT_EQ(keys, settings.qsettings.allKeys());
+}
+
+// The recording of a second training begins some seconds before it, maybe in another mode
+TEST_F(MobeatzRawReplayTest, StartsTheSecondTrainingInTheModeOfItsFirstSecond) {
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        device.evaluation.setMode(Evaluation::PowerHalved);
+        ride(device, 60, 140);
+        device.evaluation.setMode(Evaluation::RawValues);
+        ride(device, 10, 140);
+        device.clearStats();
+        ride(device, 10, 140);
+    }
+    const RawRecording second = recorded(1);
+    EXPECT_EQ(QStringLiteral("watt-halbiert"), second.header["mode"].toString());
+    EXPECT_EQ(QStringLiteral("watt-halbiert"), recorded(0).header["mode"].toString());
+    RawReplay replay(second);
+    replay.runToEnd();
+    EXPECT_EQ(Evaluation::RawValues, replay.device()->evaluation.mode());
 }
 
 TEST_F(MobeatzRawReplayTest, CountsAsConnectedAndRecordsNothing) {
