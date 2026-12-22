@@ -54,6 +54,10 @@ class SessionLine {
     double fitPreviewGrade = std::numeric_limits<double>::quiet_NaN(); // percent
     double fitPreviewTotalAscent = std::numeric_limits<double>::quiet_NaN(); // metres, final record only
 
+    // Mobeatz: a second without a connection to the trainer. qfit leaves it out, the time goes on
+    bool missing = false;
+    void setMissing();
+
     SessionLine();
     SessionLine(double speed, int8_t inclination, double distance, uint16_t watt, resistance_t resistance,
                 int8_t peloton_resistance, uint8_t heart, double pace, uint8_t cadence, double calories,

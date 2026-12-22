@@ -85,6 +85,7 @@ class MobeatzApp : public QObject {
   private:
     void readReducedMotion();
     void followProgram();
+    void endTraining();
     void keepScreenOn();
 
     bluetooth *m_manager;

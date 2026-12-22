@@ -6,7 +6,7 @@
 /** A trainer that shows exactly the values of the test. NaN leaves a value out, as if it was never sent. */
 class StaticTrainer : public elliptical {
   public:
-    StaticTrainer(double power, double heart, double cadence, double resistance) {
+    StaticTrainer(double power, double heart, double cadence, double resistance) : m_power(power) {
         if (qIsFinite(power))
             m_watt.setValue(power);
         if (qIsFinite(heart))
@@ -20,6 +20,15 @@ class StaticTrainer : public elliptical {
     bool connected() override { return online; }
     void setSeconds(int seconds) { elapsed.setValue(seconds); }
     void setHeart(double heart) { Heart.setValue(heart); }
+    /** Pedals, or stands still with 0. */
+    void setMotion(double speed, double cadence) {
+        Speed.setValue(speed);
+        Cadence.setValue(cadence);
+        m_watt.setValue(speed > 0 ? m_power : 0);
+    }
+
+  private:
+    double m_power;
 };
 
 #endif // MOBEATZ_STATICTRAINER_H

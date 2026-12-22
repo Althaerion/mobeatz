@@ -473,11 +473,15 @@ void TrainingStore::track(const LiveState &live, const QString &recording,
     m_context.modes = m_earlierModes;
     for (const Evaluation::Change &change : modes) {
         const QString id = Evaluation::id(change.mode);
+        const int second = m_earlierSeconds + live.secondOf(change.second);
+        if (second == 0) // several before the first movement: the last one counts
+            m_context.modes.clear();
         if (m_context.modes.isEmpty() || m_context.modes.constLast().section(QLatin1Char(' '), 1) != id)
-            m_context.modes.append(QStringLiteral("%1 %2").arg(m_earlierSeconds + change.second).arg(id));
+            m_context.modes.append(QStringLiteral("%1 %2").arg(second).arg(id));
     }
     trackPulseControl(live);
-    m_context.simulated = live.simulated();
+    // Once simulated, always simulated: such values must not get into statistics or Health Connect
+    m_context.simulated = live.simulated() || (m_begin != 0 && m_context.simulated);
     m_context.zoneLimits.clear();
     for (const QVariant &limit : live.zoneLimits().mid(0, 5))
         m_context.zoneLimits.append(limit.toInt());
@@ -524,7 +528,7 @@ void TrainingStore::endTracking() {
     m_earlierPulseControl.clear();
     m_earlierModes.clear();
     m_earlierSeconds = 0;
-    m_over = true;
+    m_over = m_lastSeconds > 0; // else the next training could not be told by its smaller seconds
 }
 
 QString TrainingStore::finish(const QString &fitFile) {

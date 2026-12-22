@@ -130,7 +130,7 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
          READ(3600 / positive(now(device, device.currentSpeed())))},
         {"distance", "Strecke", "km", "km", 2, READ(total(device.currentDistance()))},
 
-        {"elapsed", "Trainingszeit", "Zeit", "", duration, READ(seconds(device.elapsedTime())), "Zeit"},
+        {"elapsed", "Trainingszeit", "Zeit", "", duration, READ(live.seconds()), "Zeit"},
         {"moving", "Zeit in Bewegung", "In Bewegung", "", duration, READ(seconds(device.movingTime()))},
         {"lapElapsed", "Zeit der Runde", "Runde", "", duration, READ(seconds(device.lapElapsedTime()))},
 

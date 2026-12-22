@@ -970,6 +970,10 @@ void horizontreadmill::btinit() {
 float horizontreadmill::float_one_point_round(float value) { return ((float)((int)(value * 10))) / 10; }
 
 void horizontreadmill::update() {
+    if (m_control && m_control->state() != QLowEnergyController::DiscoveredState) {
+        countTimeWithoutConnection();
+        lastRefreshCharacteristicChanged = QDateTime::currentDateTime();
+    }
     // Mobeatz: no controller while a recording is replayed
     if (m_control && m_control->state() == QLowEnergyController::UnconnectedState) {
 

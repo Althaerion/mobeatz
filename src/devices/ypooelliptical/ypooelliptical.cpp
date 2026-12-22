@@ -146,6 +146,10 @@ void ypooelliptical::evaluateStepCount() {
 }
 
 void ypooelliptical::update() {
+    if (m_control && m_control->state() != QLowEnergyController::DiscoveredState) {
+        countTimeWithoutConnection();
+        lastRefreshCharacteristicChanged = lastRefreshCharacteristicChanged2AD2 = QDateTime::currentDateTime();
+    }
     // Mobeatz: no controller while a recording is replayed
     if (m_control && m_control->state() == QLowEnergyController::UnconnectedState) {
         emit disconnected();

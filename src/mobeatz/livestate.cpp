@@ -2,6 +2,7 @@
 
 #include "devices/bluetoothdevice.h"
 #include "pulsesource.h"
+#include "qfit.h"
 
 #include <QQmlEngine>
 #include <algorithm>
@@ -51,6 +52,24 @@ QVariantList LiveState::series(const QString &metric, double from, double to, in
     return points;
 }
 
+// QZ cuts off in the file what comes before the first movement (qfit::isMoving). Nothing else may count these seconds,
+// else plan, Vorlage and all noted seconds are off by them.
+void LiveState::readClock(bluetoothdevice &device) {
+    const int clock = QTime(0, 0).msecsTo(device.elapsedTime()) / 1000;
+    const bool moving = qfit::isMoving(device.deviceType(), device.currentSpeed().value(),
+                                       device.currentCadence().value(), device.wattsMetric().value());
+    if (m_clock < 0 || clock < m_clock) {
+        // A driver that is back after a lost connection counts from 0, its training goes on. A device that already
+        // moves when it is first seen has begun as well.
+        const bool goesOn = m_begin >= 0 && m_device != &device && !device.isPaused();
+        m_begin = goesOn || moving ? 0 : -1;
+    } else if (m_begin < 0 && moving && !device.isPaused()) {
+        m_begin = clock;
+    }
+    m_clock = clock;
+    m_device = &device;
+}
+
 void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     const bool connected = device && device->connected();
     const bool running = connected && !device->isPaused();
@@ -76,7 +95,9 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
 
     // The course first and the zone next: other metrics are derived from them
     bool secondsAreNew = false;
-    const int seconds = device ? QTime(0, 0).msecsTo(device->elapsedTime()) / 1000 : m_seconds;
+    if (device)
+        readClock(*device);
+    const int seconds = device ? (begun() ? secondOf(m_clock) : 0) : m_seconds;
     if (seconds < m_seconds) { // a new training
         m_plan.trainingStarted();
         m_pulseControl.trainingStarted();
@@ -100,7 +121,7 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     const bool zoneIsNew = zone != m_zone;
     m_zone = zone;
     // The time of the device stands still in a pause
-    if (zone > 0 && passed > 0 && passed <= LiveHistory::maximumDelay)
+    if (zone > 0 && connected && passed > 0 && passed <= LiveHistory::maximumDelay)
         m_zoneSeconds[zone - 1] += passed;
 
     m_plan.update(*this);
@@ -121,6 +142,7 @@ void LiveState::clear() {
     m_earlier.trainingStarted();
     m_history.clear();
     m_seconds = 0;
+    m_clock = m_begin = -1;
     m_trainerName.clear();
     emit statusChanged();
     std::fill_n(m_zoneSeconds, 5, 0);

@@ -169,6 +169,12 @@ void PlanState::update(const LiveState &live) {
         over();
         return;
     }
+    // It begins with the first movement, as the training. QZ starts it with the button
+    if (!live.begun()) {
+        if (m_program->isStarted())
+            m_program->restart();
+        return;
+    }
     // QZ hears of the first turn of the pedals only from bikes and treadmills, not from an elliptical
     if (m_running && !m_started && !m_program->isStarted())
         m_program->onTapeStarted();

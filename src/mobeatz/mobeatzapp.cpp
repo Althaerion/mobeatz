@@ -143,7 +143,14 @@ void MobeatzApp::setHealth(HealthConnect *health) {
     connect(&m_functions, &AppFunctions::changed, health, &HealthConnect::refresh);
 }
 
+// Simulated and real seconds never belong to one training
+void MobeatzApp::endTraining() {
+    if (homeform *home = homeform::singleton())
+        home->endTrainingBeforeSwitch();
+}
+
 void MobeatzApp::startSimulation() {
+    endTraining();
     m_devices.releaseTrainer(); // else it would be connected besides the simulator
     QSettings settings;
     settings.setValue(simulating, true);
@@ -155,6 +162,7 @@ void MobeatzApp::startSimulation() {
 }
 
 void MobeatzApp::stopSimulation() {
+    endTraining();
     QSettings settings;
     settings.remove(simulating);
     settings.setValue(QZSettings::fakedevice_elliptical, false);

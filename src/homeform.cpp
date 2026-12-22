@@ -25,6 +25,7 @@
 #include "simplecrypt.h"
 #include "templateinfosenderbuilder.h"
 #include "workoutmodel.h"
+#include "mobeatz/livehistory.h"
 #include "mobeatz/resistancecontrol.h"
 #include "zwiftworkout.h"
 #include "workoutimport.h"
@@ -7148,7 +7149,21 @@ void homeform::pelotonOffset_Plus() { Plus(QStringLiteral("peloton_offset")); }
 
 void homeform::pelotonOffset_Minus() { Minus(QStringLiteral("peloton_offset")); }
 
+void homeform::endTrainingBeforeSwitch() {
+    // More than one line, or one with a movement: see update()
+    if (stopped || Session.isEmpty() ||
+        (Session.size() == 1 && !qfit::isMoving(ELLIPTICAL, Session.constFirst())))
+        return;
+    Stop();
+    if (rpeFeelPopupEnabled()) // nobody asks now, and the trainer that names the file is gone soon
+        fit_save_clicked();
+}
+
 void homeform::bluetoothDeviceConnected(bluetoothdevice *b) {
+    // Mobeatz: a new trainer takes over whether the training runs. Else its clock ran in a pause, or after a stop
+    // without a line being noted
+    if (paused || stopped)
+        b->setPaused(true);
     // Rowing intensity is displayed, not adjusted. Other devices keep their existing controls.
     target_zone->setWritable(b->deviceType() != ROWING);
     // Plus/Minus change speed, target speed and target incline only on a treadmill: on other devices
@@ -10590,6 +10605,11 @@ void homeform::update() {
                 (bluetoothManager->device()->elapsedTime().minute() * 60) +
                 (bluetoothManager->device()->elapsedTime().hour() * 3600);
 
+            // Mobeatz: before the first movement only the last line is kept, the training begins with it
+            const BLUETOOTH_TYPE sessionType = bluetoothManager->device()->deviceType();
+            if (Session.size() == 1 && !qfit::isMoving(sessionType, Session.constFirst()))
+                Session.clear();
+
             if (Session.empty()) {
                 currentUpdateJitter = 0;
             }
@@ -10617,7 +10637,10 @@ void homeform::update() {
                             target_incline->value().toDouble(), target_speed->value().toDouble(),
                             bluetoothManager->device()->CoreBodyTemperature.value(), bluetoothManager->device()->SkinTemperature.value(), bluetoothManager->device()->HeatStrainIndex.value(),
                             0.0, QList<double>());
-                        
+                        // Mobeatz: nobody has measured what happened in a longer stop of the app
+                        if (missedSeconds > LiveHistory::maximumDelay || !bluetoothManager->device()->connected())
+                            gapFill.setMissing();
+
                         Session.append(gapFill);
                         qDebug() << "Added gap-filling SessionLine for elapsed time:" << (lastRecordedTime + i);
                     }
@@ -10655,6 +10678,9 @@ void homeform::update() {
                 bluetoothManager->device()->CoreBodyTemperature.value(), bluetoothManager->device()->SkinTemperature.value(), bluetoothManager->device()->HeatStrainIndex.value(),
                 bluetoothManager->device()->currentHRV().value(),
                 bluetoothManager->device()->getRRIntervalsAndClear());
+
+            if (!bluetoothManager->device()->connected()) // Mobeatz: the metrics keep their last values
+                s.setMissing();
 
             Session.append(s);
 
