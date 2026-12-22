@@ -102,6 +102,7 @@ QVariantMap entry(const TrainingInfo &info) {
             {QStringLiteral("averagePower"), info.averagePower},
             {QStringLiteral("averageHeart"), info.averageHeart},
             {QStringLiteral("efficiency"), info.efficiency()},
+            {QStringLiteral("heartRecovery"), info.heartRecovery},
             {QStringLiteral("kind"), info.kind},
             {QStringLiteral("tags"), info.tags},
             {QStringLiteral("note"), info.note},
@@ -173,6 +174,9 @@ QVector<QStringList> TrainingStore::schema() {
         QStringLiteral("ALTER TABLE running ADD COLUMN pauses TEXT NOT NULL DEFAULT ''"),
         QStringLiteral("ALTER TABLE running ADD COLUMN plan TEXT NOT NULL DEFAULT ''"),
         QStringLiteral("ALTER TABLE running ADD COLUMN template TEXT NOT NULL DEFAULT ''"),
+    }, {
+        // Beats in the minute after it, see PulseRecovery. -1 is not measured, 0 is a pulse that has not fallen
+        QStringLiteral("ALTER TABLE trainings ADD COLUMN heart_recovery INTEGER NOT NULL DEFAULT -1"),
     }};
 }
 
@@ -266,6 +270,8 @@ QList<TrainingInfo> TrainingStore::read(QSqlQuery query) const {
         info.cadenceFactor = value("cadence_factor").toDouble();
         info.averagePower = orNaN(value("average_power")) * info.powerFactor;
         info.averageHeart = orNaN(value("average_heart"));
+        if (value("heart_recovery").toInt() >= 0)
+            info.heartRecovery = value("heart_recovery").toInt();
         info.name = value("name").toString();
         info.kind = value("kind").toString();
         info.tags = list(value("tags"));

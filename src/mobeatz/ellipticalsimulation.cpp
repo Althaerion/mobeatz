@@ -62,6 +62,7 @@ void EllipticalSimulation::advance(bool paused) {
         m_cadence = cadence + m_drift * 0.5 + 2 * std::sin(m_second / 13.0);
     }
     const double heartTarget = 95 + (m_power - 60) * 0.42 + qMin(5.0, m_second / 360.0);
-    m_heart += (heartTarget - m_heart) / m_pulseDelay;
+    // It calms down slower than it follows the power: by 20 to 45 beats in the first minute
+    m_heart += (heartTarget - m_heart) / (paused ? 2.5 * m_pulseDelay : m_pulseDelay);
     m_sway = m_evenCadence > 0 ? 0.8 * std::sin(m_second / 7.0) : 0;
 }
