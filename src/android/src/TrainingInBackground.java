@@ -2,10 +2,12 @@ package org.cagnulen.qdomyoszwift;
 
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.view.KeyEvent;
 
 /** Mobeatz while another app is in front, called by src/mobeatz/androidbackground.cpp. */
 public class TrainingInBackground {
@@ -55,6 +57,28 @@ public class TrainingInBackground {
 
     public static void hideWindow(Context context) {
         FloatingHandler.hide();
+    }
+
+    /**
+     * Keys of a headset belong to the music app, also while Mobeatz is in front. Qt would take them, and QZ changes
+     * the gear by next and previous.
+     */
+    static boolean passMediaKey(Context context, KeyEvent event) {
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_HEADSETHOOK:
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_STOP:
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                ((AudioManager) context.getSystemService(Context.AUDIO_SERVICE)).dispatchMediaKeyEvent(event);
+                return true;
+            default:
+                return false;
+        }
     }
 
     /** The same launch as the app icon: brings the running app to the front. */
