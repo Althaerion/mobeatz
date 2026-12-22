@@ -26,6 +26,7 @@
 #include "simplecrypt.h"
 #include "templateinfosenderbuilder.h"
 #include "workoutmodel.h"
+#include "mobeatz/resistancecontrol.h"
 #include "zwiftworkout.h"
 #include "workoutimport.h"
 #include "authutils.h"
@@ -2737,12 +2738,9 @@ void homeform::trainProgramSignals() {
                    &rower::changeSpeed);
         disconnect(trainProgram, &trainprogram::changeCadence, ((elliptical *)bluetoothManager->device()),
                    &elliptical::changeCadence);
-        disconnect(trainProgram, &trainprogram::changePower, ((elliptical *)bluetoothManager->device()),
-                   &elliptical::changePower);
+        disconnect(trainProgram, nullptr, ResistanceControl::instance(), nullptr);
         disconnect(trainProgram, &trainprogram::changeInclination, ((elliptical *)bluetoothManager->device()),
                    &elliptical::changeInclination);
-        disconnect(trainProgram, &trainprogram::changeResistance, ((elliptical *)bluetoothManager->device()),
-                   &elliptical::changeResistance);
         disconnect(trainProgram, &trainprogram::changeRequestedPelotonResistance,
                    ((elliptical *)bluetoothManager->device()), &elliptical::changeRequestedPelotonResistance);
         disconnect(((treadmill *)bluetoothManager->device()), &treadmill::tapeStarted, trainProgram,
@@ -2812,12 +2810,15 @@ void homeform::trainProgramSignals() {
         } else if (bluetoothManager->device()->deviceType() == ELLIPTICAL) {
             connect(trainProgram, &trainprogram::changeCadence, ((elliptical *)bluetoothManager->device()),
                     &elliptical::changeCadence);
-            connect(trainProgram, &trainprogram::changePower, ((elliptical *)bluetoothManager->device()),
-                    &elliptical::changePower);
+            // Mobeatz: an elliptical gets its resistance only with the permission of the person
+            connect(trainProgram, &trainprogram::intervalTransitionApplied, ResistanceControl::instance(),
+                    &ResistanceControl::programSection);
+            connect(trainProgram, &trainprogram::changePower, ResistanceControl::instance(),
+                    &ResistanceControl::programPower);
+            connect(trainProgram, &trainprogram::changeResistance, ResistanceControl::instance(),
+                    &ResistanceControl::programResistance);
             connect(trainProgram, &trainprogram::changeInclination, ((elliptical *)bluetoothManager->device()),
                     &elliptical::changeInclination);
-            connect(trainProgram, &trainprogram::changeResistance, ((elliptical *)bluetoothManager->device()),
-                    &elliptical::changeResistance);
             connect(trainProgram, &trainprogram::changeRequestedPelotonResistance,
                     ((elliptical *)bluetoothManager->device()), &elliptical::changeRequestedPelotonResistance);
         } else if (bluetoothManager->device()->deviceType() == ROWING) {
@@ -11344,6 +11345,21 @@ bool homeform::deleteTrainingProgramFile(const QString &fileUrl) {
         hideDeletionMarker(markerFile.fileName());
     }
     return true;
+}
+
+trainprogram *homeform::setTrainingProgram(const QList<trainrow> &rows, const QString &name) {
+    delete previewTrainProgram;
+    previewTrainProgram = nullptr;
+    delete trainProgram;
+    trainProgram = new trainprogram(rows, bluetoothManager);
+    movieFileName = QUrl();
+    setVideoIconVisible(false);
+    stravaWorkoutName = name;
+    stravaPelotonInstructorName = QString();
+    emit workoutNameChanged(workoutName());
+    emit instructorNameChanged(instructorName());
+    trainProgramSignals();
+    return trainProgram;
 }
 
 void homeform::trainprogram_open_clicked(const QUrl &fileName) {

@@ -6,9 +6,12 @@
 #include "evaluationstate.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
+#include "planstore.h"
+#include "resistancecontrol.h"
 #include "settingsdirectory.h"
 #include "trainingstore.h"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QTimer>
 
@@ -22,6 +25,10 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
     /** Notification and floating window while another app is in front. */
     Q_PROPERTY(BackgroundDisplay *background READ background CONSTANT)
+    Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
+    Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
+    /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
+    Q_PROPERTY(bool programLoaded READ programLoaded NOTIFY programLoadedChanged)
     Q_PROPERTY(AppFunctions *functions READ functions CONSTANT)
     Q_PROPERTY(SettingsDirectory *settings READ settings CONSTANT)
     /** Null in tests without stored trainings. */
@@ -36,6 +43,9 @@ class MobeatzApp : public QObject {
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
     BackgroundDisplay *background() { return &m_background; }
+    PlanStore *plans() { return &m_plans; }
+    ResistanceControl *resistance() { return ResistanceControl::instance(); }
+    bool programLoaded() const { return m_programLoaded; }
     AppFunctions *functions() { return &m_functions; }
     SettingsDirectory *settings() { return &m_settings; }
     TrainingStore *trainings() { return m_trainings; }
@@ -46,12 +56,16 @@ class MobeatzApp : public QObject {
     /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
     Q_INVOKABLE void startSimulation();
     Q_INVOKABLE void stopSimulation();
+    /** The plan with this id for the next training, or for the rest of the current one. */
+    Q_INVOKABLE bool loadPlan(const QString &id);
 
   signals:
     void reducedMotionChanged();
+    void programLoadedChanged();
 
   private:
     void readReducedMotion();
+    void followProgram();
     void keepScreenOn();
 
     bluetooth *m_manager;
@@ -59,10 +73,14 @@ class MobeatzApp : public QObject {
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
     BackgroundDisplay m_background;
+    PlanStore m_plans;
+    QPointer<trainprogram> m_program;
+    bool m_programLoaded = false;
     AppFunctions m_functions;
     SettingsDirectory m_settings;
     TrainingStore *m_trainings = nullptr;
     QTimer m_timer;
+    QElapsedTimer m_clock;
     bool m_reducedMotion = false;
 };
 
