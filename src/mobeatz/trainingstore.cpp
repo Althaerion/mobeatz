@@ -204,6 +204,7 @@ bool TrainingStore::migrate(QSqlDatabase &database, const QVector<QStringList> &
 TrainingStore::TrainingStore(const QString &folder, const QString &exportFolder, QObject *parent)
     : QObject(parent), m_importer(new TrainingImport(this)), m_comparison(new TrainingComparison(this)),
       m_folder(folder), m_exportFolder(exportFolder) {
+    connect(this, &TrainingStore::changed, this, [this] { m_previewed = Training(); });
     open();
     m_opened = QDateTime::currentMSecsSinceEpoch();
     findInterrupted();
@@ -364,8 +365,11 @@ bool TrainingStore::edit(const QString &id, const QVariantMap &values) {
 }
 
 QVariantMap TrainingStore::preview(const QString &id, double powerFactor, double cadenceFactor) const {
-    Training training = Training::read(pathOf(id)); // as in the file, without what is applied now
-    if (info(id).id.isEmpty() || !training.isValid())
+    // As in the file, without what is applied now. The page asks with every tap on a factor
+    if (m_previewed.info.id != id)
+        m_previewed = info(id).id.isEmpty() ? Training() : Training::read(pathOf(id));
+    Training training = m_previewed;
+    if (!training.isValid())
         return {};
     const double heart = training.info.averageHeart;
     const double power = training.info.averagePower, highest = Training::highest(training.power);

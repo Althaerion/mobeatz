@@ -104,6 +104,7 @@ class TrainingStore : public QObject {
     void extended(const QString &id);
 
   private:
+    mutable Training m_previewed; // of preview(), until something changes
     /** The trainings of a query on the table trainings. */
     QList<TrainingInfo> read(QSqlQuery query) const;
     friend class TrainingImport;

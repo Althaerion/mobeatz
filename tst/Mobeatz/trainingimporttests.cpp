@@ -176,6 +176,12 @@ TEST_F(MobeatzCorrectionTest, ShowsWhatFactorsWouldDoWithoutApplyingThem) {
     EXPECT_NEAR(150.0 / 130, preview["efficiency"].toDouble(), 1e-9);
     EXPECT_EQ(150, preview["power"].toList().at(0).toDouble());
     EXPECT_EQ(300, store->info(id).averagePower);
+
+    // Every tap on a factor asks again: the file is not read again for that
+    QFile file(folder.filePath("Trainings/" + id + ".fit"));
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+    file.close();
+    EXPECT_EQ(240, store->preview(id, 0.8, 1)["averagePower"].toDouble());
 }
 
 TEST_F(MobeatzCorrectionTest, AppliesCorrectionsEverywhereAndTakesThemBack) {
