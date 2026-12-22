@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtQuick.Shapes 1.15
 import "."
 
 // Plakat: a huge pulse on the color of its zone
@@ -17,9 +18,9 @@ LiveView {
     Behavior on paper { enabled: view.animated; ColorAnimation { duration: 800 } }
 
     // Of the font, in parts of its size
-    readonly property real digitHeight: 0.87
+    readonly property real digitHeight: 0.9
     readonly property real threeDigits: widest.advanceWidth / widest.font.pixelSize
-    TextMetrics { id: widest; font { family: Style.posterFont; pixelSize: 100 } text: "444" }
+    TextMetrics { id: widest; font { family: Style.posterFont; pixelSize: 100 } text: "188" } // more than 199 becomes a little smaller
 
     // Landscape: the pulse on the left, the rest in a column. Portrait: one below the other
     readonly property real columnX: landscape ? Math.max(width * 0.665, marginLeft + width * 0.6) : marginLeft
@@ -39,20 +40,38 @@ LiveView {
         heart: view.beating ? view.heart.value : 0
         active: !view.reducedMotion
     }
-    Text {
+    // Drawn as an outline: letters of this size out of the glyph texture of Text have dents
+    Shape {
         id: pulse
         objectName: "pulse"
+        property string text: view.heart ? view.heart.text : "–"
+        property color color: view.ink
+        readonly property real size: Math.min(view.pulseSize, width / shownText.advanceWidth * shownText.font.pixelSize)
+        readonly property real contentWidth: shownText.advanceWidth / shownText.font.pixelSize * size
         x: view.marginLeft
         y: view.landscape ? (view.height - height) / 2 : view.pulseTop
         width: view.pulseSize * view.threeDigits
         height: view.pulseSize * view.digitHeight
-        verticalAlignment: Text.AlignVCenter
-        horizontalAlignment: view.landscape ? Text.AlignLeft : Text.AlignHCenter
-        text: view.heart ? view.heart.text : "–"
-        color: view.ink
         scale: 1 + 0.012 * heartBeat.beat
-        font { family: Style.posterFont; pixelSize: view.pulseSize }
+        layer.enabled: true // drawn once per number, a beat only scales the picture
+        layer.samples: 4
+        layer.smooth: true
+        Accessible.role: Accessible.StaticText
         Accessible.name: "Puls: " + text
+
+        TextMetrics { id: shownText; font { family: Style.posterFont; pixelSize: 1000 } text: pulse.text }
+        ShapePath {
+            fillColor: pulse.color
+            strokeWidth: -1
+            PathText {
+                // Its place is that of the ink, not of the line of text
+                readonly property rect ink: Qt.rect(shownText.tightBoundingRect.x / 1000, shownText.tightBoundingRect.y / 1000, 0, 0)
+                x: (view.landscape ? 0 : (pulse.width - pulse.contentWidth) / 2) + ink.x * pulse.size
+                y: pulse.height / 2 + (0.43 + ink.y) * pulse.size // digits are 0.86 high
+                text: pulse.text
+                font { family: Style.posterFont; pixelSize: pulse.size }
+            }
+        }
     }
 
     Text {
@@ -91,10 +110,11 @@ LiveView {
             host: view; name: "value" + (index + 1); standard: modelData
             readonly property real firstRow: view.landscape ? time.y + 40 + 24 : zoneName.y + zoneName.height + 36
             readonly property real rowSpace: (view.height - view.marginBottom - firstRow + 14) / 2 // of a row with the gap below
+            readonly property real step: Math.min(rowSpace, size + 26 + view.height * 0.045)
             x: view.columnX + index % 2 * (view.columnWidth + 14) / 2
-            y: firstRow + Math.floor(index / 2) * rowSpace
+            y: firstRow + Math.floor(index / 2) * step
             width: (view.columnWidth - 14) / 2
-            size: Math.min(rowSpace - 14 - 26, view.landscape ? view.height * 0.18 : view.height * 0.115)
+            size: Math.min(rowSpace - 14 - 26, view.landscape ? view.height * 0.18 : view.height * 0.12)
             labelSize: 20
             family: Style.posterFont
             ink: view.ink

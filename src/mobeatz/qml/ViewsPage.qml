@@ -25,13 +25,15 @@ Rectangle {
     MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: wheel.accepted = true } // nothing reaches the page below
 
     component Arrow: FrameButton {
+        id: arrow
         property bool up: true
-        opacity: enabled ? 1 : 0.35
+        fill: enabled ? "#73000000" : "transparent"
+        ink: enabled ? Style.text : "#6f6076"
         Item {
             anchors.fill: parent
-            rotation: parent.parent.parent.up ? 0 : 180
-            Rectangle { x: 1; y: 6; width: 10; height: 3; radius: 1; rotation: -45 }
-            Rectangle { x: 7; y: 6; width: 10; height: 3; radius: 1; rotation: 45 }
+            rotation: arrow.up ? 0 : 180
+            Rectangle { x: 1; y: 7.5; width: 10; height: 3; radius: 1; color: arrow.ink; rotation: -45 }
+            Rectangle { x: 7; y: 7.5; width: 10; height: 3; radius: 1; color: arrow.ink; rotation: 45 }
         }
     }
 

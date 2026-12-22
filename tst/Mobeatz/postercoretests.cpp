@@ -78,6 +78,38 @@ TEST_F(MobeatzPosterCoreTest, ShowMissingValuesAsMissing) {
     }
 }
 
+// The number is an outline in a picture of its own, nothing of it may be cut off
+TEST_F(MobeatzPosterCoreTest, ThePosterShowsTheWholePulse) {
+    startWith("poster");
+    for (const int pulse : {68, 101, 156, 200}) {
+        train(150, pulse, 70, 12);
+        for (const QSize &size : {landscape, portrait}) {
+            Page page("LiveFrame.qml", properties(true), size);
+            QTest::qWait(200);
+            QQuickItem *item = page["pulse"];
+            const QImage image = page.window.grabWindow();
+            const double ratio = double(image.width()) / size.width();
+            const QRectF box = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+            const QRect area = QRectF(box.topLeft() * ratio, box.size() * ratio).toAlignedRect() & image.rect();
+            int top = area.height(), bottom = -1;
+            for (int y = 0; y < area.height(); y++) {
+                for (int x = 0; x < area.width(); x++) {
+                    if (qGray(image.pixel(area.x() + x, area.y() + y)) < 40) {
+                        top = qMin(top, y);
+                        bottom = y;
+                        break;
+                    }
+                }
+            }
+            const double above = double(top) / area.height(), below = 1 - double(bottom + 1) / area.height();
+            EXPECT_GT(above, 0.002) << pulse << " " << size.width();
+            EXPECT_LT(above, 0.08) << pulse << " " << size.width();
+            EXPECT_GT(below, 0.002) << pulse << " " << size.width();
+            EXPECT_NEAR(above, below, 0.01) << pulse << " " << size.width();
+        }
+    }
+}
+
 TEST_F(MobeatzPosterCoreTest, KeepTheirPartsApart) {
     const QStringList names{QStringLiteral("pulse"),  QStringLiteral("zoneName"), QStringLiteral("fieldTime"),
                             QStringLiteral("field0"), QStringLiteral("field1"),   QStringLiteral("field2"),
@@ -258,6 +290,16 @@ TEST_F(MobeatzPosterCoreTest, ScreenshotsInAllZones) {
             train(powers[zone], zone ? pulseIn(zone) : qQNaN(), 58 + 5 * zone, 4 + 2 * zone);
             ASSERT_EQ(zone, live.zone());
             EXPECT_TRUE(Screenshot().save(frame, name + QStringLiteral("-zone%1").arg(zone), properties(), 1100));
+        }
+        {
+            LiveState state;
+            fakeelliptical device(false, false, true);
+            for (int i = 0; i < 655; i++) {
+                device.advance(1);
+                state.update(&device);
+            }
+            EXPECT_TRUE(Screenshot().save(frame, name + QStringLiteral("-simulation"),
+                                          {{QStringLiteral("live"), QVariant::fromValue(&state)}}, 1100));
         }
         train(150, 96, 62, 9, 35999);
         EXPECT_TRUE(Screenshot().save(frame, name + QStringLiteral("-zweistellig-lange-zeit"), properties(), 1100));
