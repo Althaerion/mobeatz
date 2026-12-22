@@ -5,6 +5,8 @@
 #include "finditem.h"
 #include "homeform.h"
 #include "mobeatzapp.h"
+#include "trainingfiles.h"
+#include "trainingstore.h"
 
 #include <QDir>
 #include <QProcess>
@@ -12,6 +14,7 @@
 #include <QQmlContext>
 #include <QQmlExpression>
 #include <QQuickWindow>
+#include <QTemporaryDir>
 #include <QTest>
 #include <cstdlib>
 #include <functional>
@@ -37,7 +40,8 @@ static void runAlone(const char *test) {
 }
 
 static void load(QQmlApplicationEngine &engine, bluetooth &manager, MobeatzApp &app, FileSearcher &fileSearcher,
-                 const char *system) {
+                 TrainingStore &trainings, const char *system) {
+    app.setTrainings(&trainings);
     engine.rootContext()->setContextProperty(QStringLiteral("OS_VERSION"), QLatin1String(system));
     engine.rootContext()->setContextProperty(QStringLiteral("CHARTJS"), false);
     engine.rootContext()->setContextProperty(QStringLiteral("qzBuildCommit"), QString());
@@ -46,7 +50,8 @@ static void load(QQmlApplicationEngine &engine, bluetooth &manager, MobeatzApp &
     engine.rootContext()->setContextProperty(QStringLiteral("mobeatz"), &app);
     engine.load(QUrl(QStringLiteral("qrc:/main.qml")));
     ASSERT_FALSE(engine.rootObjects().isEmpty());
-    new homeform(&engine, &manager);
+    homeform *home = new homeform(&engine, &manager);
+    QObject::connect(home, &homeform::fitFileSaved, &trainings, &TrainingStore::finish);
     manager.homeformLoaded = true;
 }
 
@@ -66,9 +71,12 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
 
     bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
     FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
     MobeatzApp app(&manager);
     QQmlApplicationEngine engine;
-    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, "Other"));
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
 
     QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
     ASSERT_TRUE(window);
@@ -108,6 +116,18 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
     click("backButton");
     EXPECT_TRUE(item("card")->isVisible());
 
+    // The end of a training stores it
+    EXPECT_EQ(0, trainings.all().size());
+    click("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
+    EXPECT_TRUE(trainings.all().at(0).simulated);
+    EXPECT_EQ(1, trainings.all().at(0).modes.size());
+    EXPECT_EQ(app.live()->zoneLimits().at(1).toInt(), trainings.all().at(0).zoneLimits.at(1));
+
+    QTest::qWait(300);
+    picture("app-angaben.png");
+    EXPECT_TRUE(item("trainingForm"));
+
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
 }
@@ -128,9 +148,12 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
 
     bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
     FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
     MobeatzApp app(&manager);
     QQmlApplicationEngine engine;
-    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, "Android")); // with the back button
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Android")); // with the back button
 
     QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
     ASSERT_TRUE(window);
@@ -191,6 +214,24 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
     ASSERT_TRUE(QTest::qWaitFor([&] { return shown("settingsPage"); }, 3000));
     window->close();
     EXPECT_TRUE(QTest::qWaitFor([&] { return !item("settingsPage"); }, 1000));
+
+    // The stored trainings are a layer of their own over the start page
+    const QString id = storeTraining(trainings, QDateTime::currentDateTime().addDays(-1));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown("trainingForm"); }, 1000));
+    window->close();
+    EXPECT_TRUE(QTest::qWaitFor([&] { return !shown("trainingForm"); }, 1000));
+    click("menuButton");
+    click("menu_history");
+    click("training-" + id);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown("trainingPage"); }, 1000));
+    QMetaObject::invokeMethod(item("deleteButton"), "clicked"); // below the edge of this small window
+    for (const char *page : {"question", "trainingPage", "trainingsPage"}) {
+        ASSERT_TRUE(QTest::qWaitFor([&] { return shown(page); }, 1000)) << page;
+        window->close();
+        EXPECT_TRUE(QTest::qWaitFor([&] { return !shown(page); }, 1000)) << page;
+    }
+    EXPECT_EQ(1, trainings.all().size());
+    EXPECT_FALSE(evaluate("backToExitTimer.running").toBool());
 
     // QZ keeps a copy of these two in main.qml and writes it back
     app.functions()->switchOn("peloton");

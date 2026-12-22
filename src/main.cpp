@@ -22,6 +22,7 @@
 #include "mobeatz/rawrecordingstore.h"
 #include "mainwindow.h"
 #include "mobeatz/mobeatzapp.h"
+#include "mobeatz/trainingstore.h"
 #include "qfit.h"
 #include "virtualdevices/virtualtreadmill.h"
 #include <QDir>
@@ -2048,7 +2049,9 @@ int main(int argc, char *argv[]) {
         // Expose FileSearcher for fast recursive file searching
         FileSearcher fileSearcher;
         engine.rootContext()->setContextProperty("fileSearcher", &fileSearcher);
+        TrainingStore trainings(TrainingStore::defaultFolder(), QDir(homeform::getWritableAppDir()).absolutePath());
         MobeatzApp mobeatz(&bl);
+        mobeatz.setTrainings(&trainings);
         engine.rootContext()->setContextProperty("mobeatz", &mobeatz);
         RawRecordingStore rawRecordings; // Mobeatz: records the raw data of every training from here on
         engine.rootContext()->setContextProperty("rawRecordings", &rawRecordings);
@@ -2069,6 +2072,7 @@ int main(int argc, char *argv[]) {
 #endif
 #endif
         homeform *h = new homeform(&engine, &bl);
+        QObject::connect(h, &homeform::fitFileSaved, &trainings, &TrainingStore::finish);
         QObject::connect(app.data(), &QCoreApplication::aboutToQuit, h,
                          &homeform::aboutToQuit); // NOTE: clazy-unneeded-cast
 #ifdef Q_OS_ANDROID

@@ -11796,6 +11796,7 @@ void homeform::fit_save_clicked() {
             fitProcessor->processFile(filename);
             workoutModel->refresh();
         }
+        emit fitFileSaved(filename);
 
 #ifdef Q_OS_ANDROID
         if (AppFunctions::isOn(QStringLiteral("healthConnect"))) {

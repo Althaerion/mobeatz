@@ -30,23 +30,30 @@ Item {
         menuOpen = false
         // The choice in the wizard is not lost because somebody pedals
         openPages = openPages.indexOf("WizardPage.qml") >= 0 ? ["WizardPage.qml"] : []
+        trainingsLayer.closePages()
     }
 
     // The menu is not kept below its pages
     function openPage(source) {
-        openPages = openPages.filter(function (page) { return page !== "MainMenu.qml" }).concat(source)
+        openPages = openPages.filter(function (page) { return page !== "MainMenu.qml" })
+        if (source === "TrainingsPage.qml")
+            trainingsLayer.listOpen = true // with its own pages over the list
+        else
+            openPages = openPages.concat(source)
     }
     function closePage() {
         if (openPages[openPages.length - 1] === "WizardPage.qml" && app.functions.firstStart)
             app.functions.skip()
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || menuOpen || openPages.length > 0 || pageInFrame
+    readonly property bool canGoBack: classic || menuOpen || openPages.length > 0 || pageInFrame || trainingsLayer.canGoBack
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
     function goBack() {
         if (classic)
             classic = false
+        else if (trainingsLayer.canGoBack)
+            trainingsLayer.goBack()
         else if (openPages.length > 0) {
             if (!pageLoader.item || typeof pageLoader.item.goBack !== "function" || !pageLoader.item.goBack())
                 closePage()
@@ -182,6 +189,20 @@ Item {
         function onCloseRequested() { shell.closePage() }
         function onPageRequested(source) { shell.openPage(source) }
         function onSettingRequested(key) { shell.settingRequested(key) }
+    }
+
+    TrainingsLayer {
+        id: trainingsLayer
+        anchors.fill: parent
+        visible: !shell.classic
+        trainings: shell.app ? shell.app.trainings : null
+        asksForEntries: {
+            shell.app && shell.app.functions.list // again when it changes
+            return shell.app !== null && shell.app.functions.isMenuVisible("history")
+        }
+        running: shell.running
+        insetLeft: shell.insetLeft; insetRight: shell.insetRight
+        insetTop: shell.insetTop; insetBottom: shell.insetBottom
     }
 
     FrameButton {
