@@ -20,7 +20,7 @@ public class ForegroundService extends Service {
 
          // own id: ShellService (iFit over adb) puts its placeholder on 1, and the live updates repost often
          public static final int NOTIFICATION_ID = 1338;
-         static final String ACTION_DISMISSED = "org.cagnulen.qdomyoszwift.NOTIFICATION_DISMISSED";
+         static final String ACTION_DISMISSED = "app.mobeatz.NOTIFICATION_DISMISSED";
          // Notification.EXTRA_REQUEST_PROMOTED_ONGOING: androidx.core 1.17 setRequestPromotedOngoing() puts
          // just this extra, so it works with the androidx.core in use and is ignored below Android 16
          private static final String EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing";

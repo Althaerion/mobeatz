@@ -3,15 +3,15 @@
     <!-- Only merged into the debug APK; no test entry point in release builds. -->
     <instrumentation
         android:name="org.cagnulen.qdomyoszwift.ProfileImportTestInstrumentation"
-        android:targetPackage="org.cagnulen.qdomyoszwift"
+        android:targetPackage="${applicationId}"
         android:label="QZ profile and settings import regression (debug only)" />
     <instrumentation
         android:name="org.cagnulen.qdomyoszwift.SplitBluetoothTestInstrumentation"
-        android:targetPackage="org.cagnulen.qdomyoszwift"
+        android:targetPackage="${applicationId}"
         android:label="QZ split Bluetooth regression (debug only)" />
     <instrumentation
         android:name="org.cagnulen.qdomyoszwift.TrainingImportTestInstrumentation"
-        android:targetPackage="org.cagnulen.qdomyoszwift"
+        android:targetPackage="${applicationId}"
         android:label="QZ training program import regression (debug only)" />
     <application>
         <activity android:name="org.cagnulen.qdomyoszwift.SupportEmailTestActivity"
