@@ -5,6 +5,7 @@
 #include "knowntrainers.h"
 #include "livestate.h"
 #include "qzsettings.h"
+#include "trainerdriver.h"
 
 #include <QQmlEngine>
 #include <QSettings>
@@ -67,6 +68,18 @@ QString DeviceSelection::trainerAddress() const {
     return address.isNull() ? QString() : address.toString();
 }
 
+QString DeviceSelection::trainerDriver() const {
+    return TrainerDriver::isCrossTrainer(m_manager->mobeatzGate.trainer) ? TrainerDriver::crossTrainer
+                                                                         : TrainerDriver::automatic;
+}
+
+void DeviceSelection::setTraining(bool training) {
+    if (m_training == training)
+        return;
+    m_training = training;
+    emit changed();
+}
+
 QVariantMap DeviceSelection::knownTrainers() const {
     QVariantMap days;
     for (const KnownTrainer &trainer : KnownTrainers::all())
@@ -110,6 +123,23 @@ void DeviceSelection::releaseTrainer() {
     m_manager->onlyDiscover = false;
     if (m_manager->device())
         m_manager->restart();
+    emit changed();
+}
+
+void DeviceSelection::chooseDriver(const QString &driver) {
+    const QBluetoothAddress trainer = m_manager->mobeatzGate.trainer;
+    if (trainer.isNull() || m_training)
+        return;
+    const QString before = trainerDriver();
+    TrainerDriver::choose(trainer, driver);
+    m_crossTrainerProposed = false;
+    if (trainerDriver() != before && m_manager->device()) {
+        // The search finds the trainer again as soon as it is let go
+        m_wasConnected = false;
+        m_silentSince = m_lastTry = m_now;
+        m_manager->onlyDiscover = false;
+        m_manager->restart();
+    }
     emit changed();
 }
 
@@ -190,6 +220,9 @@ void DeviceSelection::update(bluetoothdevice *device, qint64 now) {
         if (!device)
             connectKnownTrainer();
     }
+    m_crossTrainerProposed = connected && device->deviceType() == TREADMILL &&
+                             device->evaluation.hasCrossTrainerData() &&
+                             TrainerDriver::choice(m_manager->mobeatzGate.trainer).isEmpty();
     m_trainerSilent = !connected && !trainerAddress().isEmpty() && now - m_silentSince > silentMs;
     m_searchedLong = m_open && now - m_openSince > searchedLongMs;
     search(connected);
@@ -244,7 +277,7 @@ void DeviceSelection::search(bool connected) {
 
 void DeviceSelection::emitChanges() {
     const QVariantList shown{searching(),     m_searchedLong, m_problem,  trainerAddress(), m_trainerName, m_trainerSilent,
-                             knownTrainers(), automatic(),    beltName(), beltAddress(),    beltConnected()};
+                             knownTrainers(), automatic(),    beltName(), beltAddress(),    beltConnected(), m_crossTrainerProposed};
     if (shown == m_shown)
         return;
     m_shown = shown;

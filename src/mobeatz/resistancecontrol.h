@@ -19,6 +19,8 @@ class ResistanceControl : public QObject {
     Q_PROPERTY(Owner owner READ owner NOTIFY changed)
     /** The trainer can set its resistance. False without a trainer. */
     Q_PROPERTY(bool controllable READ controllable NOTIFY changed)
+    /** Why the trainer cannot set it, for the pages. Empty when it can. */
+    Q_PROPERTY(QString refusal READ refusal NOTIFY changed)
     Q_PROPERTY(State state READ state NOTIFY changed)
     /** The commanded level, 0 without one. */
     Q_PROPERTY(int level READ level NOTIFY changed)
@@ -49,8 +51,10 @@ class ResistanceControl : public QObject {
     State state() const { return m_state; }
     int level() const { return m_level; }
     bool controllable() const { return controllable(m_device); }
-    /** Only for ellipticals. The driver horizontreadmill, which also runs some of them, sends no resistance. */
+    /** Only for ellipticals. The driver horizontreadmill, which also runs some of them, sends no resistance:
+        then the user can choose the other driver, see TrainerDriver. */
     static bool controllable(bluetoothdevice *device);
+    QString refusal() const;
     /** The level the trainer reports, 0 while it has not reported one. */
     int reported() const;
 
