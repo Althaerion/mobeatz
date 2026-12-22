@@ -31,22 +31,31 @@ struct Point {
     double value;
 };
 
+/** How a change of the values is judged and said. */
+struct Scale {
+    bool lessIsBetter = false;
+    QString unit; // of the change, empty is percent of the value. For values around 0, where percent say nothing
+};
+
 /**
  * The straight line through the values with the least squares. It says that something has changed only if the slope
  * would be rare for values that only scatter as much around the line as these do.
  */
 struct Trend {
+    Scale scale;
     enum State { TooFew, TooShort, Same, Better, Worse };
     State state = TooFew;
     int count = 0;
     double days = 0; // from the first to the last training
     double before = 0, after = 0; // the line at the first and at the last training
     double percent() const { return (after / before - 1) * 100; }
+    /** In the unit of the scale. */
+    double change() const { return scale.unit.isEmpty() ? percent() : after - before; }
 };
 constexpr int neededTrainings = 4;
 constexpr int neededDays = 7;
-/** For values where higher is better. NaN does not count. */
-Trend trend(const QVector<Point> &points);
+/** NaN does not count. */
+Trend trend(const QVector<Point> &points, const Scale &scale = Scale());
 /** "Effizienz +6 % in 6 Wochen", or why there is no statement. */
 QString statement(const QString &name, const Trend &trend);
 

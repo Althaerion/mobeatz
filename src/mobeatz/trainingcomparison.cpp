@@ -50,6 +50,7 @@ QVariantMap valuesOf(const Training &training, const TrainingFigures &figures, i
             {QStringLiteral("averageResistance"), Training::average(training.resistance)},
             {QStringLiteral("averageCadence"), Training::average(training.cadence)},
             {QStringLiteral("zoneSeconds"), list(figures.zoneSeconds)},
+            {QStringLiteral("curve"), PulsePower(training).toVariant()},
             {QStringLiteral("power"), Training::condensed(power, step, true)},
             {QStringLiteral("heart"), Training::condensed(training.heart, step, true)},
             {QStringLiteral("resistance"), Training::condensed(training.resistance, step, false)},
@@ -97,7 +98,7 @@ QVariantMap best(const char *id, const QVector<Entry> &entries, const Value &val
 /** One trend: statement, points and line. x runs from 0 to 1 over the period. */
 template <typename Value>
 QVariantMap trendOf(const QString &name, const QVector<Entry> &entries, const QDateTime &from, const QDateTime &now,
-                    const Value &valueOf) {
+                    const Value &valueOf, const Progress::Scale &scale = Progress::Scale()) {
     QVector<Progress::Point> points;
     QVariantList shown;
     double first = 1, last = 0;
@@ -111,7 +112,7 @@ QVariantMap trendOf(const QString &name, const QVector<Entry> &entries, const QD
         points.append({entry.info.start, value});
         shown.append(QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("value"), value}});
     }
-    const Progress::Trend trend = Progress::trend(points);
+    const Progress::Trend trend = Progress::trend(points, scale);
     return {{QStringLiteral("text"), Progress::statement(name, trend)},
             {QStringLiteral("change"), trend.state == Progress::Trend::Better  ? 1
                                        : trend.state == Progress::Trend::Worse ? -1
@@ -303,6 +304,13 @@ QVariantMap TrainingComparison::trends(const QString &first, int weeks) const {
             {QStringLiteral("powerAtPulse"), trendOf(pulse ? QStringLiteral("Leistung bei Puls %1").arg(pulse)
                                                            : QStringLiteral("Leistung bei gleichem Puls"),
                                                      members, from, now, powerAtPulse)},
+            {QStringLiteral("pulseAtPower"),
+             trendOf(QStringLiteral("Puls bei %1 Watt").arg(PulsePower::atWatts), members, from, now,
+                     [](const Entry &entry) { return entry.figures.pulseByPower.at(PulsePower::atWatts); }, {true, QString()})},
+            {QStringLiteral("efficiencyDrop"),
+             trendOf(QStringLiteral("Effizienzabfall"), members, from, now,
+                     [](const Entry &entry) { return entry.figures.efficiencyDrop; },
+                     {true, QStringLiteral("Prozentpunkte")})},
             {QStringLiteral("weeks"), weeksOf(recent, from.date(), now.date())},
             {QStringLiteral("bests"), bests}};
 }
