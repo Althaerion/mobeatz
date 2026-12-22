@@ -84,9 +84,17 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
             m_trainings->set(id, {{QStringLiteral("template"), templateId}});
         }
     });
-    connect(trainings, &TrainingStore::changed, this, [this] { // deleted, corrected or excluded
-        if (m_live.templateTraining()->active() && !chooseTemplate(m_live.templateTraining()->id()))
-            m_live.templateTraining()->clear();
+    connect(trainings, &TrainingStore::changed, this, [this] {
+        TemplateState *current = m_live.templateTraining();
+        if (!current->active())
+            return;
+        // Only what matters here is worth reading the file again: deleted, excluded, corrected or renamed
+        const TrainingInfo info = m_trainings->info(current->id()), &before = current->info();
+        if (info.id == before.id && info.excluded == before.excluded && info.name == before.name &&
+            info.powerFactor == before.powerFactor && info.cadenceFactor == before.cadenceFactor)
+            return;
+        if (!chooseTemplate(before.id))
+            current->clear();
     });
 }
 

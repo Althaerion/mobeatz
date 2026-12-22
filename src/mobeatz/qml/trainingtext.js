@@ -12,6 +12,7 @@ function kindName(id) {
         if (kinds[i].id === id) return kinds[i].name
     return ""
 }
+function deviceName(id) { return id === "laufband" ? "Laufband" : "Crosstrainer" }
 function duration(seconds) {
     function two(n) { return (n < 10 ? "0" : "") + n }
     var h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = seconds % 60

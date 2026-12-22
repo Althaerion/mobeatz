@@ -18,6 +18,8 @@ Rectangle {
     signal closeRequested()
     signal editRequested()
     signal deleteRequested()
+    signal correctRequested()
+    signal excludeRequested(bool excluded)
 
     readonly property bool landscape: width > height
     readonly property bool hasPulse: shown.averageHeart > 0
@@ -86,9 +88,48 @@ Rectangle {
                         width: parent.width
                         visible: text !== ""
                         text: [page.shown.name ? Qt.formatDateTime(page.shown.start, "dd.MM.yyyy, HH:mm") : "",
+                               Texts.deviceName(page.shown.device),
                                Texts.kindName(page.shown.kind || ""),
                                page.shown.effort > 0 ? "Anstrengung " + page.shown.effort + " von 10" : "",
                                (page.shown.tags || []).join(", ")].filter(function (part) { return part !== "" }).join(" · ")
+                    }
+                    Note {
+                        objectName: "correctedNote"
+                        width: parent.width
+                        visible: page.shown.corrected === true
+                        text: "Korrigiert: Watt × " + Texts.number(page.shown.powerFactor, 2) + ", Tritte × " + Texts.number(page.shown.cadenceFactor, 2)
+                        color: Style.accent
+                    }
+                    Note {
+                        objectName: "excludedNote"
+                        width: parent.width
+                        visible: page.shown.excluded === true
+                        text: "Vom Vergleich ausgeschlossen. Es zählt nicht in Vergleichen und Trends."
+                        color: Style.accent
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: 8
+                        FrameButton {
+                            objectName: "templateToggle"
+                            visible: page.isTemplate || (page.templates && page.shown.valid === true && !page.shown.excluded)
+                            text: page.isTemplate ? "Vorlage ausschalten" : "Als Vorlage mitlaufen lassen"
+                            fill: Style.card
+                            onClicked: page.templateToggled()
+                        }
+                        FrameButton {
+                            objectName: "correctButton"
+                            visible: page.shown.valid === true
+                            text: "Werte korrigieren"
+                            fill: Style.card
+                            onClicked: page.correctRequested()
+                        }
+                        FrameButton {
+                            objectName: "excludeButton"
+                            text: page.shown.excluded === true ? "Wieder vergleichen" : "Vom Vergleich ausschließen"
+                            fill: Style.card
+                            onClicked: page.excludeRequested(page.shown.excluded !== true)
+                        }
                     }
                     Note {
                         objectName: "evaluationText"
@@ -110,14 +151,6 @@ Rectangle {
                         visible: page.shown.valid === false
                         text: "Die Trainingsdatei fehlt oder ist beschädigt. Deshalb gibt es hier keine Verläufe und Zonen."
                         color: "#ff9a8a"
-                    }
-
-                    FrameButton {
-                        objectName: "templateToggle"
-                        visible: page.isTemplate || (page.templates && page.shown.valid === true && !page.shown.excluded)
-                        text: page.isTemplate ? "Vorlage ausschalten" : "Als Vorlage mitlaufen lassen"
-                        fill: Style.card
-                        onClicked: page.templateToggled()
                     }
 
                     Grid {

@@ -3,6 +3,7 @@
 #include "evaluationstate.h"
 #include "livestate.h"
 #include "rawrecorder.h"
+#include "trainingimport.h"
 
 #include <QDir>
 #include <QSaveFile>
@@ -17,6 +18,7 @@ namespace {
 
 const QStringList kinds{QString(), QStringLiteral("grundlage"), QStringLiteral("intervall"), QStringLiteral("test"),
                         QStringLiteral("locker")};
+const QStringList devices{QStringLiteral("crosstrainer"), QStringLiteral("laufband")};
 const QString backupFiles = QStringLiteral("*QZ-backup-*.fit");
 constexpr int coursePoints = 300; // of the page of a training
 
@@ -40,6 +42,8 @@ QStringList list(const QVariant &text) { return text.toString().split(QLatin1Cha
 
 // Never null, the columns are NOT NULL
 QString text(const QStringList &list) { return QStringLiteral("") + list.join(QLatin1Char(',')); }
+
+QString lines(const QStringList &files) { return QStringLiteral("") + files.join(QLatin1Char('\n')); }
 
 QString text(const QVector<int> &numbers) {
     QStringList parts;
@@ -89,7 +93,9 @@ QVariantMap entry(const TrainingInfo &info) {
             {QStringLiteral("note"), info.note},
             {QStringLiteral("effort"), info.effort},
             {QStringLiteral("simulated"), info.simulated},
-            {QStringLiteral("excluded"), info.excluded}};
+            {QStringLiteral("device"), info.device},
+            {QStringLiteral("excluded"), info.excluded},
+            {QStringLiteral("corrected"), info.corrected()}};
 }
 
 /** One value per step of seconds. */
@@ -109,12 +115,17 @@ QVariantList condensed(const QVector<double> &course, int step, bool average) {
     return points;
 }
 
-bool pedaled(const Training &training) {
-    return training.isValid() &&
-           (!std::isnan(Training::highest(training.power)) || !std::isnan(Training::highest(training.cadence)));
+void scale(QVector<double> &course, double factor) {
+    for (double &value : course)
+        value *= factor;
 }
 
 } // namespace
+
+bool TrainingStore::pedaled(const Training &training) {
+    return training.isValid() &&
+           (!std::isnan(Training::highest(training.power)) || !std::isnan(Training::highest(training.cadence)));
+}
 
 QVector<QStringList> TrainingStore::schema() {
     return {{
@@ -148,6 +159,9 @@ QVector<QStringList> TrainingStore::schema() {
         // Trainings that have begun and are not finished. What is in it when the app starts was cut off
         QStringLiteral("CREATE TABLE running (begin INTEGER PRIMARY KEY, simulated INTEGER NOT NULL,"
                        "zone_limits TEXT NOT NULL, recordings TEXT NOT NULL, modes TEXT NOT NULL)"),
+    }, {
+        QStringLiteral("ALTER TABLE trainings ADD COLUMN device TEXT NOT NULL DEFAULT 'crosstrainer'"),
+        QStringLiteral("ALTER TABLE trainings ADD COLUMN imported INTEGER NOT NULL DEFAULT 0"),
     }};
 }
 
@@ -177,7 +191,7 @@ bool TrainingStore::migrate(QSqlDatabase &database, const QVector<QStringList> &
 }
 
 TrainingStore::TrainingStore(const QString &folder, const QString &exportFolder, QObject *parent)
-    : QObject(parent), m_folder(folder), m_exportFolder(exportFolder) {
+    : QObject(parent), m_importer(new TrainingImport(this)), m_folder(folder), m_exportFolder(exportFolder) {
     open();
     m_opened = QDateTime::currentMSecsSinceEpoch();
     findInterrupted();
@@ -238,6 +252,7 @@ QList<TrainingInfo> TrainingStore::all() const {
         info.zoneLimits = numbers(value("zone_limits"));
         info.excluded = value("excluded").toBool();
         info.simulated = value("simulated").toBool();
+        info.device = value("device").toString();
         info.transferState = value("transfer_state").toString();
         info.transferError = value("transfer_error").toString();
         info.plan = value("plan").toString();
@@ -269,10 +284,8 @@ Training TrainingStore::load(const QString &id) const {
     if (!info.id.isEmpty())
         training = Training::read(pathOf(id));
     training.info = info;
-    for (double &value : training.power)
-        value *= info.powerFactor;
-    for (double &value : training.cadence)
-        value *= info.cadenceFactor;
+    scale(training.power, info.powerFactor);
+    scale(training.cadence, info.cadenceFactor);
     return training;
 }
 
@@ -304,11 +317,44 @@ bool TrainingStore::edit(const QString &id, const QVariantMap &values) {
             columns[value.key()] = QStringLiteral("") + value->toString();
         } else if (value.key() == QStringLiteral("effort") && value->toInt() >= 0 && value->toInt() <= 10) {
             columns[value.key()] = value->toInt();
+        } else if (value.key() == QStringLiteral("device") && devices.contains(value->toString())) {
+            columns[value.key()] = value->toString();
         } else {
             return false;
         }
     }
     return set(id, columns);
+}
+
+QVariantMap TrainingStore::preview(const QString &id, double powerFactor, double cadenceFactor) const {
+    Training training = Training::read(pathOf(id)); // as in the file, without what is applied now
+    if (info(id).id.isEmpty() || !training.isValid())
+        return {};
+    const double heart = training.info.averageHeart;
+    const double power = training.info.averagePower, highest = Training::highest(training.power);
+    const double cadence = Training::average(training.cadence);
+    scale(training.power, powerFactor);
+    const int step = qMax(1, (training.power.size() + coursePoints - 1) / coursePoints);
+    return {{QStringLiteral("averagePowerBefore"), power},
+            {QStringLiteral("averagePower"), power * powerFactor},
+            {QStringLiteral("highestPowerBefore"), highest},
+            {QStringLiteral("highestPower"), highest * powerFactor},
+            {QStringLiteral("averageCadenceBefore"), cadence},
+            {QStringLiteral("averageCadence"), cadence * cadenceFactor},
+            {QStringLiteral("efficiencyBefore"), power / heart},
+            {QStringLiteral("efficiency"), power * powerFactor / heart},
+            {QStringLiteral("power"), condensed(training.power, step, true)}};
+}
+
+bool TrainingStore::correct(const QString &id, double powerFactor, double cadenceFactor) {
+    const auto sensible = [](double factor) { return factor >= 0.1 && factor <= 10; };
+    if (!sensible(powerFactor) || !sensible(cadenceFactor))
+        return false;
+    return set(id, {{QStringLiteral("power_factor"), powerFactor}, {QStringLiteral("cadence_factor"), cadenceFactor}});
+}
+
+bool TrainingStore::exclude(const QString &id, bool excluded) {
+    return set(id, {{QStringLiteral("excluded"), int(excluded)}});
 }
 
 QStringList TrainingStore::tags() const {
@@ -345,6 +391,8 @@ QVariantMap TrainingStore::details(const QString &id) const {
     details[QStringLiteral("averageCadence")] = Training::average(training.cadence);
     details[QStringLiteral("averageResistance")] = Training::average(training.resistance);
     details[QStringLiteral("calories")] = training.calories;
+    details[QStringLiteral("powerFactor")] = training.info.powerFactor;
+    details[QStringLiteral("cadenceFactor")] = training.info.cadenceFactor;
     QVariantList zones;
     for (int zone = 1; zone <= 5; zone++)
         zones.append(training.zoneSeconds(zone));
@@ -438,7 +486,7 @@ void TrainingStore::endTracking() {
 QString TrainingStore::finish(const QString &fitFile) {
     const Context context = m_context;
     endTracking();
-    return add({fitFile}, context);
+    return add(Training::read(fitFile), fitFile, {fitFile}, context);
 }
 
 bool TrainingStore::isDeleted(const QString &id) const {
@@ -446,8 +494,13 @@ bool TrainingStore::isDeleted(const QString &id) const {
     return run(query) && query.next();
 }
 
-QString TrainingStore::add(const QStringList &exports, const Context &context) {
-    const Training training = Training::read(exports.constFirst());
+void TrainingStore::allowAgain(const QString &id) {
+    QSqlQuery query = prepared(m_database, QStringLiteral("DELETE FROM deleted WHERE id = ?"), {id});
+    run(query);
+}
+
+QString TrainingStore::add(const Training &training, const QString &source, const QStringList &exports,
+                           const Context &context, const QString &importedDevice) {
     const QString id = training.info.id;
     if (!m_database.isOpen() || !pedaled(training) || isDeleted(id))
         return QString();
@@ -456,38 +509,43 @@ QString TrainingStore::add(const QStringList &exports, const Context &context) {
     if (!run(known))
         return QString();
     const bool isNew = !known.next();
-    const QStringList allExports = isNew ? exports : known.value(1).toString().split(QLatin1Char('\n')) + exports;
+    const QStringList allExports = isNew ? exports : known.value(1).toString().split(QLatin1Char('\n'), Qt::SkipEmptyParts) + exports;
     if (!isNew && known.value(0).toInt() >= training.info.seconds) {
-        set(id, {{QStringLiteral("exports"), allExports.join(QLatin1Char('\n'))}});
+        set(id, {{QStringLiteral("exports"), lines(allExports)}});
         return id;
     }
     known.finish();
 
     QString file = QStringLiteral("Trainings/") + id + QStringLiteral(".fit");
-    QFile source(exports.constFirst());
+    QFile input(source);
     QSaveFile target(QDir(m_folder).filePath(file));
-    if (!source.open(QIODevice::ReadOnly) || !target.open(QIODevice::WriteOnly) || target.write(source.readAll()) < 0 ||
+    if (!input.open(QIODevice::ReadOnly) || !target.open(QIODevice::WriteOnly) || target.write(input.readAll()) < 0 ||
         !target.commit()) {
         qWarning() << "training not copied" << target.errorString();
-        file = QFileInfo(source).absoluteFilePath(); // better than losing it
+        if (!importedDevice.isEmpty())
+            return QString(); // the source is only a copy for the time of the import
+        file = QFileInfo(input).absoluteFilePath(); // better than losing it
     }
 
     if (isNew) {
         QSqlQuery query = prepared(
             m_database,
             QStringLiteral("INSERT INTO trainings (id, file, exports, start, seconds, average_power, average_heart, "
-                           "zone_limits, simulated, recordings, modes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
-            {id, file, allExports.join(QLatin1Char('\n')), training.info.start.toSecsSinceEpoch(), training.info.seconds,
+                           "zone_limits, simulated, recordings, modes, device, imported) "
+                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+            {id, file, lines(allExports), training.info.start.toSecsSinceEpoch(), training.info.seconds,
              orNull(training.info.averagePower), orNull(training.info.averageHeart),
              text(context.zoneLimits.isEmpty() ? HeartZones::current().limits() : context.zoneLimits), context.simulated,
-             text(context.recordings), text(context.modes)});
+             text(context.recordings), text(context.modes),
+             importedDevice.isEmpty() ? devices.constFirst() : importedDevice, int(!importedDevice.isEmpty())});
         if (!run(query))
             return QString();
         emit changed();
-        emit finished(id);
+        if (importedDevice.isEmpty())
+            emit finished(id); // somebody has just trained
     } else {
         set(id, {{QStringLiteral("file"), file},
-                 {QStringLiteral("exports"), allExports.join(QLatin1Char('\n'))},
+                 {QStringLiteral("exports"), lines(allExports)},
                  {QStringLiteral("seconds"), training.info.seconds},
                  {QStringLiteral("average_power"), orNull(training.info.averagePower)},
                  {QStringLiteral("average_heart"), orNull(training.info.averageHeart)}});
@@ -509,15 +567,16 @@ bool TrainingStore::remove(const QString &id, bool withRecording) {
     }
 
     const QString path = pathOf(id);
-    QSqlQuery query = prepared(m_database, QStringLiteral("SELECT exports FROM trainings WHERE id = ?"), {id});
+    QSqlQuery query = prepared(m_database, QStringLiteral("SELECT exports, imported FROM trainings WHERE id = ?"), {id});
     if (!run(query) || !query.next())
         return false;
-    QStringList files = query.value(0).toString().split(QLatin1Char('\n')) + recordings;
+    QStringList files = query.value(0).toString().split(QLatin1Char('\n'), Qt::SkipEmptyParts) + recordings;
+    const bool imported = query.value(1).toBool(); // the files it came from belong to QZ
     query.finish();
     // The backups QZ wrote in the hours before it was stored
     const QDateTime stored = QFileInfo(path).lastModified();
     for (const QFileInfo &backup : QDir(m_exportFolder).entryInfoList({backupFiles}, QDir::Files))
-        if (!m_exportFolder.isEmpty() && qAbs(backup.lastModified().secsTo(stored)) < 24 * 3600 &&
+        if (!imported && !m_exportFolder.isEmpty() && qAbs(backup.lastModified().secsTo(stored)) < 24 * 3600 &&
             Training::read(backup.filePath()).info.id == id)
             files.append(backup.filePath());
 
@@ -599,7 +658,8 @@ QVariantMap TrainingStore::recoverable() const {
 void TrainingStore::recover() {
     if (m_interrupted.files.isEmpty())
         return;
-    if (add(m_interrupted.files, m_interrupted.context).isEmpty())
+    const QString &longest = m_interrupted.files.constFirst();
+    if (add(Training::read(longest), longest, m_interrupted.files, m_interrupted.context).isEmpty())
         return; // still offered
     discardRecoverable();
 }
