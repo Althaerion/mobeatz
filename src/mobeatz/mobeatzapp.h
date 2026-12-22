@@ -95,7 +95,7 @@ class MobeatzApp : public QObject {
     bool m_programLoaded = false;
     AppFunctions m_functions;
     SettingsDirectory m_settings;
-    TrainingStore *m_trainings = nullptr;
+    QPointer<TrainingStore> m_trainings;
     HealthConnect *m_health = nullptr;
     QTimer m_timer;
     QTimer m_devicesTimer;

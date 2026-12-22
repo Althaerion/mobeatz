@@ -4,6 +4,7 @@
 #include "qzsettings.h"
 #include "rawrecorder.h"
 #include "rawreplay.h"
+#include "trainerdriver.h"
 #include "treadmillaccess.h"
 
 #include <QBluetoothAddress>
@@ -125,6 +126,22 @@ class MobeatzRawReplayTest : public testing::Test {
         return measurements(&device);
     }
 };
+
+// Its name says nothing about the driver
+TEST_F(MobeatzRawReplayTest, ReplaysATrainerWithTheChosenDriver) {
+    QMap<QString, double> training;
+    {
+        ypooelliptical device;
+        device.setProperty(TrainerDriver::chosenProperty, true);
+        connectAs(device, QStringLiteral("HORIZON 1"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        ride(device, 60, 140);
+        training = measurements(&device);
+    }
+    RawReplay replay(recorded(), RawReplay::RecordedSettings);
+    replay.runToEnd();
+    expectSame(training, replay.device());
+}
 
 TEST_F(MobeatzRawReplayTest, MeasuresOnTheEllipticalWhatTheTrainingMeasured) {
     const QMap<QString, double> training = rideOnElliptical(60);

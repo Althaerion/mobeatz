@@ -65,7 +65,7 @@ MobeatzPage {
                     text: "Widerstand von der App stellen lassen"
                     readonly property bool possible: page.resistance !== null && page.resistance.controllable
                     note: !page.app.live.connected ? "Geht, sobald ein Trainer verbunden ist, der sich steuern lässt."
-                          : !possible ? "Dieser Trainer lässt sich nicht steuern. Mobeatz zeigt nur das Ziel an."
+                          : !possible ? page.resistance.refusal + " Mobeatz zeigt nur das Ziel an."
                           : "Gilt bis zum Ende der Vorgabe. Was du selbst am Trainer einstellst, bleibt bis zum nächsten Abschnitt."
                     enabled: possible || checked
                     opacity: enabled ? 1 : 0.6

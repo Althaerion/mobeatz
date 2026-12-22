@@ -201,6 +201,41 @@ Rectangle {
                     onClicked: page.belts ? page.devices.chooseNoBelt() : page.devices.releaseTrainer()
                 }
             }
+            Column { // how the chosen trainer is evaluated and controlled
+                visible: !page.belts && page.chosenName !== ""
+                width: parent.width
+                topPadding: 12; bottomPadding: 4
+                spacing: 8
+                Text {
+                    objectName: "driverText"
+                    width: parent.width
+                    text: !page.devices ? ""
+                        : (page.devices.crossTrainerProposed
+                           ? "Dieser Trainer sendet Crosstrainer-Daten, wird aber als Laufband ausgewertet. Als Crosstrainer zählen zwei Schritte als eine Umdrehung, und die App kann den Widerstand stellen. Soll alles bleiben, wie es ist, tippe auf „Automatik“."
+                           : page.devices.trainerDriver === "crosstrainer"
+                           ? "Treiber: Mobeatz behandelt diesen Trainer als Crosstrainer. Der Auswertungsmodus wird je Treiber gemerkt."
+                           : "Treiber: „Automatik“ entscheidet nach dem Namen des Trainers.")
+                          + (page.devices.training ? " Umstellen geht erst nach dem Training." : "")
+                    wrapMode: Text.WordWrap
+                    color: page.devices && page.devices.crossTrainerProposed ? Style.text : Style.dimText
+                    font { family: Style.textFont; pixelSize: 15 }
+                }
+                Row {
+                    spacing: 8
+                    Repeater {
+                        model: [{ id: "automatik", name: "Automatik" }, { id: "crosstrainer", name: "Crosstrainer (FTMS)" }]
+                        Choice {
+                            objectName: "driver_" + modelData.id
+                            text: modelData.name
+                            selected: page.devices !== null && page.devices.trainerDriver === modelData.id
+                            enabled: page.devices !== null && !page.devices.training
+                            opacity: enabled ? 1 : 0.5
+                            Accessible.role: Accessible.RadioButton
+                            onClicked: page.devices.chooseDriver(modelData.id)
+                        }
+                    }
+                }
+            }
             Item { width: 1; height: page.chosenName !== "" ? 8 : 0 }
             Text {
                 objectName: "hint"

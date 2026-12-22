@@ -101,3 +101,129 @@ TEST_F(MobeatzMatrixResistanceTest, IgnoresAnUnusableRange) {
 }
 
 } // namespace
+
+// ---- A trainer that understands only the older command with one byte
+
+namespace {
+
+using Access = TreadmillHeartRateTestAccess;
+
+class MobeatzResistanceFallbackTest : public MobeatzResistanceTest {
+  protected:
+    RecordingElliptical trainer;
+
+    void SetUp() override {
+        MobeatzResistanceTest::SetUp();
+        connect(trainer);
+        Access::selectMatrix(trainer);
+    }
+    static void connect(RecordingElliptical &device) { Access::connectWithoutBluetooth(device); }
+    /** What the driver sends for this level, by its timer. */
+    static QString command(RecordingElliptical &device, int level) {
+        device.changeResistance(level);
+        return next(device);
+    }
+    QString command(int level) { return command(trainer, level); }
+    /** What the timer sends without a new request. */
+    static QString next(RecordingElliptical &device) {
+        device.written.clear();
+        Access::update(device);
+        QStringList commands;
+        for (const QByteArray &bytes : qAsConst(device.written))
+            commands << QString::fromLatin1(bytes.toHex(' '));
+        return commands.join(QStringLiteral(", "));
+    }
+    QString next() { return next(trainer); }
+    void answer(const char *bytes) { Access::answer(trainer, bytes); }
+};
+
+TEST_F(MobeatzResistanceFallbackTest, RepeatsARefusedLevelInOneByteAndStaysWithIt) {
+    EXPECT_EQ("04 78 00", command(12));
+    answer("80 04 03"); // invalid parameter
+    EXPECT_EQ("04 78", next());
+    answer("80 04 01");
+    EXPECT_EQ("", next());
+    EXPECT_EQ("04 c8", command(20));
+}
+
+TEST_F(MobeatzResistanceFallbackTest, OneByteEndsAtLevel25) {
+    command(12);
+    EXPECT_EQ(72, trainer.maxResistance());
+    answer("80 04 03");
+    next();
+    EXPECT_EQ(25, trainer.maxResistance());
+    EXPECT_EQ("04 fa", command(30));
+}
+
+TEST_F(MobeatzResistanceFallbackTest, ALevelAbove25HasNoOlderCommand) {
+    EXPECT_EQ("04 2c 01", command(30));
+    answer("80 04 03");
+    EXPECT_EQ("", next());
+    EXPECT_EQ("04 78 00", command(12));
+    answer("80 04 03");
+    EXPECT_EQ("04 78", next());
+}
+
+TEST_F(MobeatzResistanceFallbackTest, AskingForANewLevelMeanwhileWins) {
+    command(12);
+    answer("80 04 03");
+    EXPECT_EQ("04 96", command(15));
+    EXPECT_EQ("", next());
+}
+
+// The trainer understands the format, it refuses for another reason
+TEST_F(MobeatzResistanceFallbackTest, KeepsAFormatThatWasAcceptedOnce) {
+    command(12);
+    answer("80 04 01");
+    command(15);
+    answer("80 04 04");
+    EXPECT_EQ("", next());
+    EXPECT_EQ("04 a0 00", command(16));
+}
+
+TEST_F(MobeatzResistanceFallbackTest, TriesTheOlderCommandOnlyOnce) {
+    command(12);
+    answer("80 04 03");
+    next();
+    answer("80 04 03");
+    EXPECT_EQ("", next());
+    EXPECT_EQ("04 2c 01", command(30));
+    EXPECT_EQ("04 78 00", command(12));
+    answer("80 04 03");
+    EXPECT_EQ("", next());
+}
+
+TEST_F(MobeatzResistanceFallbackTest, BeginsAnewWithEveryConnection) {
+    command(12);
+    answer("80 04 03");
+    next();
+    Access::loseConnection(trainer);
+    Access::connectWithoutBluetooth(trainer);
+    EXPECT_EQ("04 78 00", command(12));
+}
+
+TEST_F(MobeatzResistanceFallbackTest, IgnoresOtherAnswers) {
+    answer("80 04 03"); // nothing was sent yet
+    command(12);
+    for (const char *bytes : {"80 00 04", "80 04", "80", "", "07 04 03"})
+        answer(bytes);
+    EXPECT_EQ("", next());
+    EXPECT_EQ("04 96 00", command(15));
+}
+
+TEST_F(MobeatzResistanceFallbackTest, OtherDevicesSendTheSameBytesAfterARefusal) {
+    for (auto mode : Access::otherFtmsModes()) {
+        RecordingElliptical device;
+        connect(device);
+        Access::select(device, mode);
+        // The driver polls SOLE_E25 with the commands of the custom protocol
+        const QString poll = next(device);
+        command(device, 12);
+        Access::answer(device, "80 04 03");
+        EXPECT_EQ(poll.isEmpty(), next(device).isEmpty());
+        EXPECT_TRUE(command(device, 26).endsWith("04 04"));
+        EXPECT_EQ(100, device.maxResistance());
+    }
+}
+
+} // namespace

@@ -17,6 +17,15 @@ bool ResistanceControl::controllable(bluetoothdevice *device) {
     return device && device->connected() && dynamic_cast<elliptical *>(device);
 }
 
+QString ResistanceControl::refusal() const {
+    if (controllable())
+        return QString();
+    if (m_device && m_device->deviceType() == TREADMILL)
+        return QStringLiteral("Dieser Trainer läuft als Laufband und lässt sich so nicht steuern. Ist es ein "
+                              "Crosstrainer? Dann wähle im Menü unter „Trainer“ den Treiber „Crosstrainer (FTMS)“.");
+    return QStringLiteral("Dieser Trainer lässt sich nicht steuern.");
+}
+
 void ResistanceControl::allow(Owner owner) {
     if (owner == m_owner)
         return;
