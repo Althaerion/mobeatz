@@ -4,6 +4,7 @@
 #include "homeform.h"
 #include "qzsettings.h"
 
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QQmlEngine>
 #include <QSettings>
@@ -17,10 +18,13 @@ namespace {
 const QString simulating = QStringLiteral("mobeatz/simulating");
 } // namespace
 
-MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m_manager(manager) {
+MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
+    : QObject(parent), m_manager(manager), m_devices(manager) {
     QQmlEngine::setObjectOwnership(&m_live, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_devices, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_background, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_settings, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_plans, QQmlEngine::CppOwnership);
@@ -28,6 +32,11 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
         homeform *home = homeform::singleton();
         return home ? home->setTrainingProgram(rows, name) : nullptr;
+    });
+    m_live.pulseControl()->connectTo(resistance());
+    connect(m_live.pulseControl(), &PulseControl::noted, this, [this](const PulseEvent &event) {
+        if (m_manager->device())
+            m_manager->device()->rawRecorder.pulseControl(event.toString().toUtf8());
     });
     m_clock.start();
 
@@ -41,13 +50,16 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     // More than once a second: no second is lost by jitter, and a pause or a break shows at once
     connect(&m_timer, &QTimer::timeout, this, [this] {
         bluetoothdevice *device = m_manager->device();
-        resistance()->update(device, m_clock.elapsed());
+        const qint64 now = m_clock.elapsed();
+        resistance()->update(device, now);
         followProgram();
-        m_live.update(device);
+        m_live.update(device, m_manager->heartRateDevice());
+        m_live.pulseControl()->update(m_live, device, now);
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>());
         m_evaluation.update(device);
+        m_background.update(m_live, QDateTime::currentMSecsSinceEpoch());
         HeartZones::current().applyToQz(); // the settings of QZ may change them
         m_functions.enforce();
     });
@@ -61,12 +73,24 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
     m_functions.enforce(); // before homeform starts the services
     m_timer.start(200);
 
+    connect(&m_devicesTimer, &QTimer::timeout, this, [this] {
+        m_devices.update(m_manager->device(), QDateTime::currentMSecsSinceEpoch());
+    });
+    m_devicesTimer.start(1000);
+    connect(&m_devices, &DeviceSelection::trainerWanted, this, [this] {
+        if (QSettings().value(simulating).toBool())
+            stopSimulation();
+    });
+
     connect(&m_live, &LiveState::statusChanged, this, &MobeatzApp::keepScreenOn);
 
     readReducedMotion();
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive)
             readReducedMotion();
+        // Inactive is still visible, e.g. below the notifications
+        if (state != Qt::ApplicationInactive)
+            m_background.setAppActive(state == Qt::ApplicationActive);
     });
 }
 
@@ -106,7 +130,14 @@ bool MobeatzApp::chooseTemplate(const QString &id) {
     return m_trainings && !m_trainings->info(id).excluded && m_live.templateTraining()->load(m_trainings->load(id));
 }
 
+void MobeatzApp::setHealth(HealthConnect *health) {
+    m_health = health;
+    QQmlEngine::setObjectOwnership(health, QQmlEngine::CppOwnership);
+    connect(&m_functions, &AppFunctions::changed, health, &HealthConnect::refresh);
+}
+
 void MobeatzApp::startSimulation() {
+    m_devices.releaseTrainer(); // else it would be connected besides the simulator
     QSettings settings;
     settings.setValue(simulating, true);
     settings.setValue(QZSettings::fakedevice_elliptical, true);

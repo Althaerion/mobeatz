@@ -118,13 +118,16 @@ TEST_F(MobeatzTemplateViewTest, LandscapeKeepsLinePanelAndComingSectionsApart) {
     load({{1, {section(300, PlanSection::Power, 300)}}, {3, {section(120, PlanSection::Resistance, 20)}}}); // now the highest panel
     begin();
     run(400);
-    for (const QSize &size : {landscape, portrait}) {
+    // The last two: beside the bar of the pulse control. With a real trainer its button is under the others
+    for (const QSize &size : {landscape, portrait, QSize(788, 427), QSize(427, 840)}) {
+        trainer->setProperty(LiveState::simulatedProperty, size.width() != 952);
+        live.update(trainer);
         Page page("LiveFrame.qml", properties(), size);
         QTest::qWait(100);
         ASSERT_TRUE(page["templateLine"] && page["templateLine"]->isVisible());
         const QRectF line = box(page, "templateArea"), panel = box(page, "planPanel"), coming = box(page, "comingSections");
         EXPECT_GT(line.height(), 100);
-        EXPECT_GT(coming.height(), 25);
+        EXPECT_GT(coming.height(), size.width() == 952 ? 11 : 25); // flat under the button of the devices
         EXPECT_FALSE(line.intersects(panel)) << size.width();
         EXPECT_FALSE(line.intersects(coming)) << size.width();
         EXPECT_FALSE(panel.intersects(coming)) << size.width();
@@ -189,10 +192,10 @@ TEST_F(MobeatzTemplateViewTest, KeepsTheButtonsApart) {
     run(400);
     for (const char *view : {"landscape", "orbit", "ladder", "poster", "core"}) {
         show(view);
-        for (const QSize &size : {landscape, portrait}) {
+        for (const QSize &size : {landscape, portrait, QSize(788, 427), QSize(427, 840)}) {
             Page page("LiveFrame.qml", properties(), size);
             QTest::qWait(50);
-            EXPECT_GE(box(page, "fieldTime").width(), 60) << view;
+            EXPECT_GE(box(page, "fieldTime").width(), size.width() == 788 ? 75 : 60) << view;
             const QVector<const char *> buttons{"templateButton", "skipButton", "evaluationButton", "pauseButton"};
             for (int i = 0; i < buttons.size(); i++) {
                 EXPECT_TRUE(page[buttons.at(i)]->isVisible());

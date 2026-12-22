@@ -162,6 +162,15 @@ class MobeatzTemplateChoiceTest : public testing::Test {
         trainer.setSeconds(1);
         app->live()->update(&trainer);
     }
+    /** The simulated trainer is connected, the training has not started: the card "Bereit". */
+    void connectTrainer() {
+        manager.homeformLoaded = true;
+        app->startSimulation();
+        ASSERT_TRUE(manager.device());
+        manager.device()->setPaused(true);
+        ASSERT_TRUE(QTest::qWaitFor([this] { return app->live()->connected(); }, 3000));
+        ASSERT_FALSE(app->live()->running());
+    }
     QString finish(int hoursAgo) { return storeTraining(*store, QDateTime::currentDateTime().addSecs(-3600 * hoursAgo)); }
 };
 
@@ -224,6 +233,7 @@ TEST_F(MobeatzTemplateChoiceTest, GoesWithTheHistory) {
 TEST_F(MobeatzTemplateChoiceTest, IsChosenBeforeTheStartAndSwitchedOffAgain) {
     const QString excluded = finish(5);
     store->set(excluded, {{"excluded", 1}});
+    connectTrainer();
     for (const QSize &size : {QSize(952, 427), QSize(427, 952)}) {
         Shell shell(*app, size);
         shell.click("chooseTemplateButton");
@@ -235,7 +245,7 @@ TEST_F(MobeatzTemplateChoiceTest, IsChosenBeforeTheStartAndSwitchedOffAgain) {
         QTest::qWait(50);
         EXPECT_EQ(id, chosen->id());
         EXPECT_FALSE(shell["trainingsPage"]);
-        EXPECT_TRUE(shell.text("cardText").endsWith("\nVorlage: " + chosen->title())) << qPrintable(shell.text("cardText"));
+        EXPECT_TRUE(shell.text("cardDevices").endsWith("\nVorlage: " + chosen->title())) << qPrintable(shell.text("cardDevices"));
 
         shell.click("chooseTemplateButton");
         QTest::qWait(50);
@@ -243,7 +253,7 @@ TEST_F(MobeatzTemplateChoiceTest, IsChosenBeforeTheStartAndSwitchedOffAgain) {
         QTest::qWait(50);
         EXPECT_FALSE(chosen->active());
         EXPECT_FALSE(shell["trainingsPage"]);
-        EXPECT_FALSE(shell.text("cardText").contains("Vorlage"));
+        EXPECT_FALSE(shell.text("cardDevices").contains("Vorlage"));
     }
 }
 
@@ -287,6 +297,7 @@ TEST_F(MobeatzTemplateChoiceTest, IsChosenWhileTheTrainingRuns) {
 
 TEST_F(MobeatzTemplateChoiceTest, ShowsTheTrainingWhoseFileIsMissing) {
     ASSERT_TRUE(QFile::remove(folder.filePath("Trainings/" + id + ".fit")));
+    connectTrainer();
     Shell shell(*app, QSize(427, 952));
     shell.click("chooseTemplateButton");
     QTest::qWait(50);
@@ -299,6 +310,11 @@ TEST_F(MobeatzTemplateChoiceTest, ShowsTheTrainingWhoseFileIsMissing) {
 }
 
 TEST_F(MobeatzTemplateChoiceTest, IsNotOfferedWithoutTheHistory) {
+    connectTrainer();
+    {
+        Shell shell(*app, QSize(427, 952));
+        ASSERT_TRUE(shell["chooseTemplateButton"]->isVisible());
+    }
     app->functions()->select({"elliptical"});
     Shell shell(*app, QSize(427, 952));
     EXPECT_FALSE(shell["chooseTemplateButton"]->isVisible());
@@ -309,6 +325,7 @@ TEST_F(MobeatzTemplateChoiceTest, Screenshots) {
     finish(50);
     finish(75);
     app->chooseTemplate(id);
+    connectTrainer();
     const QUrl url(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml"));
     const QVariantMap properties{{QStringLiteral("app"), QVariant::fromValue(app.get())}};
     EXPECT_TRUE(Screenshot().save(url, QStringLiteral("vorlage-start"), properties));

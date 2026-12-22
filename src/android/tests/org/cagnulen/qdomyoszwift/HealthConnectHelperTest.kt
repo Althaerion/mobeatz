@@ -608,6 +608,18 @@ class HealthConnectHelperTest {
         assertFalse(records.any { it is HeartRateVariabilityRmssdRecord })
     }
 
+    // A pulse strap that misses beats: the constructor of the record throws above 200 ms
+    @Test
+    fun `buildRecords keeps the workout when a single hrv is above health connect maximum`() {
+        val samples = JSONArray().apply {
+            put(makeSample(1_000L, heart = 140, hrv = 8.0))
+            put(makeSample(2_000L, heart = 141, hrv = 2629.0))
+        }
+        val records = HealthConnectHelper.buildRecords(samples, "t", ELLIPTICAL, null)
+        assertEquals(1, records.filterIsInstance<HeartRateVariabilityRmssdRecord>().size)
+        assertTrue(records.any { it is HeartRateRecord })
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private fun makeSample(

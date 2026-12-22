@@ -89,7 +89,7 @@ const QVector<AppFunction> &AppFunctions::table() {
          {"tile_coretemperature_*", "tile_heat_time_in_zone_*"},
          {}},
 
-        // Written by homeform.cpp, which asks isOn()
+        // Sent by healthconnect.cpp, which asks isOn()
         {"healthConnect", services, "Health Connect", "Trainings an Google Fit, Samsung Health und andere geben", true,
          false, {"healthConnect"}, {}, {}, {}, {}},
         {"strava", services, "Strava", "Trainings nach dem Ende hochladen", false, false, {"strava"}, {}, {},
@@ -151,6 +151,9 @@ const QVector<AppFunction> &AppFunctions::table() {
           {Q::treadmill_pid_heart_min, 0},
           {Q::treadmill_pid_heart_max, 0},
           {Q::trainprogram_random, false}}},
+        // PulseControl asks isOn()
+        {"pulseControl", extras, "Pulsregelung", "Hält den Puls über den Widerstand. Noch ungeprüft", false, false, {},
+         {}, {}, {}, {}},
         {"history", extras, "Historie", "Gespeicherte Trainings ansehen und vergleichen", true, false, {"history"},
          {"templateGap", "templateEfficiency"},
          {"Workout History Charts"},

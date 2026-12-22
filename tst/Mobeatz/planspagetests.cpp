@@ -85,10 +85,10 @@ TEST_F(MobeatzPlansPageTest, ThePermissionIsOffAndNeedsATrainerThatCanBeControll
     app->resistance()->update(manager->device(), 0);
     EXPECT_TRUE(shell["allowRow"]->isEnabled());
     EXPECT_EQ(ResistanceControl::Nobody, app->resistance()->owner());
-    shell.click("allowRow");
+    // Without waiting: there is no homeform here, so the app takes the permission back with its next look at the program
+    QMetaObject::invokeMethod(shell["allowRow"], "clicked");
     EXPECT_EQ(ResistanceControl::Plan, app->resistance()->owner());
     EXPECT_TRUE(shell["allowRow"]->property("checked").toBool());
-    // Without waiting: there is no homeform here, so the app takes the permission back with its next look at the program
     QMetaObject::invokeMethod(shell["allowRow"], "clicked");
     EXPECT_EQ(ResistanceControl::Nobody, app->resistance()->owner());
 }

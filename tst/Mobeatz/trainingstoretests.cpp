@@ -250,6 +250,57 @@ TEST_F(MobeatzTrainingStoreTest, RemembersTheEvaluationModesOfItsOwnTraining) {
     EXPECT_EQ(0, store.info(second).modes.at(0).second);
 }
 
+TEST_F(MobeatzTrainingStoreTest, KeepsWhatTheControlByThePulseDid) {
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
+    settings.qsettings.sync();
+    QString first, second;
+    {
+        TrainingStore store(folder.path());
+        LiveState live;
+        PulseControl &control = *live.pulseControl();
+        ResistanceControl resistance;
+        control.connectTo(&resistance);
+        QScopedPointer<StaticTrainer> trainer(new StaticTrainer(100, 120, 60, 6));
+        qint64 now = 0;
+        const auto at = [&](int seconds, bool online = true) {
+            trainer->setSeconds(seconds);
+            trainer->setHeart(120);
+            trainer->online = online;
+            resistance.update(trainer.data(), now += 200);
+            live.update(trainer.data());
+            control.update(live, trainer.data(), now);
+            store.track(live, QString());
+        };
+        at(1);
+        ASSERT_TRUE(control.start()) << qPrintable(control.refusal());
+        at(100);
+        at(100, false); // the connection breaks
+        trainer.reset(new StaticTrainer(100, 120, 60, 6));
+        at(0);
+        at(50);
+        ASSERT_TRUE(control.start());
+        at(51);
+        first = storeTraining(store, evening);
+        at(52);
+        at(0);
+        at(5);
+        second = storeTraining(store, evening.addDays(1));
+        EXPECT_EQ(3, store.details(first)["pulseControl"].toList().size());
+        EXPECT_EQ(100, store.details(first)["pulseControl"].toList().at(1).toMap()["second"].toInt());
+        EXPECT_FALSE(store.details(first)["pulseControl"].toList().at(1).toMap()["text"].toString().isEmpty());
+    }
+    TrainingStore store(folder.path());
+    const QVector<PulseEvent> events = store.info(first).pulseControl;
+    ASSERT_EQ(3, events.size());
+    EXPECT_EQ(PulseEvent::Started, events.at(0).kind);
+    EXPECT_EQ(1, events.at(0).second);
+    EXPECT_EQ(6, events.at(0).level);
+    EXPECT_EQ(PulseEvent::Disconnected, events.at(1).kind);
+    EXPECT_EQ(PulseEvent::Started, events.at(2).kind);
+    EXPECT_EQ(150, events.at(2).second); // 100 before the break
+    EXPECT_TRUE(store.info(second).pulseControl.isEmpty());
+}
+
 TEST_F(MobeatzTrainingStoreTest, OffersTheTrainingOfACrash) {
     settings.qsettings.setValue(HeartZones::maximumKey, 200);
     settings.qsettings.sync();

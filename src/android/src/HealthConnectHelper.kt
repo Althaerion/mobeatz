@@ -2,7 +2,6 @@ package org.cagnulen.qdomyoszwift
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
@@ -36,9 +35,8 @@ class HealthConnectHelper {
         private const val TAG = "HealthConnectHelper"
         private const val MIN_SUPPORTED_SDK = 26
         private const val HEALTH_CONNECT_PROVIDER = "com.google.android.apps.healthdata"
-        private const val PREFS_NAME = "qz_health_connect"
-        private const val PREF_PERMISSION_PROMPT_PENDING = "permission_prompt_pending_v2"
         private const val MIN_HRV_RMSSD_MILLIS = 1.0
+        private const val MAX_HRV_RMSSD_MILLIS = 200.0 // above it the record throws, and the workout is lost
 
         private var initialized = false
 
@@ -66,7 +64,7 @@ class HealthConnectHelper {
                 if (sdkStatus == HealthConnectClient.SDK_AVAILABLE) {
                     HealthConnectClient.getOrCreate(context.applicationContext, HEALTH_CONNECT_PROVIDER)
                     QLog.d(TAG, "Health Connect client initialized")
-                    requestPermissionsIfNeeded(context)
+                    // Mobeatz: the question for permissions comes from the app (healthconnect.cpp), not at every start
                 }
             } catch (t: Throwable) {
                 QLog.w(TAG, "Health Connect init was skipped", t)
@@ -140,50 +138,8 @@ class HealthConnectHelper {
             )
         }
 
-        // Ask for missing permissions every time the app starts (like iOS HealthKit behaviour).
-        // Uses a PENDING flag so we never show two dialogs simultaneously.
         private fun requestPermissionsIfNeeded(context: Context) {
-            val activity = context as? Activity
-            if (activity == null) {
-                QLog.d(TAG, "Skipping Health Connect permission request: context is not an Activity")
-                return
-            }
-
-            val prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            if (prefs.getBoolean(PREF_PERMISSION_PROMPT_PENDING, false)) {
-                QLog.d(TAG, "Skipping Health Connect permission request: prompt already pending")
-                return
-            }
-
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    val client = HealthConnectClient.getOrCreate(activity.applicationContext, HEALTH_CONNECT_PROVIDER)
-                    val missingPermissions = writePermissions() - client.permissionController.getGrantedPermissions()
-                    QLog.d(TAG, "Health Connect missing permissions: $missingPermissions")
-                    if (missingPermissions.isEmpty()) {
-                        return@launch
-                    }
-
-                    prefs.edit().putBoolean(PREF_PERMISSION_PROMPT_PENDING, true).apply()
-                    val intent = Intent(activity, HealthConnectPermissionActivity::class.java)
-                    intent.putStringArrayListExtra(
-                        HealthConnectPermissionActivity.EXTRA_PERMISSIONS,
-                        ArrayList(missingPermissions)
-                    )
-
-                    activity.runOnUiThread {
-                        try {
-                            activity.startActivity(intent)
-                            QLog.d(TAG, "Health Connect permission request started")
-                        } catch (t: Throwable) {
-                            prefs.edit().putBoolean(PREF_PERMISSION_PROMPT_PENDING, false).apply()
-                            QLog.w(TAG, "Health Connect permission request failed", t)
-                        }
-                    }
-                } catch (t: Throwable) {
-                    QLog.w(TAG, "Health Connect permission check failed", t)
-                }
-            }
+            (context as? Activity)?.let { MobeatzHealth.requestPermissions(it, false) }
         }
 
         // Whether a sample shows the workout actually moving, by the rule the FIT export uses to
@@ -364,7 +320,7 @@ class HealthConnectHelper {
                         stepsCadenceSamples += StepsCadenceRecord.Sample(time = time, rate = cadence)
                     }
                 }
-                if (hasHrv && hrv >= MIN_HRV_RMSSD_MILLIS) {
+                if (hasHrv && hrv in MIN_HRV_RMSSD_MILLIS..MAX_HRV_RMSSD_MILLIS) {
                     hrvRecords += HeartRateVariabilityRmssdRecord(
                         time = time,
                         zoneOffset = zoneOffset,

@@ -82,6 +82,7 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
     ASSERT_TRUE(window);
     const auto item = [&](const char *name) { return findItem(window->contentItem(), QLatin1String(name)); };
     const auto click = [&](const char *name) {
+        QTest::qWait(100); // the layout has settled, else the click meets the neighbour
         QQuickItem *target = item(name);
         ASSERT_TRUE(target && target->isVisible()) << name;
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
@@ -193,7 +194,7 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
     ASSERT_TRUE(QTest::qWaitFor([&] { return evaluate("stackView.depth").toInt() == 2; }, 3000));
     QTest::qWait(3000);
     picture("app-einstellung.png");
-    EXPECT_FALSE(shown("settingsPage"));
+    EXPECT_FALSE(shown("mobeatzSettingsPage"));
     // The page of QZ leaves out what is off
     QStringList titles;
     std::function<void(QQuickItem *)> collect = [&](QQuickItem *parent) {
@@ -211,9 +212,9 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
     EXPECT_TRUE(titles.filter("Peloton").isEmpty());
 
     window->close();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return shown("settingsPage"); }, 3000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown("mobeatzSettingsPage"); }, 3000));
     window->close();
-    EXPECT_TRUE(QTest::qWaitFor([&] { return !item("settingsPage"); }, 1000));
+    EXPECT_TRUE(QTest::qWaitFor([&] { return !item("mobeatzSettingsPage"); }, 1000));
 
     // The stored trainings are a layer of their own over the start page
     const QString id = storeTraining(trainings, QDateTime::currentDateTime().addDays(-1));

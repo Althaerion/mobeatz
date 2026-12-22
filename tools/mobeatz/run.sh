@@ -89,7 +89,7 @@ gtest() { # gtest <name> <program> <filter>
     fi
     if [ ! -f "$xml" ]; then
         echo "FAILED: the tests did not finish"
-        tail -40 "$logs/$1.log" | cut -c 1-300
+        tail -80 "$logs/$1.log" | cut -c 1-300
         return 1
     fi
     python3 "$here/report.py" "$here/known-failures.txt" "$xml"

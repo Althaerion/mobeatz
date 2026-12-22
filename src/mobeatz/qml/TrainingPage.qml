@@ -7,6 +7,7 @@ Rectangle {
     id: page
     objectName: "trainingPage"
     property var training // TrainingStore.details()
+    property QtObject health // HealthConnect, null hides what became of the transfer
     readonly property var shown: training || ({})
     property real insetLeft: 0
     property real insetRight: 0
@@ -18,6 +19,7 @@ Rectangle {
     signal closeRequested()
     signal editRequested()
     signal deleteRequested()
+    signal sendRequested()
     signal correctRequested()
     signal excludeRequested(bool excluded)
 
@@ -140,6 +142,14 @@ Rectangle {
                         }).join(", ")
                     }
                     Note {
+                        objectName: "pulseControlText"
+                        width: parent.width
+                        visible: (page.shown.pulseControl || []).length > 0
+                        text: "Pulsregelung:\n" + (page.shown.pulseControl || []).map(function (event) {
+                            return Texts.duration(event.second) + " " + event.text
+                        }).join("\n")
+                    }
+                    Note {
                         width: parent.width
                         visible: page.shown.simulated === true
                         text: "Simuliertes Training. Es zählt in keiner Statistik."
@@ -196,6 +206,27 @@ Rectangle {
                         color: Style.text
                         wrapMode: Text.Wrap
                         font { family: Style.textFont; pixelSize: 17 }
+                    }
+
+                    Heading { text: "Health Connect"; topPadding: 8; visible: page.health !== null }
+                    Note {
+                        objectName: "transferText"
+                        width: parent.width
+                        visible: page.health !== null
+                        readonly property string state: page.shown.transferState || ""
+                        text: page.shown.simulated === true ? "Simulierte Trainings werden nie übertragen."
+                              : state === "waiting" ? "Wird übertragen."
+                              : state === "sent" ? ("Übertragen. " + page.shown.transferError).trim()
+                              : state === "failed" ? "Fehlgeschlagen: " + page.shown.transferError
+                              : "Nicht übertragen."
+                        color: state === "failed" ? "#ff9a8a" : Style.dimText
+                    }
+                    FrameButton {
+                        objectName: "sendButton"
+                        visible: page.health !== null && page.shown.simulated !== true && page.shown.transferState !== "waiting"
+                        text: page.shown.transferState ? "Erneut senden" : "Senden"
+                        fill: Style.card
+                        onClicked: page.sendRequested()
                     }
 
                     Heading { text: "Zeit je Pulszone"; topPadding: 8; visible: page.shown.valid === true }

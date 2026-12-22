@@ -84,7 +84,53 @@ TEST_F(MobeatzMenuTest, BackClosesOnePageAtATimeAndThenLeavesItToTheApp) {
 
     shell.click("classicButton");
     EXPECT_TRUE(back(shell));
-    EXPECT_TRUE(shell["card"]->isVisible());
+    EXPECT_TRUE(shell["devicesPage"]);
+}
+
+TEST_F(MobeatzMenuTest, TrainerIsAlwaysInTheMenuAndRawRecordingsAreUnderSettings) {
+    app->functions()->select({"elliptical"});
+    Shell shell(*app, QSize(427, 952));
+    shell.click("menuButton");
+    EXPECT_TRUE(entries(shell).contains("trainer"));
+    EXPECT_FALSE(entries(shell).contains("rawRecordings"));
+    shell.click("menu_trainer"); // the start page is the one of the trainers
+    EXPECT_TRUE(gone(shell, "mainMenu"));
+    EXPECT_TRUE(shell["devicesPage"]);
+
+    RawRecordingStore recordings(folder.path());
+    shell.engine.rootContext()->setContextProperty("rawRecordings", &recordings);
+    shell.click("menuButton");
+    shell.click("menu_settings");
+    shell.click("rawRecordingsButton");
+    EXPECT_TRUE(shell["rawRecordingsPage"]);
+    EXPECT_TRUE(back(shell));
+    EXPECT_TRUE(shell["mobeatzSettingsPage"]);
+}
+
+TEST_F(MobeatzMenuTest, TheTrainersOpenOverAPauseAndCloseWithTheBackKey) {
+    app->functions()->skip();
+    Shell shell(*app, QSize(952, 427));
+    shell.click("simulationButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->live()->seconds() >= 1; }, 5000));
+    manager.device()->setPaused(true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !app->live()->running(); }, 2000));
+    EXPECT_FALSE(shell["devicesPage"]);
+    shell.click("menuButton");
+    shell.click("menu_trainer");
+    ASSERT_TRUE(shell["devicesPage"]);
+    EXPECT_TRUE(back(shell));
+    EXPECT_FALSE(shell["devicesPage"]);
+    EXPECT_FALSE(back(shell));
+}
+
+TEST_F(MobeatzMenuTest, WithoutTheFunctionThereIsNoChoiceOfABelt) {
+    app->functions()->skip();
+    Shell shell(*app, QSize(427, 952));
+    shell.click("beltsTab");
+    EXPECT_EQ("Pulsgurt wählen", shell.text("pageTitle"));
+    app->functions()->select({"elliptical"}); // resets the belt in the settings of QZ at once
+    EXPECT_FALSE(shell["beltsTab"]->isVisible());
+    EXPECT_EQ("Trainer wählen", shell.text("pageTitle"));
 }
 
 TEST_F(MobeatzMenuTest, WizardAppliesTheChoiceAtTheEnd) {
@@ -133,7 +179,7 @@ TEST_F(MobeatzMenuTest, CancellingARepeatedWizardKeepsEverything) {
     EXPECT_FALSE(shell["function_bike"]->property("checked").toBool()); // the choice of before
     EXPECT_TRUE(back(shell));
     EXPECT_TRUE(gone(shell, "wizardPage"));
-    EXPECT_TRUE(shell["settingsPage"]); // where it was opened
+    EXPECT_TRUE(shell["mobeatzSettingsPage"]); // where it was opened
     EXPECT_TRUE(AppFunctions::isOn("bike"));
     EXPECT_EQ("Request", QSettings().value(QZSettings::strava_upload_mode).toString());
 }
@@ -179,7 +225,7 @@ TEST_F(MobeatzMenuTest, SettingsOpenTheirPageAndSearchOffersToSwitchOn) {
     EXPECT_TRUE(back(shell)); // the search first
     EXPECT_EQ("", shell.text("searchField"));
     EXPECT_TRUE(back(shell));
-    EXPECT_TRUE(gone(shell, "settingsPage"));
+    EXPECT_TRUE(gone(shell, "mobeatzSettingsPage"));
 }
 
 TEST_F(MobeatzMenuTest, IsPictured) {
@@ -199,4 +245,17 @@ TEST_F(MobeatzMenuTest, IsPictured) {
     picture("SettingsPage.qml", "einstellungen-bereich", {{"openSection", "Heart Rate Options"}});
     picture("SettingsPage.qml", "einstellungen-suche", {{"query", "upload"}});
     picture("RawRecordings.qml", "rohdaten", {});
+}
+
+TEST_F(MobeatzMenuTest, LeadsToTheSwitchOfTheFloatingWindow) {
+    Shell shell(*app, QSize(427, 952));
+    shell.click("menuButton");
+    shell.click("menu_settings");
+    shell.click("backgroundButton");
+    ASSERT_TRUE(shell["backgroundPage"]);
+    shell.click("windowSwitch");
+    EXPECT_TRUE(app->background()->windowOn());
+    EXPECT_TRUE(back(shell));
+    EXPECT_TRUE(gone(shell, "backgroundPage"));
+    EXPECT_TRUE(shell["mobeatzSettingsPage"]);
 }

@@ -32,7 +32,7 @@ LiveView {
     readonly property color groundColor: Style.mix(mountainColor, "#000000", 0.45)
 
     // ---- Layout: sky, sun and mountain above the ground, display fields on the ground
-    readonly property real nowX: width * 0.68
+    readonly property real nowX: landscape ? Math.min(width * 0.68, width - controlsWidth - haloRadius - 6) : width * 0.68
     readonly property real fieldSize: landscape ? Math.min(48, height * 0.11) : 36
     readonly property real groundHeight: fieldSize + 18 + marginBottom + 10
     readonly property real groundY: height - groundHeight
@@ -121,6 +121,7 @@ LiveView {
         target: view.templateTraining
         function onChanged() { Qt.callLater(view.draw) }
     }
+    onNowXChanged: Qt.callLater(draw)
     onPowerRoomChanged: Qt.callLater(draw)
     onStepRoomChanged: Qt.callLater(draw)
     onTimeWindowChanged: draw()

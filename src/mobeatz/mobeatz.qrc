@@ -5,13 +5,17 @@
         <file>fonts/FamiljenGrotesk-Bold.ttf</file>
         <file>fonts/FamiljenGrotesk-Medium.ttf</file>
         <file>fonts/Lexend-ExtraBold.ttf</file>
+        <file>qml/BackgroundPage.qml</file>
         <file>qml/Choice.qml</file>
         <file>qml/CoreView.qml</file>
         <file>qml/CorrectionPage.qml</file>
+        <file>qml/DeviceRow.qml</file>
+        <file>qml/DevicesPage.qml</file>
         <file>qml/EvaluationPage.qml</file>
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
         <file>qml/FunctionRow.qml</file>
+        <file>qml/HealthConnectPage.qml</file>
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
         <file>qml/HeartZonesPage.qml</file>
@@ -32,6 +36,8 @@
         <file>qml/PlansPage.qml</file>
         <file>qml/PlanStepper.qml</file>
         <file>qml/PosterView.qml</file>
+        <file>qml/PulseControlBar.qml</file>
+        <file>qml/PulseControlPage.qml</file>
         <file>qml/Question.qml</file>
         <file>qml/SettingsPage.qml</file>
         <file>qml/Style.qml</file>

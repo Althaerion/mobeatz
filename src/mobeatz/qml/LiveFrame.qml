@@ -16,6 +16,7 @@ Item {
     property bool templates: false // earlier trainings can be chosen to run along
     signal pauseClicked()
     signal templateClicked()
+    signal devicesClicked()
 
     // The back button of Android closes a page over the view, see MobeatzShell.goBack()
     readonly property bool canGoBack: evaluationPage.active
@@ -102,7 +103,8 @@ Item {
         readonly property real more: (evaluationButton.visible ? evaluationButton.width + 8 : 0) + (skipButton.visible ? skipButton.width + 8 : 0)
                                      + (templateButton.visible ? templateButton.width + 8 : 0)
         width: frame.landscape ? Math.max(buttons.width, more - 8) : buttons.width + more
-        height: badge.visible ? badge.y + badge.height : below - 8
+        height: badgeEnd + (devicesButton.visible ? devicesButton.height + 8 : 0)
+        readonly property real badgeEnd: badge.visible ? badge.y + badge.height : below - 8
         // Landscape: the button is under the others, beside them it would come too close to the middle of the view
         readonly property real below: buttons.height + 8 + (frame.landscape && more > 0 ? skipButton.height + 8 : 0)
 
@@ -125,6 +127,34 @@ Item {
                 onClicked: frame.pauseClicked()
                 Rectangle { x: 2; width: 5; height: 18; radius: 1 }
                 Rectangle { x: 11; width: 5; height: 18; radius: 1 }
+            }
+        }
+        // Trainer and source of the pulse, always visible. The badge says it for the simulator
+        FrameButton {
+            id: devicesButton
+            objectName: "devicesButton"
+            visible: frame.live !== null && !frame.live.simulated && (frame.live.connected || frame.live.trainerName !== "")
+            anchors.right: parent.right
+            y: controls.badgeEnd + 8
+            width: 140; height: 48
+            readonly property string trainer: frame.live && frame.live.trainerName !== "" ? frame.live.trainerName : "Trainer"
+            readonly property string pulse: frame.live && frame.live.pulseSource !== "" ? "Puls: " + frame.live.pulseSource : "Kein Puls"
+            Accessible.name: "Geräte: " + trainer + ", " + pulse
+            onClicked: frame.devicesClicked()
+            Column {
+                anchors.centerIn: parent
+                Repeater {
+                    model: [devicesButton.trainer, devicesButton.pulse]
+                    Text {
+                        objectName: index === 0 ? "trainerName" : "pulseSource"
+                        width: devicesButton.width - 24
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        text: modelData
+                        color: devicesButton.ink
+                        font { family: Style.boldFont; bold: true; pixelSize: 14 }
+                    }
+                }
             }
         }
         FrameButton { // compare the values with the trainer: not equal

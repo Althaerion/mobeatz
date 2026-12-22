@@ -570,6 +570,7 @@ bool bluetooth::tryConnectBondedCoachS() {
         QZSettings::bluetooth_lastdevice_address,
         QZSettings::default_bluetooth_lastdevice_address).toString());
     if (address.isNull()) return false;
+    if (mobeatzGate.closed && address != mobeatzGate.trainer) return false;
 
     const QBluetoothLocalDevice localDevice;
     if (localDevice.pairingStatus(address) == QBluetoothLocalDevice::Unpaired) {
@@ -1154,7 +1155,8 @@ void bluetooth::deviceDiscovered(const QBluetoothDeviceInfo &device) {
 
     if (!heartRateBeltFound) {
 
-        heartRateBeltFound = heartRateBeltAvaiable();
+        // Mobeatz connects the trainer the user tapped at once and looks for the belt afterwards
+        heartRateBeltFound = mobeatzGate.closed || heartRateBeltAvaiable();
     }
     if (!fitmetriaFanfitFound) {
 
@@ -1275,6 +1277,7 @@ void bluetooth::deviceDiscovered(const QBluetoothDeviceInfo &device) {
     }
 
     emit deviceFound(device.name());
+    emit deviceSeen(device);
     qDebug() << QStringLiteral("Found new device: ") << device.name() << QStringLiteral(" (") << device.address().toString() <<
           ')' << " " << device.majorDeviceClass() << QStringLiteral(":") << device.minorDeviceClass() << device.serviceUuids()
 #if defined(Q_OS_DARWIN) || defined(Q_OS_IOS)
@@ -1328,8 +1331,11 @@ void bluetooth::deviceDiscovered(const QBluetoothDeviceInfo &device) {
             !gymModeSessionDevice.isEmpty() ? gymModeSessionDevice : filterDevice;
         for (const QBluetoothDeviceInfo &b : qAsConst(devices)) {
 
+            if (!mobeatzGate.allowsTrainer(b))
+                continue;
+
             bool filter = true;
-            if (!effectiveFilterDevice.isEmpty() && !effectiveFilterDevice.startsWith(QStringLiteral("Disabled"))) {
+            if (!mobeatzGate.closed && !effectiveFilterDevice.isEmpty() && !effectiveFilterDevice.startsWith(QStringLiteral("Disabled"))) {
 
                 filter = (b.name().compare(effectiveFilterDevice, Qt::CaseInsensitive) == 0);
             }
@@ -4222,7 +4228,7 @@ void bluetooth::connectedAndDiscovered() {
         }
 #endif
         for (const QBluetoothDeviceInfo &b : qAsConst(devices)) {
-            if (((b.name().startsWith(heartRateBeltName))) && !heartRateBelt &&
+            if (((b.name().startsWith(heartRateBeltName))) && !heartRateBelt && mobeatzGate.allowsBelt(b) &&
                 !heartRateBeltName.startsWith(QStringLiteral("Disabled"))) {
                 connectHeartRateBelt(b);
                 break;
@@ -4970,8 +4976,9 @@ void bluetooth::reconnectHeartRateBelt(const QString &name, const QString &addre
             : name;
     qDebug() << "bluetooth::reconnectHeartRateBelt()" << heartRateBeltName << address;
 
-    auto isChosen = [heartRateBeltName, address](const QBluetoothDeviceInfo &b) {
-        return b.name().startsWith(heartRateBeltName) && (address.isEmpty() || deviceAddress(b) == address);
+    auto isChosen = [this, heartRateBeltName, address](const QBluetoothDeviceInfo &b) {
+        return b.name().startsWith(heartRateBeltName) &&
+               (address.isEmpty() ? mobeatzGate.allowsBelt(b) : deviceAddress(b) == address);
     };
 
     // Another tap while the search for a sensor to offer a tap started runs: that search goes on
@@ -5189,7 +5196,7 @@ void bluetooth::startHeartRateSensorScan(const QString &heartRateBeltName, bool 
                 if (heartRateBelt || !this->device() || b.name().isEmpty())
                     return;
                 if (!noSensorChosen) {
-                    if (b.name().startsWith(heartRateBeltName)) {
+                    if (b.name().startsWith(heartRateBeltName) && mobeatzGate.allowsBelt(b)) {
                         qDebug() << "heart rate sensor scan: the chosen sensor found, connecting" << b.name();
                         stopHeartRateBeltDiscovery();
                         connectHeartRateBelt(b);
@@ -6387,6 +6394,7 @@ bool bluetooth::fitmetria_fanfit_isconnected(const QBluetoothDeviceInfo &device)
 void bluetooth::deviceUpdated(const QBluetoothDeviceInfo &device, QBluetoothDeviceInfo::Fields updateFields) {
 
     debug("deviceUpdated " + device.name() + " " + updateFields);
+    emit deviceSeen(device);
 }
 #endif
 

@@ -21,9 +21,16 @@ class EllipticalSimulation {
         m_commanded = true;
     }
 
+    /** Another person: pedals evenly with this cadence, and the pulse follows with this delay (seconds) and sways
+     * a little with the breath. */
+    void setPerson(double cadence, double pulseDelay) {
+        m_evenCadence = cadence;
+        m_pulseDelay = pulseDelay;
+    }
+
     double power() const { return m_power; }
     double cadence() const { return m_cadence; }
-    double heart() const { return m_heart; }
+    double heart() const { return m_heart + m_sway; }
     double resistance() const { return m_resistance; }
     /** km/h */
     double speed() const { return m_cadence * 0.13; }
@@ -41,6 +48,9 @@ class EllipticalSimulation {
     double m_power;
     double m_cadence;
     double m_heart;
+    double m_sway = 0;
+    double m_evenCadence = 0; // 0: as the program says
+    double m_pulseDelay = 1 / 0.028;
 };
 
 #endif // MOBEATZ_ELLIPTICALSIMULATION_H

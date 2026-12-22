@@ -2,7 +2,10 @@
 #define MOBEATZ_MOBEATZAPP_H
 
 #include "appfunctions.h"
+#include "backgrounddisplay.h"
+#include "deviceselection.h"
 #include "evaluationstate.h"
+#include "healthconnect.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
 #include "planstore.h"
@@ -20,8 +23,11 @@ class bluetooth;
 class MobeatzApp : public QObject {
     Q_OBJECT
     Q_PROPERTY(LiveState *live READ live CONSTANT)
+    Q_PROPERTY(DeviceSelection *devices READ devices CONSTANT)
     Q_PROPERTY(EvaluationState *evaluation READ evaluation CONSTANT)
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
+    /** Notification and floating window while another app is in front. */
+    Q_PROPERTY(BackgroundDisplay *background READ background CONSTANT)
     Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
     Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
     /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
@@ -30,6 +36,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(SettingsDirectory *settings READ settings CONSTANT)
     /** Null in tests without stored trainings. */
     Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
+    /** Null in tests without it. */
+    Q_PROPERTY(HealthConnect *health READ health CONSTANT)
     /** Animations are switched off in the settings of the phone. */
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
 
@@ -37,8 +45,10 @@ class MobeatzApp : public QObject {
     explicit MobeatzApp(bluetooth *manager, QObject *parent = nullptr);
 
     LiveState *live() { return &m_live; }
+    DeviceSelection *devices() { return &m_devices; }
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
+    BackgroundDisplay *background() { return &m_background; }
     PlanStore *plans() { return &m_plans; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
     bool programLoaded() const { return m_programLoaded; }
@@ -47,6 +57,9 @@ class MobeatzApp : public QObject {
     TrainingStore *trainings() { return m_trainings; }
     /** Before the pages are loaded. */
     void setTrainings(TrainingStore *trainings);
+    HealthConnect *health() { return m_health; }
+    /** Before the pages are loaded. */
+    void setHealth(HealthConnect *health);
     bool reducedMotion() const { return m_reducedMotion; }
 
     /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
@@ -69,15 +82,19 @@ class MobeatzApp : public QObject {
 
     bluetooth *m_manager;
     LiveState m_live;
+    DeviceSelection m_devices;
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
+    BackgroundDisplay m_background;
     PlanStore m_plans;
     QPointer<trainprogram> m_program;
     bool m_programLoaded = false;
     AppFunctions m_functions;
     SettingsDirectory m_settings;
     TrainingStore *m_trainings = nullptr;
+    HealthConnect *m_health = nullptr;
     QTimer m_timer;
+    QTimer m_devicesTimer;
     QElapsedTimer m_clock;
     bool m_reducedMotion = false;
 };

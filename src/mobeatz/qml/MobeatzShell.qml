@@ -20,14 +20,20 @@ Item {
     readonly property bool running: live !== null && live.running
     // Trained or about to: the view is shown, also when the connection breaks in between
     readonly property bool training: connected || (live !== null && live.seconds > 0 && !ended)
+    readonly property QtObject pulseControl: live ? live.pulseControl : null
+    property bool pulseControlOpen: false // its page
     property bool ended: false
     property bool menuOpen: false // asked for while the connection is broken
+    property bool devicesOpen: false // asked for during a training
+    readonly property bool choosing: !classic && (devicesOpen || !training)
+    onConnectedChanged: if (connected) devicesOpen = false
     property bool firstStart: false // the wizard was not there yet
     property var openPages: []      // files, the last one is shown
     onFirstStartChanged: if (firstStart) openPage("WizardPage.qml")
     onRunningChanged: if (running) {
         ended = false
         menuOpen = false
+        devicesOpen = false
         // The choice in the wizard is not lost because somebody pedals
         openPages = openPages.indexOf("WizardPage.qml") >= 0 ? ["WizardPage.qml"] : []
         trainingsLayer.closePages()
@@ -38,6 +44,8 @@ Item {
         openPages = openPages.filter(function (page) { return page !== "MainMenu.qml" })
         if (source === "TrainingsPage.qml")
             trainingsLayer.listOpen = true // with its own pages over the list
+        else if (source === "DevicesPage.qml")
+            devicesOpen = training // else it is the start page
         else
             openPages = openPages.concat(source)
     }
@@ -46,18 +54,22 @@ Item {
             app.functions.skip()
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || menuOpen || openPages.length > 0 || pageInFrame || trainingsLayer.canGoBack
+    readonly property bool canGoBack: classic || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
     function goBack() {
         if (classic)
             classic = false
+        else if (pulseControlPage.active)
+            pulseControlOpen = false
         else if (trainingsLayer.canGoBack)
             trainingsLayer.goBack()
         else if (openPages.length > 0) {
             if (!pageLoader.item || typeof pageLoader.item.goBack !== "function" || !pageLoader.item.goBack())
                 closePage()
-        } else if (pageInFrame)
+        } else if (devicesOpen && training)
+            devicesOpen = false
+        else if (pageInFrame)
             frameLoader.item.goBack()
         else if (menuOpen)
             menuOpen = false
@@ -70,6 +82,11 @@ Item {
     readonly property bool templates: {
         app && app.functions.list // again when it changes
         return app !== null && app.trainings !== null && app.functions.isMenuVisible("history")
+    }
+    Binding {
+        target: shell.app ? shell.app.devices : null
+        property: "open"
+        value: shell.choosing && shell.visible && Qt.application.state === Qt.ApplicationActive
     }
 
     function endSimulation() {
@@ -86,24 +103,38 @@ Item {
 
         Loader {
             id: frameLoader
-            anchors.fill: parent
+            anchors { fill: parent; leftMargin: pulseBar.roomLeft; bottomMargin: pulseBar.roomBottom }
             active: shell.training && !shell.classic && shell.openPages.indexOf("ViewsPage.qml") < 0 // comes back with the new order
             sourceComponent: LiveFrame {
                 live: shell.live
                 evaluation: shell.app.evaluation
                 reducedMotion: shell.app.reducedMotion
-                insetLeft: shell.insetLeft; insetRight: shell.insetRight
-                insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
+                insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
+                onDevicesClicked: shell.devicesOpen = true
                 templates: shell.templates
                 onTemplateClicked: trainingsLayer.openTemplates()
                 onPauseClicked: shell.running ? shell.startPauseRequested() : shell.menuOpen = true
             }
         }
 
-        // Before the training, in a pause and without a trainer
+        PulseControlBar {
+            id: pulseBar
+            anchors { left: parent.left; bottom: parent.bottom }
+            control: shell.pulseControl
+            visible: frameLoader.active && control !== null && control.offered
+            wide: parent.width > parent.height
+            readonly property real roomLeft: visible && wide ? width : 0
+            readonly property real roomBottom: visible && !wide ? height : 0
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onSettingsRequested: shell.pulseControlOpen = true
+        }
+
+        // Before the training, in a pause and in a break of the connection
         Rectangle {
             anchors.fill: parent
-            visible: !shell.running && (shell.connected || !shell.training || shell.menuOpen)
+            visible: !shell.running && (shell.connected || (shell.training && shell.menuOpen))
             color: shell.training ? "#99100a12" : "transparent"
             MouseArea { anchors.fill: parent; onClicked: shell.menuOpen = false }
 
@@ -122,19 +153,20 @@ Item {
                     Text {
                         objectName: "cardTitle"
                         width: parent.width
-                        text: !shell.connected ? (shell.training ? "Verbindung unterbrochen" : "Kein Trainer verbunden") : shell.ended ? "Training beendet"
+                        text: !shell.connected ? "Verbindung unterbrochen" : shell.ended ? "Training beendet"
                               : shell.live.seconds > 0 ? "Pause" : "Bereit"
                         color: Style.text
                         wrapMode: Text.WordWrap
                         font { family: Style.numberFont; pixelSize: 26 }
                     }
                     Text {
-                        objectName: "cardText"
+                        objectName: "cardDevices"
                         width: parent.width
-                        text: (!shell.connected ? "Die Suche läuft. Schalte den Trainer ein und tritt kurz an."
-                               : (shell.live.simulated ? "Simulierter Trainer" : "Trainer verbunden")
-                                 + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : ""))
-                              + (shell.live && shell.live.templateTraining.active ? "\nVorlage: " + shell.live.templateTraining.title : "")
+                        text: shell.live === null ? "" : (!shell.connected ? "Mobeatz verbindet sich wieder mit " + (shell.live.trainerName || "dem Trainer") + "."
+                              : (shell.live.simulated ? "Simulierter Trainer"
+                                 : (shell.live.trainerName || "Trainer") + " · " + (shell.live.pulseSource ? "Puls: " + shell.live.pulseSource : "Kein Puls"))
+                                + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : ""))
+                              + (shell.live.templateTraining.active ? "\nVorlage: " + shell.live.templateTraining.title : "")
                         color: Style.dimText
                         wrapMode: Text.WordWrap
                         font { family: Style.textFont; pixelSize: 17 }
@@ -157,9 +189,15 @@ Item {
                     FrameButton {
                         objectName: "simulationButton"
                         width: parent.width
-                        visible: !shell.training || (shell.connected && shell.live.simulated && (shell.ended || shell.live.seconds === 0))
-                        text: shell.connected ? "Simulation beenden" : "Training simulieren"
-                        onClicked: shell.connected ? shell.endSimulation() : shell.app.startSimulation()
+                        visible: shell.connected && shell.live.simulated && (shell.ended || shell.live.seconds === 0)
+                        text: "Simulation beenden"
+                        onClicked: shell.endSimulation()
+                    }
+                    FrameButton {
+                        objectName: "cardDevicesButton"
+                        width: parent.width
+                        text: "Trainer und Pulsgurt"
+                        onClicked: shell.devicesOpen = true
                     }
                     FrameButton {
                         objectName: "classicButton"
@@ -171,12 +209,35 @@ Item {
                 }
             }
         }
+
+        Loader {
+            objectName: "devicesLoader"
+            anchors.fill: parent
+            active: shell.choosing && shell.app !== null
+            sourceComponent: DevicesPage {
+                objectName: "devicesPage"
+                devices: shell.app.devices
+                connected: shell.connected
+                simulated: shell.connected && shell.live.simulated
+                canClose: shell.training
+                beltsOffered: {
+                    shell.app.functions.list // again when it changes
+                    return shell.app.functions.isMetricVisible("heart")
+                }
+                insetLeft: shell.insetLeft; insetRight: shell.insetRight
+                insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                onCloseRequested: shell.devicesOpen = false
+                onSimulationRequested: shell.app.startSimulation()
+                onClassicRequested: shell.classic = true
+                onMenuRequested: shell.openPage("MainMenu.qml")
+            }
+        }
     }
 
     FrameButton {
         id: menuButton
         objectName: "menuButton"
-        visible: !shell.classic && !shell.running && (shell.connected || !shell.training || shell.menuOpen)
+        visible: !shell.classic && !shell.choosing && !shell.running && (shell.connected || shell.menuOpen) // the page of the devices has its own
         anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
         text: "Menü"
         onClicked: shell.openPage("MainMenu.qml")
@@ -216,6 +277,10 @@ Item {
         visible: !shell.classic
         app: shell.app
         trainings: shell.app ? shell.app.trainings : null
+        health: {
+            shell.app && shell.app.functions.list
+            return shell.app !== null && shell.app.functions.isMenuVisible("healthConnect") ? shell.app.health : null
+        }
         asksForEntries: {
             shell.app && shell.app.functions.list // again when it changes
             return shell.app !== null && shell.app.functions.isMenuVisible("history")
@@ -223,6 +288,19 @@ Item {
         running: shell.running
         insetLeft: shell.insetLeft; insetRight: shell.insetRight
         insetTop: shell.insetTop; insetBottom: shell.insetBottom
+    }
+
+    Loader {
+        id: pulseControlPage
+        anchors.fill: parent
+        active: shell.pulseControlOpen && pulseBar.visible
+        onActiveChanged: if (!active) shell.pulseControlOpen = false
+        sourceComponent: PulseControlPage {
+            control: shell.pulseControl
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onCloseRequested: shell.pulseControlOpen = false
+        }
     }
 
     FrameButton {
