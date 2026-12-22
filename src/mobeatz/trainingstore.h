@@ -41,8 +41,11 @@ class TrainingStore : public QObject {
     /** Sets columns of the table trainings, the others stay. */
     bool set(const QString &id, const QVariantMap &columns);
 
-    /** Called some times a second: notes what finish() and a recovery need to know. recording: file of RawRecorder. */
-    void track(const LiveState &live, const QString &recording);
+    /**
+     * Called some times a second: notes what finish() and a recovery need to know. recording: file of RawRecorder,
+     * modes: Evaluation::changes().
+     */
+    void track(const LiveState &live, const QString &recording, const QVector<Evaluation::Change> &modes = {});
 
     QStringList tags() const;
     QVariantMap recoverable() const;
@@ -79,8 +82,10 @@ class TrainingStore : public QObject {
         bool simulated = false;
         QVector<int> zoneLimits;
         QStringList recordings;
+        QStringList modes; // "second id"
         bool operator==(const Context &other) const {
-            return simulated == other.simulated && zoneLimits == other.zoneLimits && recordings == other.recordings;
+            return simulated == other.simulated && zoneLimits == other.zoneLimits &&
+                   recordings == other.recordings && modes == other.modes;
         }
     };
     struct Interrupted {
@@ -105,6 +110,10 @@ class TrainingStore : public QObject {
     Context m_context;
     Context m_stored;      // as it is in the table running
     QString m_oldRecording; // belongs to the training before
+    QStringList m_earlierModes; // from before a reconnection
+    int m_earlierSeconds = 0;
+    int m_lastSeconds = 0;
+    bool m_over = false; // finished, the clock of the trainer has not started again
     qint64 m_begin = 0;    // of the running training in ms, 0 without one
     qint64 m_opened = 0;   // ms, files that are newer belong to this run of the app
     Interrupted m_interrupted;

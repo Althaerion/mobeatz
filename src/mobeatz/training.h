@@ -1,6 +1,8 @@
 #ifndef MOBEATZ_TRAINING_H
 #define MOBEATZ_TRAINING_H
 
+#include "evaluation.h"
+
 #include <QDateTime>
 #include <QStringList>
 #include <QVector>
@@ -26,6 +28,7 @@ struct TrainingInfo {
     double cadenceFactor = 1;
     bool excluded = false; // from comparisons and trends
     bool simulated = false;
+    QVector<Evaluation::Change> modes; // what the values were corrected with while training, empty is unknown
     QString transferState; // to Health Connect: empty is not transferred, else what ticket 06 defines
     QString transferError;
     QString plan;       // the Vorgabe it followed

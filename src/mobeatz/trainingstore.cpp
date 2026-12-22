@@ -1,5 +1,6 @@
 #include "trainingstore.h"
 
+#include "evaluationstate.h"
 #include "livestate.h"
 #include "rawrecorder.h"
 
@@ -52,6 +53,13 @@ QVector<int> numbers(const QVariant &text) {
     for (const QString &part : list(text))
         numbers.append(part.toInt());
     return numbers;
+}
+
+QVector<Evaluation::Change> modesOf(const QStringList &texts) {
+    QVector<Evaluation::Change> modes;
+    for (const QString &text : texts)
+        modes.append({text.section(QLatin1Char(' '), 0, 0).toInt(), Evaluation::fromId(text.section(QLatin1Char(' '), 1))});
+    return modes;
 }
 
 QStringList tagsOf(const QString &input) {
@@ -131,13 +139,14 @@ QVector<QStringList> TrainingStore::schema() {
                        "transfer_error TEXT NOT NULL DEFAULT '',"
                        "plan TEXT NOT NULL DEFAULT '',"
                        "template TEXT NOT NULL DEFAULT '',"
-                       "recordings TEXT NOT NULL DEFAULT '')"),
+                       "recordings TEXT NOT NULL DEFAULT '',"
+                       "modes TEXT NOT NULL DEFAULT '')"), // "0 automatik,312 watt-halbiert"
         QStringLiteral("CREATE INDEX trainings_start ON trainings (start)"),
         // A later export or import does not bring them back
         QStringLiteral("CREATE TABLE deleted (id TEXT PRIMARY KEY)"),
         // Trainings that have begun and are not finished. What is in it when the app starts was cut off
         QStringLiteral("CREATE TABLE running (begin INTEGER PRIMARY KEY, simulated INTEGER NOT NULL,"
-                       "zone_limits TEXT NOT NULL, recordings TEXT NOT NULL)"),
+                       "zone_limits TEXT NOT NULL, recordings TEXT NOT NULL, modes TEXT NOT NULL)"),
     }};
 }
 
@@ -233,6 +242,7 @@ QList<TrainingInfo> TrainingStore::all() const {
         info.plan = value("plan").toString();
         info.templateId = value("template").toString();
         info.recordings = list(value("recordings"));
+        info.modes = modesOf(list(value("modes")));
         all.append(info);
     }
     return all;
@@ -343,6 +353,12 @@ QVariantMap TrainingStore::details(const QString &id) const {
         limits.append(limit);
     details[QStringLiteral("zoneLimits")] = limits;
 
+    QVariantList modes;
+    for (const Evaluation::Change &change : training.info.modes)
+        modes.append(QVariantMap{{QStringLiteral("second"), change.second},
+                                 {QStringLiteral("name"), EvaluationState::name(change.mode)}});
+    details[QStringLiteral("modes")] = modes;
+
     const int step = qMax(1, (training.power.size() + coursePoints - 1) / coursePoints);
     details[QStringLiteral("power")] = condensed(training.power, step, true);
     details[QStringLiteral("heart")] = condensed(training.heart, step, true);
@@ -361,9 +377,24 @@ QVariantMap TrainingStore::details(const QString &id) const {
     return details;
 }
 
-void TrainingStore::track(const LiveState &live, const QString &recording) {
+void TrainingStore::track(const LiveState &live, const QString &recording,
+                          const QVector<Evaluation::Change> &modes) {
     if (!live.connected())
         return;
+    if (live.seconds() < m_lastSeconds) { // a new training, or the trainer is back after a lost connection
+        m_over = false;
+        if (m_begin != 0) {
+            m_earlierModes = m_context.modes;
+            m_earlierSeconds += m_lastSeconds;
+        }
+    }
+    m_lastSeconds = live.seconds();
+    m_context.modes = m_earlierModes;
+    for (const Evaluation::Change &change : modes) {
+        const QString id = Evaluation::id(change.mode);
+        if (m_context.modes.isEmpty() || m_context.modes.constLast().section(QLatin1Char(' '), 1) != id)
+            m_context.modes.append(QStringLiteral("%1 %2").arg(m_earlierSeconds + change.second).arg(id));
+    }
     m_context.simulated = live.simulated();
     m_context.zoneLimits.clear();
     for (const QVariant &limit : live.zoneLimits().mid(0, 5))
@@ -373,7 +404,7 @@ void TrainingStore::track(const LiveState &live, const QString &recording) {
         m_context.recordings.append(file);
 
     if (m_begin == 0) {
-        if (!live.running() || live.seconds() == 0)
+        if (m_over || !live.running() || live.seconds() == 0)
             return;
         m_begin = QDateTime::currentMSecsSinceEpoch();
     } else if (m_context == m_stored) {
@@ -384,8 +415,9 @@ void TrainingStore::track(const LiveState &live, const QString &recording) {
 
 void TrainingStore::writeContext() {
     m_stored = m_context;
-    QSqlQuery query = prepared(m_database, QStringLiteral("INSERT OR REPLACE INTO running VALUES (?, ?, ?, ?)"),
-                               {m_begin, m_context.simulated, text(m_context.zoneLimits), text(m_context.recordings)});
+    QSqlQuery query = prepared(m_database, QStringLiteral("INSERT OR REPLACE INTO running VALUES (?, ?, ?, ?, ?)"),
+                               {m_begin, m_context.simulated, text(m_context.zoneLimits), text(m_context.recordings),
+                                text(m_context.modes)});
     run(query);
 }
 
@@ -396,6 +428,10 @@ void TrainingStore::endTracking() {
     if (!m_context.recordings.isEmpty())
         m_oldRecording = m_context.recordings.constLast();
     m_context.recordings.clear();
+    m_context.modes.clear();
+    m_earlierModes.clear();
+    m_earlierSeconds = 0;
+    m_over = true;
 }
 
 QString TrainingStore::finish(const QString &fitFile) {
@@ -439,11 +475,11 @@ QString TrainingStore::add(const QStringList &exports, const Context &context) {
         QSqlQuery query = prepared(
             m_database,
             QStringLiteral("INSERT INTO trainings (id, file, exports, start, seconds, average_power, average_heart, "
-                           "zone_limits, simulated, recordings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                           "zone_limits, simulated, recordings, modes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
             {id, file, allExports.join(QLatin1Char('\n')), training.info.start.toSecsSinceEpoch(), training.info.seconds,
              orNull(training.info.averagePower), orNull(training.info.averageHeart),
              text(context.zoneLimits.isEmpty() ? HeartZones::current().limits() : context.zoneLimits), context.simulated,
-             text(context.recordings)});
+             text(context.recordings), text(context.modes)});
         if (!run(query))
             return QString();
         emit changed();
@@ -512,6 +548,7 @@ void TrainingStore::findInterrupted() {
         one.context.simulated = query.value(1).toBool();
         one.context.zoneLimits = numbers(query.value(2));
         one.context.recordings = list(query.value(3));
+        one.context.modes = list(query.value(4));
         all.append(one);
     }
     query.finish();

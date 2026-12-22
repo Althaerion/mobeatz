@@ -88,6 +88,14 @@ Rectangle {
                                (page.shown.tags || []).join(", ")].filter(function (part) { return part !== "" }).join(" · ")
                     }
                     Note {
+                        objectName: "evaluationText"
+                        width: parent.width
+                        visible: (page.shown.modes || []).length > 0
+                        text: "Auswertung: " + (page.shown.modes || []).map(function (mode, i) {
+                            return (i > 0 ? "ab " + Texts.duration(mode.second) + " " : "") + mode.name
+                        }).join(", ")
+                    }
+                    Note {
                         width: parent.width
                         visible: page.shown.simulated === true
                         text: "Simuliertes Training. Es zählt in keiner Statistik."

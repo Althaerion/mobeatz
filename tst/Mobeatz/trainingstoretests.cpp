@@ -209,6 +209,42 @@ TEST_F(MobeatzTrainingStoreTest, RemembersTheRecordingsOfItsOwnTraining) {
     EXPECT_EQ(QStringList({"3.mobraw"}), store.info(second).recordings);
 }
 
+TEST_F(MobeatzTrainingStoreTest, RemembersTheEvaluationModesOfItsOwnTraining) {
+    QString first, second;
+    {
+        TrainingStore store(folder.path());
+        LiveState live;
+        const auto second_ = [&](int seconds, const QVector<Evaluation::Change> &modes) {
+            StaticTrainer trainer(100, 120, 60, 6);
+            trainer.setSeconds(seconds);
+            live.update(&trainer);
+            store.track(live, QString(), modes);
+        };
+        second_(1, {{0, Evaluation::Automatic}});
+        second_(300, {{0, Evaluation::Automatic}, {290, Evaluation::PowerHalved}});
+        // reconnected, the clock of the new device begins again
+        second_(0, {{0, Evaluation::PowerHalved}});
+        second_(200, {{0, Evaluation::PowerHalved}, {50, Evaluation::BothHalved}});
+        first = storeTraining(store, evening);
+        // still the old training: no new one begins before the clock starts again
+        second_(201, {{0, Evaluation::PowerHalved}, {50, Evaluation::BothHalved}, {201, Evaluation::RawValues}});
+        second_(0, {{0, Evaluation::RawValues}});
+        second_(5, {{0, Evaluation::RawValues}});
+        second = storeTraining(store, evening.addDays(1));
+    }
+    TrainingStore store(folder.path());
+    const QVector<Evaluation::Change> modes = store.info(first).modes;
+    ASSERT_EQ(3, modes.size());
+    EXPECT_EQ(Evaluation::Automatic, modes.at(0).mode);
+    EXPECT_EQ(290, modes.at(1).second);
+    EXPECT_EQ(Evaluation::PowerHalved, modes.at(1).mode);
+    EXPECT_EQ(350, modes.at(2).second);
+    EXPECT_EQ(Evaluation::BothHalved, modes.at(2).mode);
+    ASSERT_EQ(1, store.info(second).modes.size());
+    EXPECT_EQ(Evaluation::RawValues, store.info(second).modes.at(0).mode);
+    EXPECT_EQ(0, store.info(second).modes.at(0).second);
+}
+
 TEST_F(MobeatzTrainingStoreTest, OffersTheTrainingOfACrash) {
     settings.qsettings.setValue(HeartZones::maximumKey, 200);
     settings.qsettings.sync();

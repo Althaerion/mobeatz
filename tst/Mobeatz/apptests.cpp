@@ -110,6 +110,7 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
     click("stopButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
     EXPECT_TRUE(trainings.all().at(0).simulated);
+    EXPECT_EQ(1, trainings.all().at(0).modes.size());
     EXPECT_EQ(app.live()->zoneLimits().at(1).toInt(), trainings.all().at(0).zoneLimits.at(1));
 
     QTest::qWait(300);

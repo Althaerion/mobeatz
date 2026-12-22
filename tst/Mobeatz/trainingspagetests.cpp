@@ -156,6 +156,7 @@ TEST_F(MobeatzTrainingsPageTest, ListsFiltersAndShowsATraining) {
     const QString simulated = storeTraining(*store, today.addSecs(3600));
     store->edit(old, {{"name", "Alt"}, {"tags", "Keller"}});
     store->edit(hard, {{"name", "Hügel"}, {"kind", "intervall"}});
+    store->set(hard, {{"modes", "0 automatik,312 watt-halbiert"}});
     store->set(simulated, {{"simulated", 1}});
     ShellWindow page(*app, landscape);
     page.click("trainingsButton");
@@ -182,6 +183,7 @@ TEST_F(MobeatzTrainingsPageTest, ListsFiltersAndShowsATraining) {
     ASSERT_TRUE(page.shows("trainingPage"));
     EXPECT_EQ("Hügel", page.text("trainingTitle"));
     EXPECT_EQ("29:00", page.text("value-Dauer"));
+    EXPECT_EQ("Auswertung: Automatik, ab 5:12 Watt halbiert", page.text("evaluationText"));
     const Training training = store->load(hard);
     EXPECT_EQ(QLocale(QLocale::German).toString(training.info.efficiency(), 'f', 2).toStdString(), page.text("value-Effizienz"));
     const int seconds = training.zoneSeconds(3);
@@ -250,6 +252,7 @@ TEST_F(MobeatzTrainingsPageTest, IsPictured) {
                        {"note", "Letzter Block war zäh, danach ging es wieder."}});
     store->edit(easy, {{"kind", "locker"}, {"tags", "Morgen"}});
     store->set(simulated, {{"simulated", 1}});
+    store->set(hard, {{"modes", "0 automatik,312 watt-halbiert"}});
     withRecording(hard);
     Screenshot screenshot;
     const auto picture = [&](const char *name, QVariantMap properties) {

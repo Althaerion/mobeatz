@@ -33,7 +33,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent) : QObject(parent), m
         bluetoothdevice *device = m_manager->device();
         m_live.update(device);
         if (m_trainings)
-            m_trainings->track(m_live, device ? device->rawRecorder.file() : QString());
+            m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
+                               device ? device->evaluation.changes() : QVector<Evaluation::Change>());
         m_evaluation.update(device);
         HeartZones::current().applyToQz(); // the settings of QZ may change them
     });
