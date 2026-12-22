@@ -17,6 +17,7 @@ Rectangle {
     // targets (20) and healthConnect (06) after it
     readonly property var entries: [
         { id: "history", name: "Trainings", source: "TrainingsPage.qml" },
+        { id: "targets", name: "Vorgaben", source: "PlansPage.qml" },
         { id: "zones", name: "Pulszonen", source: "HeartZonesPage.qml" },
         { id: "views", name: "Ansichten", source: "ViewsPage.qml" },
         { id: "rawRecordings", name: "Rohdaten", source: "RawRecordings.qml" },

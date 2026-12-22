@@ -201,7 +201,14 @@ TEST_F(MobeatzPosterCoreTest, TextsHaveEnoughContrastInEveryZone) {
         double lowest[6] = {99, 99, 99, 99, 99, 99};
         for (int pulse = 0; pulse <= 200; pulse += pulse ? 1 : 80) {
             train(223, pulse ? pulse : qQNaN(), 80, 14);
-            const QColor ground = color(view, poster ? "paper" : "ground");
+            QColor ground = color(view, poster ? "paper" : "ground");
+            if (poster) { // the darker part shows how much of a section is over
+                const QColor over = color(page["sectionProgress"], "color");
+                const double rest = 1 - over.alphaF();
+                ground = QColor::fromRgbF(ground.redF() * rest + over.redF() * over.alphaF(),
+                                          ground.greenF() * rest + over.greenF() * over.alphaF(),
+                                          ground.blueF() * rest + over.blueF() * over.alphaF());
+            }
             QVector<QColor> inks{color(page["pulse"], "color"), color(page["zoneName"], "color")};
             for (const char *name : {"fieldTime", "field0", "field3"})
                 inks << color(page[name], "ink") << color(page[name], "labelInk");

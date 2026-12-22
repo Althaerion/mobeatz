@@ -26,6 +26,11 @@
         <file>qml/MobeatzPage.qml</file>
         <file>qml/MobeatzShell.qml</file>
         <file>qml/OrbitView.qml</file>
+        <file>qml/PlanBars.qml</file>
+        <file>qml/PlanEditor.qml</file>
+        <file>qml/PlanPanel.qml</file>
+        <file>qml/PlansPage.qml</file>
+        <file>qml/PlanStepper.qml</file>
         <file>qml/PosterView.qml</file>
         <file>qml/Question.qml</file>
         <file>qml/SettingsPage.qml</file>

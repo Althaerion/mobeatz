@@ -41,6 +41,22 @@ double power(bluetoothdevice &device) {
     return qIsFinite(value) ? device.wattsMetricforUI() : value;
 }
 
+/** The target of the plan as a number, NaN without a plan. */
+double planTarget(const LiveState &live) {
+    const PlanSection *section = live.plan().section();
+    return section ? section->value : qQNaN();
+}
+
+double inPlan(const LiveState &live, double value) { return live.plan().active() ? value : qQNaN(); }
+
+QString deviationText(const LiveState &live, double value) {
+    static const char *const units[] = {" bpm", " W", "", " UPM"}; // PlanSection::Kind
+    const int rounded = qRound(value);
+    const PlanSection *section = live.plan().section();
+    return (rounded > 0 ? QStringLiteral("+") : rounded < 0 ? QStringLiteral("−") : QString()) +
+           QString::number(qAbs(rounded)) + (section ? QLatin1String(units[section->kind]) : QLatin1String());
+}
+
 // Metrics of livemetric.cpp: an expression of live and device
 #define READ(expression)                                                                                               \
     [](const LiveState &live, bluetoothdevice &device) -> double {                                                     \
@@ -57,7 +73,7 @@ double power(bluetoothdevice &device) {
 
 } // namespace
 
-// The list of metrics. Based on the tiles of QZ for an elliptical, without buttons and training programs.
+// The list of metrics. Based on the tiles of QZ for an elliptical, without buttons.
 // The first metric of a group names it at the end of its entry, the following ones belong to it.
 const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
     static const QVector<LiveMetricDefinition> definitions{
@@ -120,6 +136,20 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
          READ(positive(device.CoreBodyTemperature.value())), "Körper"},
         {"skinTemperature", "Hauttemperatur", "Haut °C", "°C", 1, READ(positive(device.SkinTemperature.value()))},
         {"heatStrain", "Hitzebelastung", "Hitze", "", 1, READ(positive(device.HeatStrainIndex.value()))},
+
+        {"planTarget", "Ziel des Abschnitts", "Ziel", "", 0, READ(planTarget(live)), "Vorgabe",
+         [](const LiveState &live, double) { return live.plan().target(); }},
+        {"planRemaining", "Restzeit des Abschnitts", "Rest", "", duration, READ(inPlan(live, live.plan().remaining()))},
+        {"planDeviation", "Abweichung vom Ziel", "Abweichung", "", 0, READ(live.plan().deviation(live)), nullptr,
+         deviationText},
+        {"planNext", "Nächstes Ziel", "Danach", "", 0, READ(inPlan(live, live.plan().index() + 1)), nullptr,
+         [](const LiveState &live, double) { return live.plan().nextTarget(); }},
+        {"planSection", "Aktueller Abschnitt", "Abschnitt", "", 0, READ(inPlan(live, live.plan().index() + 1)), nullptr,
+         [](const LiveState &live, double value) {
+             return QStringLiteral("%1/%2").arg(int(value)).arg(live.plan().count());
+         }},
+        {"planTotalRemaining", "Restzeit der Vorgabe", "Rest gesamt", "", duration,
+         READ(inPlan(live, live.plan().totalRemaining()))},
     };
     return definitions;
 }
@@ -127,11 +157,13 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
 LiveMetric::LiveMetric(const LiveMetricDefinition &definition, QObject *parent)
     : QObject(parent), m_definition(definition) {}
 
-QString LiveMetric::text() const {
-    if (!available())
+QString LiveMetric::format(const LiveState &live, double value) const {
+    if (!qIsFinite(value))
         return QStringLiteral("–");
+    if (m_definition.write)
+        return m_definition.write(live, value);
     if (m_definition.decimals == LiveMetricDefinition::duration) {
-        const int all = int(m_value);
+        const int all = int(value);
         const QString seconds = QString::number(all % 60).rightJustified(2, '0');
         if (all < 3600)
             return QStringLiteral("%1:%2").arg(all / 60).arg(seconds);
@@ -141,13 +173,15 @@ QString LiveMetric::text() const {
     }
     QLocale german(QLocale::German);
     german.setNumberOptions(QLocale::OmitGroupSeparator);
-    return german.toString(m_value, 'f', m_definition.decimals);
+    return german.toString(value, 'f', m_definition.decimals);
 }
 
 void LiveMetric::update(const LiveState &live, bluetoothdevice *device) {
     const double value = device ? m_definition.read(live, *device) : qQNaN();
-    if (value == m_value || (!qIsFinite(value) && !available()))
+    const QString text = format(live, value);
+    if (text == m_text && (value == m_value || (!qIsFinite(value) && !available())))
         return;
     m_value = value;
+    m_text = text;
     emit changed();
 }
