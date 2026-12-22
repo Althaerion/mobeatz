@@ -395,6 +395,18 @@ TEST_F(MobeatzReplayPageTest, AsksBeforeItStartsAndLetsThePersonDecideWhoSetsThe
     }
 }
 
+TEST_F(MobeatzReplayPageTest, TheCardBeforeTheStartNamesTheTrainingOnceAndFits) {
+    connectStanding();
+    replay->start(id, false);
+    for (const QSize &size : {QSize(952, 427), QSize(427, 952)}) {
+        Shell shell(*app, size);
+        QTest::qWait(50);
+        EXPECT_EQ("Simulierter Trainer\nNachfahren: " + shown->title(), shell.text("cardDevices"));
+        QQuickItem *card = shell["card"];
+        EXPECT_TRUE(QRectF(QPointF(0, 0), size).contains(card->mapRectToScene(QRectF(0, 0, card->width(), card->height()))));
+    }
+}
+
 TEST_F(MobeatzReplayPageTest, WithoutATrainerThereIsNothingToAllow) {
     Shell shell(*app, QSize(427, 952));
     open(shell, id);

@@ -16,6 +16,9 @@ Rectangle {
     property bool templates: false // it can run along with the next or current training
     property bool isTemplate: false
     signal templateToggled()
+    property bool replays: false // it can be trained again with its levels
+    property bool isReplayed: false
+    signal replayToggled()
     signal closeRequested()
     signal editRequested()
     signal deleteRequested()
@@ -114,10 +117,17 @@ Rectangle {
                         spacing: 8
                         FrameButton {
                             objectName: "templateToggle"
-                            visible: page.isTemplate || (page.templates && page.shown.valid === true && !page.shown.excluded)
+                            visible: !page.isReplayed && (page.isTemplate || page.templates && page.shown.valid === true && !page.shown.excluded)
                             text: page.isTemplate ? "Vorlage ausschalten" : "Als Vorlage mitlaufen lassen"
                             fill: Style.card
                             onClicked: page.templateToggled()
+                        }
+                        FrameButton {
+                            objectName: "replayButton"
+                            visible: page.isReplayed || (page.replays && page.shown.valid === true)
+                            text: page.isReplayed ? "Nachfahren beenden" : "Nachfahren"
+                            fill: Style.card
+                            onClicked: page.replayToggled()
                         }
                         FrameButton {
                             objectName: "correctButton"

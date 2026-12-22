@@ -11,6 +11,7 @@ Item {
     property QtObject trainings // TrainingStore
     property QtObject health // HealthConnect, null without
     property bool running: false // a training runs
+    property bool begun: false   // also in a pause of it
     property bool asksForEntries: true // after a training
     property real insetLeft: 0
     property real insetRight: 0
@@ -27,11 +28,12 @@ Item {
     property bool deleteFailed: false
     property bool importOpen: false
     property bool comparisonOpen: false
+    property var replayOffer: null // of Replay.offer(): the question is open
     property string correctingId: "" // the training whose correction page is open
     property int revision: 0      // counts the changes, details() is no property
 
     // The form stays: what was typed is not lost
-    function closePages() { deleting = false; correctingId = ""; closeImport(); shownId = ""; comparisonOpen = false; listOpen = false }
+    function closePages() { deleting = false; replayOffer = null; correctingId = ""; closeImport(); shownId = ""; comparisonOpen = false; listOpen = false }
     // A running import goes on, its result is there when the page is opened again
     function closeImport() {
         importOpen = false
@@ -43,6 +45,7 @@ Item {
     function goBack() {
         if (recovery.active) return
         if (deleting) deleting = false
+        else if (replayOffer !== null) replayOffer = null
         else if (editedId !== "") editedId = ""
         else if (correctingId !== "") correctingId = ""
         else if (importOpen) closeImport()
@@ -104,6 +107,12 @@ Item {
             templates: over.app !== null && over.asksForEntries // the history is on
             isTemplate: over.templateId === over.shownId
             onTemplateToggled: isTemplate ? over.app.chooseTemplate("") : over.chooseTemplate(over.shownId)
+            replays: {
+                over.app && over.app.functions.list // again when it changes
+                return templates && over.app.functions.isMenuVisible("targets")
+            }
+            isReplayed: over.app !== null && over.app.replay.id === over.shownId
+            onReplayToggled: isReplayed ? over.app.replay.stop() : over.replayOffer = over.app.replay.offer(over.shownId, over.begun)
             insetLeft: over.insetLeft; insetRight: over.insetRight
             insetTop: over.insetTop; insetBottom: over.insetBottom
             onCloseRequested: over.shownId = ""
@@ -172,6 +181,23 @@ Item {
                 } else {
                     over.deleteFailed = true
                 }
+            }
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: over.replayOffer !== null && over.shownId !== ""
+        sourceComponent: Question {
+            readonly property var offer: over.replayOffer || ({})
+            readonly property bool refused: (offer.refusal || "") !== ""
+            title: refused ? "Nachfahren geht nicht" : "Training nachfahren?"
+            text: refused ? offer.refusal : offer.text || ""
+            answers: refused ? [] : offer.canAllow ? ["App stellt den Widerstand", "Nur die Stufe anzeigen"] : ["Nachfahren"]
+            cancelText: refused ? "Zurück" : "Abbrechen"
+            onCanceled: over.replayOffer = null
+            onAnswered: {
+                if (over.app.replay.start(over.shownId, offer.canAllow && index === 0)) over.closePages()
+                else over.replayOffer = { refusal: "Das hat nicht geklappt. Es läuft schon ein Training, oder die Datei ist nicht mehr lesbar." }
             }
         }
     }
