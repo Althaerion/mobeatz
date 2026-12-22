@@ -170,7 +170,7 @@ QVariantMap Replay::offer(const QString &id, bool begun) const {
         text << QStringLiteral("Mobeatz zeigt die Stufen an. Dass die App sie stellt, kannst du unter „Vorgaben“ "
                                "erlauben, sobald ein Trainer verbunden ist.");
     else if (!control.controllable())
-        text << QStringLiteral("Dieser Trainer lässt sich nicht steuern. Mobeatz zeigt nur an, welche Stufe dran ist.");
+        text << control.refusal() + QStringLiteral(" Mobeatz zeigt nur an, welche Stufe dran ist.");
     return {{QStringLiteral("refusal"), QString()},
             {QStringLiteral("text"), text.join(QLatin1Char('\n'))},
             {QStringLiteral("canAllow"), control.controllable()}};

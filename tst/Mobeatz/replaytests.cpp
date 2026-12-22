@@ -1,3 +1,4 @@
+#include "devices/treadmill.h"
 #include "mobeatzapp.h"
 #include "plantraining.h"
 #include "replay.h"
@@ -185,6 +186,11 @@ TEST_F(MobeatzReplayRunTest, ShowsNoLevelTheTrainerDoesNotHave) {
     EXPECT_EQ(QStringLiteral("Stufe 10"), plan.target());
 }
 
+class Treadmill : public treadmill {
+  public:
+    bool connected() override { return true; }
+};
+
 /** In the app: chosen, taken away and stored together. */
 class MobeatzReplayTest : public testing::Test {
   protected:
@@ -347,6 +353,14 @@ TEST_F(MobeatzReplayTest, SaysWhatComesAndWhatDoesNotFit) {
     app->resistance()->update(&small, 0);
     offer = replay->offer(id, false);
     EXPECT_TRUE(offer["text"].toString().contains("Achtung: Der verbundene Trainer geht nur bis Stufe 10"));
+
+    Treadmill other;
+    other.setPaused(true);
+    app->resistance()->update(&other, 0);
+    app->live()->update(&other);
+    offer = replay->offer(id, false);
+    EXPECT_FALSE(offer["canAllow"].toBool());
+    EXPECT_TRUE(offer["text"].toString().contains(app->resistance()->refusal() + " Mobeatz zeigt nur an"));
 }
 
 /** The buttons: on the page of a training and in the question. */
