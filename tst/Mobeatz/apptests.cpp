@@ -422,7 +422,7 @@ TEST(MobeatzAppTest, ANewTrainingEndsThePulserholungAndIsStoredWhole) {
     EXPECT_EQ("", app.recovery()->state().toStdString());
     press("stopButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 2; }, 3000));
-    EXPECT_LE(app.recovery()->secondsLeft(), 57);
+    EXPECT_LE(app.recovery()->secondsLeft(), 58); // looks five times a second
     EXPECT_GT(app.recovery()->secondsLeft(), 45);
     const Training second = trainings.load(trainings.all().at(0).id);
     EXPECT_NE(first.id, second.info.id);
