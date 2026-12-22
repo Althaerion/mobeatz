@@ -1,6 +1,8 @@
 #ifndef MOBEATZ_EVALUATIONSTATE_H
 #define MOBEATZ_EVALUATIONSTATE_H
 
+#include "evaluation.h"
+
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
@@ -27,6 +29,8 @@ class EvaluationState : public QObject {
     Q_PROPERTY(QStringList gains READ gains NOTIFY changed)
 
   public:
+    /** What the pages call this mode. */
+    static QString name(Evaluation::Mode mode);
     explicit EvaluationState(QObject *parent = nullptr) : QObject(parent) {}
 
     bool enabled() const { return m_state.enabled; }

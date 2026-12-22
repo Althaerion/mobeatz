@@ -1,0 +1,456 @@
+#include "Tools/testsettings.h"
+#include "fitdatabaseprocessor.h"
+#include "livestate.h"
+#include "rawrecorder.h"
+#include "statictrainer.h"
+#include "trainingfiles.h"
+#include "trainingstore.h"
+
+#include <QSignalSpy>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <cmath>
+#include <gtest/gtest.h>
+
+namespace {
+
+const QDateTime evening(QDate(2026, 12, 21), QTime(18, 30));
+
+class MobeatzTrainingStoreTest : public testing::Test {
+  protected:
+    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzTrainingStore")};
+    QTemporaryDir folder, qz, recordings;
+    void SetUp() override {
+        settings.qsettings.clear();
+        settings.activate();
+        QDir(qz.path()).mkdir("fit");
+        RawRecorder::setFolder(recordings.path());
+    }
+    void TearDown() override { RawRecorder::setFolder(QString()); }
+
+    QString exported(const char *name, const QList<SessionLine> &lines) {
+        return writeTraining(qz.filePath(QLatin1String(name)), lines);
+    }
+    int filesOfTrainings() { return QDir(folder.filePath("Trainings")).entryList(QDir::Files).size(); }
+    static QStringList ids(const QVariantList &entries) {
+        QStringList ids;
+        for (const QVariant &entry : entries)
+            ids.append(entry.toMap()["id"].toString());
+        return ids;
+    }
+    /** Trains a while with the live state the app has. */
+    static void trainWith(TrainingStore &store, LiveState &live, bool simulated = false, const QString &recording = QString()) {
+        StaticTrainer trainer(100, 120, 60, 6);
+        trainer.setProperty(LiveState::simulatedProperty, simulated);
+        for (int i = 1; i <= 3; i++) {
+            trainer.setSeconds(i);
+            live.update(&trainer);
+            store.track(live, recording);
+        }
+    }
+};
+
+TEST_F(MobeatzTrainingStoreTest, KeepsAFinishedTrainingWithoutAnyEntry) {
+    {
+        TrainingStore store(folder.path());
+        QSignalSpy finished(&store, &TrainingStore::finished);
+        const QString file = exported("fit/a.fit", trainingLines(evening, 600));
+        const QString id = store.finish(file);
+        ASSERT_EQ(1, finished.size());
+        EXPECT_EQ(id, finished.at(0).at(0).toString());
+        QFile::remove(file); // the copy of Mobeatz is enough
+    }
+    TrainingStore store(folder.path());
+    ASSERT_EQ(1, store.all().size());
+    const TrainingInfo info = store.all().at(0);
+    EXPECT_EQ("Training vom 21. Dezember 2026, 18:30", info.title().toStdString());
+    EXPECT_EQ(600, info.seconds);
+    EXPECT_EQ(100, info.averagePower);
+    EXPECT_EQ(QString(), info.kind);
+    EXPECT_FALSE(info.simulated);
+    EXPECT_EQ(600, store.load(info.id).power.size());
+}
+
+TEST_F(MobeatzTrainingStoreTest, MakesOneTrainingOfSeveralExports) {
+    TrainingStore store(folder.path());
+    QSignalSpy finished(&store, &TrainingStore::finished);
+    const QList<SessionLine> lines = trainingLines(evening, 600);
+    const QString id = store.finish(exported("fit/a.fit", lines.mid(0, 300)));
+    ASSERT_TRUE(store.edit(id, {{"note", "gut"}}));
+    EXPECT_EQ(id, store.finish(exported("fit/b.fit", lines)));
+    EXPECT_EQ(id, store.finish(exported("fit/c.fit", lines.mid(0, 100))));
+
+    ASSERT_EQ(1, store.all().size());
+    EXPECT_EQ(1, finished.size());
+    EXPECT_EQ(1, filesOfTrainings());
+    EXPECT_EQ(600, store.info(id).seconds); // the longest one counts
+    EXPECT_EQ(600, store.load(id).power.size());
+    EXPECT_EQ("gut", store.info(id).note.toStdString());
+}
+
+TEST_F(MobeatzTrainingStoreTest, KeepsNothingWhenNobodyPedaled) {
+    TrainingStore store(folder.path());
+    EXPECT_EQ(QString(), store.finish(exported("fit/a.fit", trainingLines(evening, 60, [](int) {
+                             return TrainingSecond{0, 80, 0, 6};
+                         }))));
+    EXPECT_EQ(QString(), store.finish(qz.filePath("fit/missing.fit")));
+    EXPECT_EQ(0, store.all().size());
+}
+
+TEST_F(MobeatzTrainingStoreTest, TakesEntriesLaterAndKeepsThem) {
+    QString id;
+    {
+        TrainingStore store(folder.path());
+        id = storeTraining(store, evening);
+        ASSERT_TRUE(store.edit(id, {{"name", " Hügel "}, {"kind", "intervall"}, {"tags", "Morgen, müde,, morgen "},
+                                    {"note", "Regen;\nKomma, \"Zitat\""}, {"effort", 7}}));
+        ASSERT_TRUE(store.edit(id, {{"effort", 8}}));
+        EXPECT_FALSE(store.edit(id, {{"kind", "quatsch"}}));
+        EXPECT_FALSE(store.edit(id, {{"effort", 11}}));
+        EXPECT_FALSE(store.edit("unbekannt", {{"effort", 1}}));
+    }
+    TrainingStore store(folder.path());
+    TrainingInfo info = store.info(id);
+    EXPECT_EQ("Hügel", info.title().toStdString());
+    EXPECT_EQ("intervall", info.kind.toStdString());
+    EXPECT_EQ(QStringList({"Morgen", "müde"}), info.tags);
+    EXPECT_EQ("Regen;\nKomma, \"Zitat\"", info.note.toStdString());
+    EXPECT_EQ(8, info.effort);
+
+    ASSERT_TRUE(store.edit(id, {{"name", ""}, {"kind", ""}, {"tags", ""}, {"note", ""}, {"effort", 0}}));
+    info = store.info(id);
+    EXPECT_EQ("Training vom 21. Dezember 2026, 18:30", info.title().toStdString());
+    EXPECT_EQ(QStringList(), info.tags);
+}
+
+TEST_F(MobeatzTrainingStoreTest, FindsByPeriodKindAndTag) {
+    TrainingStore store(folder.path());
+    const QString old = storeTraining(store, evening.addMonths(-3));
+    const QString easy = storeTraining(store, evening.addDays(-1));
+    const QString hard = storeTraining(store, evening);
+    store.edit(old, {{"kind", "intervall"}, {"tags", "Keller"}});
+    store.edit(easy, {{"kind", "locker"}, {"tags", "Keller, Musik"}});
+    store.edit(hard, {{"kind", "intervall"}});
+
+    EXPECT_EQ(QStringList({hard, easy, old}), ids(store.find({})));
+    EXPECT_EQ(QStringList({hard, easy}), ids(store.find({{"from", QDate(2026, 12, 20)}})));
+    EXPECT_EQ(QStringList({easy, old}), ids(store.find({{"to", QDate(2026, 12, 20)}})));
+    EXPECT_EQ(QStringList({hard, old}), ids(store.find({{"kind", "intervall"}})));
+    EXPECT_EQ(QStringList({easy, old}), ids(store.find({{"tag", "keller"}})));
+    EXPECT_EQ(QStringList({old}), ids(store.find({{"kind", "intervall"}, {"tag", "Keller"}, {"to", QDate(2026, 10, 1)}})));
+    EXPECT_EQ(QStringList({"Keller", "Musik"}), store.tags());
+}
+
+TEST_F(MobeatzTrainingStoreTest, MarksSimulatedTrainingsAndHidesThem) {
+    TrainingStore store(folder.path());
+    LiveState live;
+    trainWith(store, live, true);
+    const QString simulated = storeTraining(store, evening);
+    live.clear();
+    trainWith(store, live, false);
+    const QString real = storeTraining(store, evening.addDays(1));
+
+    EXPECT_TRUE(store.info(simulated).simulated);
+    EXPECT_FALSE(store.info(real).simulated);
+    EXPECT_EQ(QStringList({real}), ids(store.find({})));
+    EXPECT_EQ(QStringList({real, simulated}), ids(store.find({{"simulated", true}})));
+}
+
+TEST_F(MobeatzTrainingStoreTest, KeepsTheZonesTheTrainingHad) {
+    settings.qsettings.setValue(HeartZones::maximumKey, 200); // zones from 100, 120, 140, 160, 180
+    settings.qsettings.sync();
+    TrainingStore store(folder.path());
+    LiveState live;
+    trainWith(store, live);
+    const QString id = storeTraining(store, evening); // pulse 120
+    EXPECT_EQ(600, store.load(id).zoneSeconds(2));
+
+    settings.qsettings.setValue(HeartZones::maximumKey, 150);
+    settings.qsettings.sync();
+    EXPECT_EQ(QVector<int>({100, 120, 140, 160, 180}), store.info(id).zoneLimits);
+    EXPECT_EQ(600, store.load(id).zoneSeconds(2));
+    EXPECT_EQ(600, store.details(id)["zoneSeconds"].toList().at(1).toInt());
+}
+
+TEST_F(MobeatzTrainingStoreTest, AppliesCorrectionsWhenReadingAndLeavesTheFile) {
+    TrainingStore store(folder.path());
+    const QString id = storeTraining(store, evening);
+    const QString path = QDir(folder.filePath("Trainings")).entryInfoList(QDir::Files).at(0).filePath();
+    QFile file(path);
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+    const QByteArray before = file.readAll();
+
+    ASSERT_TRUE(store.set(id, {{"power_factor", 0.5}, {"cadence_factor", 0.75}}));
+    const Training training = store.load(id);
+    EXPECT_EQ(50, training.power.at(10));
+    EXPECT_EQ(45, training.cadence.at(10));
+    EXPECT_EQ(120, training.heart.at(10));
+    EXPECT_EQ(50, training.info.averagePower);
+    EXPECT_EQ(50, store.info(id).averagePower);
+    EXPECT_DOUBLE_EQ(50.0 / 120, store.info(id).efficiency());
+    file.seek(0);
+    EXPECT_TRUE(before == file.readAll());
+
+    ASSERT_TRUE(store.set(id, {{"power_factor", 1}}));
+    EXPECT_EQ(100, store.load(id).power.at(10));
+}
+
+TEST_F(MobeatzTrainingStoreTest, RemembersTheRecordingsOfItsOwnTraining) {
+    TrainingStore store(folder.path());
+    LiveState live;
+    trainWith(store, live, false, recordings.filePath("1.mobraw"));
+    live.clear(); // another device after a lost connection
+    trainWith(store, live, false, recordings.filePath("2.mobraw"));
+    const QString first = storeTraining(store, evening);
+    trainWith(store, live, false, recordings.filePath("2.mobraw")); // the recorder has no new file yet
+    trainWith(store, live, false, recordings.filePath("3.mobraw"));
+    const QString second = storeTraining(store, evening.addDays(1));
+    EXPECT_EQ(QStringList({"1.mobraw", "2.mobraw"}), store.info(first).recordings);
+    EXPECT_EQ(QStringList({"3.mobraw"}), store.info(second).recordings);
+}
+
+TEST_F(MobeatzTrainingStoreTest, RemembersTheEvaluationModesOfItsOwnTraining) {
+    QString first, second;
+    {
+        TrainingStore store(folder.path());
+        LiveState live;
+        const auto second_ = [&](int seconds, const QVector<Evaluation::Change> &modes) {
+            StaticTrainer trainer(100, 120, 60, 6);
+            trainer.setSeconds(seconds);
+            live.update(&trainer);
+            store.track(live, QString(), modes);
+        };
+        second_(1, {{0, Evaluation::Automatic}});
+        second_(300, {{0, Evaluation::Automatic}, {290, Evaluation::PowerHalved}});
+        // reconnected, the clock of the new device begins again
+        second_(0, {{0, Evaluation::PowerHalved}});
+        second_(200, {{0, Evaluation::PowerHalved}, {50, Evaluation::BothHalved}});
+        first = storeTraining(store, evening);
+        // still the old training: no new one begins before the clock starts again
+        second_(201, {{0, Evaluation::PowerHalved}, {50, Evaluation::BothHalved}, {201, Evaluation::RawValues}});
+        second_(0, {{0, Evaluation::RawValues}});
+        second_(5, {{0, Evaluation::RawValues}});
+        second = storeTraining(store, evening.addDays(1));
+    }
+    TrainingStore store(folder.path());
+    const QVector<Evaluation::Change> modes = store.info(first).modes;
+    ASSERT_EQ(3, modes.size());
+    EXPECT_EQ(Evaluation::Automatic, modes.at(0).mode);
+    EXPECT_EQ(290, modes.at(1).second);
+    EXPECT_EQ(Evaluation::PowerHalved, modes.at(1).mode);
+    EXPECT_EQ(350, modes.at(2).second);
+    EXPECT_EQ(Evaluation::BothHalved, modes.at(2).mode);
+    ASSERT_EQ(1, store.info(second).modes.size());
+    EXPECT_EQ(Evaluation::RawValues, store.info(second).modes.at(0).mode);
+    EXPECT_EQ(0, store.info(second).modes.at(0).second);
+}
+
+TEST_F(MobeatzTrainingStoreTest, OffersTheTrainingOfACrash) {
+    settings.qsettings.setValue(HeartZones::maximumKey, 200);
+    settings.qsettings.sync();
+    const QList<SessionLine> before = trainingLines(evening.addSecs(-1000), 300), cut = trainingLines(evening, 600);
+    LiveState live;
+    {
+        TrainingStore store(folder.path(), qz.path());
+        EXPECT_TRUE(store.recoverable().isEmpty());
+        trainWith(store, live);
+        store.finish(exported("fit/a.fit", before));
+        live.clear();
+        trainWith(store, live, false, recordings.filePath("1.mobraw"));
+        // the two backups of QZ, the newer one was cut off
+        exported("0QZ-backup-x.fit", cut.mid(0, 540));
+        const QString broken = exported("1QZ-backup-x.fit", cut);
+        QFile(broken).resize(1000);
+        // from the training before, in the folder all the same
+        exported("0QZ-backup-w.fit", before);
+    }
+    settings.qsettings.setValue(HeartZones::maximumKey, 150);
+    settings.qsettings.sync();
+    QString id;
+    {
+        TrainingStore store(folder.path(), qz.path());
+        EXPECT_EQ(540, store.recoverable()["seconds"].toInt());
+        EXPECT_EQ("Training vom 21. Dezember 2026, 18:30", store.recoverable()["title"].toString().toStdString());
+        EXPECT_EQ(1, store.all().size());
+        QSignalSpy finished(&store, &TrainingStore::finished);
+        store.recover();
+        ASSERT_EQ(1, finished.size());
+        id = finished.at(0).at(0).toString();
+        EXPECT_TRUE(store.recoverable().isEmpty());
+        EXPECT_EQ(540, store.load(id).power.size());
+        EXPECT_EQ(QVector<int>({100, 120, 140, 160, 180}), store.info(id).zoneLimits);
+        EXPECT_EQ(QStringList({"1.mobraw"}), store.info(id).recordings);
+    }
+    TrainingStore store(folder.path(), qz.path());
+    EXPECT_TRUE(store.recoverable().isEmpty());
+    EXPECT_EQ(2, store.all().size());
+}
+
+TEST_F(MobeatzTrainingStoreTest, TakesANoAlsoDuringTheNextTraining) {
+    LiveState live;
+    {
+        TrainingStore store(folder.path(), qz.path());
+        trainWith(store, live);
+        exported("0QZ-backup-x.fit", trainingLines(evening, 600));
+    }
+    { // a second crash before the first backup
+        TrainingStore store(folder.path(), qz.path());
+        trainWith(store, live);
+    }
+    {
+        TrainingStore store(folder.path(), qz.path());
+        ASSERT_FALSE(store.recoverable().isEmpty());
+        // trains before the answer
+        live.clear();
+        trainWith(store, live);
+        exported("0QZ-backup-y.fit", trainingLines(evening.addDays(1), 700)); // of the running one
+        store.discardRecoverable();
+        EXPECT_TRUE(store.recoverable().isEmpty());
+        store.finish(exported("fit/a.fit", trainingLines(evening.addDays(1), 700)));
+    }
+    TrainingStore store(folder.path(), qz.path());
+    EXPECT_TRUE(store.recoverable().isEmpty());
+    EXPECT_EQ(1, store.all().size());
+}
+
+TEST_F(MobeatzTrainingStoreTest, OffersTwoCrashesOneAfterTheOther) {
+    LiveState live;
+    for (int day = 0; day < 2; day++) {
+        TrainingStore store(folder.path(), qz.path());
+        trainWith(store, live);
+        exported(day == 0 ? "0QZ-backup-x.fit" : "0QZ-backup-y.fit", trainingLines(evening.addDays(day), 600 + day));
+    }
+    TrainingStore store(folder.path(), qz.path());
+    EXPECT_EQ(600, store.recoverable()["seconds"].toInt());
+    store.recover();
+    EXPECT_EQ(601, store.recoverable()["seconds"].toInt());
+    store.recover();
+    EXPECT_TRUE(store.recoverable().isEmpty());
+    EXPECT_EQ(2, store.all().size());
+}
+
+TEST_F(MobeatzTrainingStoreTest, OffersNothingWhenNoBackupWasWritten) {
+    LiveState live;
+    exported("0QZ-backup-old.fit", trainingLines(evening, 600));
+    QFile old(qz.filePath("0QZ-backup-old.fit"));
+    ASSERT_TRUE(old.open(QIODevice::ReadWrite));
+    ASSERT_TRUE(old.setFileTime(QDateTime::currentDateTime().addDays(-1), QFileDevice::FileModificationTime));
+    old.close();
+    { trainWith(*std::make_unique<TrainingStore>(folder.path(), qz.path()), live); }
+    EXPECT_TRUE(TrainingStore(folder.path(), qz.path()).recoverable().isEmpty());
+}
+
+TEST_F(MobeatzTrainingStoreTest, DeletesTheTrainingAndLeavesTheRecording) {
+    const QList<SessionLine> lines = trainingLines(evening, 600);
+    TrainingStore store(folder.path(), qz.path());
+    LiveState live;
+    QFile recording(recordings.filePath("1.mobraw"));
+    ASSERT_TRUE(recording.open(QIODevice::WriteOnly));
+    trainWith(store, live, false, recording.fileName());
+    exported("0QZ-backup-x.fit", lines);
+    exported("1QZ-backup-y.fit", trainingLines(evening.addDays(1), 100));
+    const QString id = store.finish(exported("fit/a.fit", lines));
+    EXPECT_EQ(1, store.details(id)["recordings"].toInt());
+
+    ASSERT_TRUE(store.remove(id, false));
+    EXPECT_EQ(0, store.all().size());
+    EXPECT_EQ(0, filesOfTrainings());
+    EXPECT_FALSE(QFile::exists(qz.filePath("fit/a.fit")));
+    EXPECT_FALSE(QFile::exists(qz.filePath("0QZ-backup-x.fit")));
+    EXPECT_TRUE(QFile::exists(qz.filePath("1QZ-backup-y.fit")));
+    EXPECT_TRUE(recording.exists());
+    EXPECT_FALSE(store.remove(id, false));
+
+    // QZ exports the same training once more when it quits
+    EXPECT_EQ(QString(), store.finish(exported("fit/b.fit", lines)));
+    EXPECT_EQ(0, store.all().size());
+}
+
+TEST_F(MobeatzTrainingStoreTest, DeletesTheRecordingTooWhenAsked) {
+    TrainingStore store(folder.path(), qz.path());
+    LiveState live;
+    QFile recording(recordings.filePath("1.mobraw"));
+    ASSERT_TRUE(recording.open(QIODevice::WriteOnly));
+    trainWith(store, live, false, recording.fileName());
+    const QString id = storeTraining(store, evening);
+    ASSERT_TRUE(store.remove(id, true));
+    EXPECT_FALSE(recording.exists());
+    EXPECT_EQ(0, store.all().size());
+}
+
+TEST_F(MobeatzTrainingStoreTest, ExtendsAnOlderDatabaseWithoutLoss) {
+    {
+        TrainingStore store(folder.path());
+        store.edit(storeTraining(store, evening), {{"note", "alt"}});
+    }
+    QVector<QStringList> steps = TrainingStore::schema();
+    const int now = steps.size();
+    steps.append(QStringList{"ALTER TABLE trainings ADD COLUMN later TEXT NOT NULL DEFAULT 'x'"});
+    QVector<QStringList> broken = steps;
+    broken.append(QStringList{"ALTER TABLE trainings ADD COLUMN half TEXT", "no sql"});
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase("QSQLITE", "migration");
+        database.setDatabaseName(folder.filePath("mobeatz.sqlite"));
+        ASSERT_TRUE(database.open());
+        ASSERT_TRUE(TrainingStore::migrate(database, steps));
+        EXPECT_FALSE(TrainingStore::migrate(database, broken)); // nothing of it stays
+        QSqlQuery query("SELECT note, later FROM trainings", database);
+        ASSERT_TRUE(query.next());
+        EXPECT_EQ("alt", query.value(0).toString().toStdString());
+        EXPECT_EQ("x", query.value(1).toString().toStdString());
+        EXPECT_FALSE(QSqlQuery(database).exec("SELECT half FROM trainings"));
+        query.exec("PRAGMA user_version");
+        ASSERT_TRUE(query.next());
+        EXPECT_EQ(now + 1, query.value(0).toInt());
+    }
+    QSqlDatabase::removeDatabase("migration");
+    // an older app on the newer database
+    TrainingStore store(folder.path());
+    ASSERT_EQ(1, store.all().size());
+    EXPECT_EQ("alt", store.all().at(0).note.toStdString());
+    EXPECT_NE(QString(), storeTraining(store, evening.addDays(1)));
+}
+
+// The database of QZ from before workout_name and the later columns, in the same folder
+TEST_F(MobeatzTrainingStoreTest, LeavesTheHistoryOfQzUsable) {
+    const QString path = folder.filePath("ddb.sqlite");
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase("QSQLITE", "old");
+        database.setDatabaseName(path);
+        ASSERT_TRUE(database.open());
+        QSqlQuery query(database);
+        ASSERT_TRUE(query.exec("CREATE TABLE workouts (id INTEGER PRIMARY KEY AUTOINCREMENT, file_hash TEXT UNIQUE,"
+                               "file_path TEXT, sport_type INTEGER, start_time DATETIME, end_time DATETIME, total_time INTEGER,"
+                               "total_distance REAL, total_calories INTEGER, avg_heart_rate INTEGER, max_heart_rate INTEGER,"
+                               "avg_cadence INTEGER, max_cadence INTEGER, avg_speed REAL, max_speed REAL, avg_power INTEGER,"
+                               "max_power INTEGER, total_ascent REAL, total_descent REAL, avg_stride_length REAL,"
+                               "total_strides INTEGER, processed_at DATETIME DEFAULT CURRENT_TIMESTAMP)"));
+        ASSERT_TRUE(query.exec("INSERT INTO workouts (file_hash, file_path, total_time) VALUES ('h', 'fit/old.fit', 1234)"));
+    }
+    QSqlDatabase::removeDatabase("old");
+
+    TrainingStore store(folder.path(), folder.path());
+    const QString file = exported("fit/a.fit", trainingLines(evening, 600));
+    ASSERT_NE(QString(), store.finish(file));
+    {
+        FitDatabaseProcessor processor(path);
+        QSignalSpy processed(&processor, &FitDatabaseProcessor::fileProcessed);
+        processor.processFile(file);
+        EXPECT_EQ(1, processed.size());
+    }
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase("QSQLITE", "check");
+        database.setDatabaseName(path);
+        ASSERT_TRUE(database.open());
+        QSqlQuery query("SELECT total_time, workout_name FROM workouts ORDER BY id", database);
+        ASSERT_TRUE(query.next());
+        EXPECT_EQ(1234, query.value(0).toInt());
+        ASSERT_TRUE(query.next());
+        EXPECT_FALSE(query.value(1).toString().isEmpty());
+        EXPECT_FALSE(query.next());
+    }
+    QSqlDatabase::removeDatabase("check");
+    EXPECT_EQ(1, store.all().size());
+}
+
+} // namespace

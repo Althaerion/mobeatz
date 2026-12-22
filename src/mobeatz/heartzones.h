@@ -30,7 +30,9 @@ class HeartZones {
     bool moved() const { return m_moved; }
 
     /** Zone 1 to 5, also below the first limit. 0 without a pulse (0 or NaN). */
-    int zoneOf(double heart) const;
+    int zoneOf(double heart) const { return zoneOf(heart, m_limits); }
+    /** The same with other lower limits, those of a stored training. */
+    static int zoneOf(double heart, const QVector<int> &limits);
     /** German name of the zone, empty for 0. */
     static QString name(int zone);
 
