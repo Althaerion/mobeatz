@@ -13,7 +13,9 @@ QtObject {
         { id: "orbit", name: "Orbit", source: "OrbitView.qml", timeAxis: false },
         { id: "poster", name: "Plakat", source: "PosterView.qml", timeAxis: false },
         { id: "core", name: "Kern", source: "CoreView.qml", timeAxis: false },
-        { id: "ladder", name: "Leiter", source: "LadderView.qml" }
+        { id: "mountains", name: "Gebirge", source: "MountainsView.qml", timeAxis: false },
+        { id: "ladder", name: "Leiter", source: "LadderView.qml" },
+        { id: "map", name: "Karte", source: "MapView.qml" }
     ]
 
     // Views the user has not sorted yet (new in this version) come last

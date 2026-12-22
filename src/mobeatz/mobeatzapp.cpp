@@ -71,6 +71,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
             emit static_cast<LiveMetric *>(metric)->changed(); // offered
         if (!AppFunctions::isOn(QStringLiteral("history")))
             m_live.templateTraining()->clear();
+        m_live.earlier()->update();
     });
     HeartZones::current().applyToQz();
     m_functions.enforce(); // before homeform starts the services
@@ -99,6 +100,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
 
 void MobeatzApp::setTrainings(TrainingStore *trainings) {
     m_trainings = trainings;
+    m_live.earlier()->setStore(trainings);
     QQmlEngine::setObjectOwnership(trainings, QQmlEngine::CppOwnership);
     connect(trainings, &TrainingStore::finished, this, [this](const QString &id) {
         const QString plan = m_live.plan()->trainingId();

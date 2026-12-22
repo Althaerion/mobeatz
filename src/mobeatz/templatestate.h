@@ -41,6 +41,8 @@ class TemplateState : public QObject {
     /** Course of power, heart, cadence or resistance, also beyond the training now. See LiveHistory::series(). */
     Q_INVOKABLE QVariantList series(const QString &metric, double from, double to, int maximumPoints) const;
     Q_INVOKABLE double highest(const QString &metric) const { return m_course.highest(metric); }
+    /** Its average efficiency in W per bpm up to this second, or the whole one after its end. NaN without values. */
+    Q_INVOKABLE double averageEfficiency(int second) const { return m_course.averageEfficiency(second + 1); }
 
     /** W above the template over the last 10 seconds of both. NaN without values or when the template is over. */
     double powerGap(const LiveState &live) const;

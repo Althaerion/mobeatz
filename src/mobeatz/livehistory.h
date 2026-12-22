@@ -5,6 +5,7 @@
 #include <QPointF>
 #include <QString>
 #include <QVector>
+#include <QtNumeric>
 
 /**
  * Course of the running training: one value per second and metric, 4 bytes each (2 hours with
@@ -30,6 +31,11 @@ class LiveHistory {
     double highest(const QString &metric) const;
     /** Mean of the last seconds without the gaps, NaN without values. until: the first second after them, -1 for the end. */
     double average(const QString &metric, int lastSeconds, int until = -1) const;
+    /** Average power by average heart rate before this second, NaN without values. */
+    double averageEfficiency(int until) const {
+        const double heart = average(QStringLiteral("heart"), until, until);
+        return heart > 0 ? average(QStringLiteral("power"), until, until) / heart : qQNaN();
+    }
 
   private:
     QHash<QString, QVector<float>> m_values;
