@@ -2,6 +2,7 @@
 #define MOBEATZ_TRAINING_H
 
 #include "evaluation.h"
+#include "pulseevent.h"
 
 #include <QDateTime>
 #include <QStringList>
@@ -31,6 +32,7 @@ struct TrainingInfo {
     bool simulated = false;
     QString device = QStringLiteral("crosstrainer"); // or "laufband", what was trained on
     QVector<Evaluation::Change> modes; // what the values were corrected with while training, empty is unknown
+    QVector<PulseEvent> pulseControl; // what the control by the pulse did
     QString transferState; // to Health Connect: empty is not transferred, waiting, sent, failed
     QString transferError;
     QString plan;       // the Vorgabe it followed

@@ -110,9 +110,10 @@ class TrainingStore : public QObject {
         QVector<int> zoneLimits;
         QStringList recordings;
         QStringList modes; // "second id"
+        QStringList pulseControl; // PulseEvent::toString()
         bool operator==(const Context &other) const {
             return simulated == other.simulated && zoneLimits == other.zoneLimits &&
-                   recordings == other.recordings && modes == other.modes;
+                   recordings == other.recordings && modes == other.modes && pulseControl == other.pulseControl;
         }
     };
     struct Interrupted {
@@ -138,6 +139,7 @@ class TrainingStore : public QObject {
     QString pathOf(const QString &id) const;
     void endTracking();
     void writeContext();
+    void trackPulseControl(const LiveState &live);
 
     TrainingImport *m_importer;
     TrainingComparison *m_comparison;
@@ -148,6 +150,7 @@ class TrainingStore : public QObject {
     Context m_stored;      // as it is in the table running
     QString m_oldRecording; // belongs to the training before
     QStringList m_earlierModes; // from before a reconnection
+    QStringList m_earlierPulseControl;
     int m_earlierSeconds = 0;
     int m_lastSeconds = 0;
     bool m_over = false; // finished, the clock of the trainer has not started again

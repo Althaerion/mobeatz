@@ -18,6 +18,7 @@ struct RawEvent {
         TrainingStarted = 6, // the statistics were cleared
         Mode = 7,            // new evaluation mode, name in data
         Settings = 8,        // the settings used for decoding changed, JSON in data
+        PulseControl = 9,    // what the control by the pulse did, PulseEvent::toString() in data
     };
 
     Type type = Packet;

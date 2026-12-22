@@ -36,6 +36,15 @@ class TreadmillHeartRateTestAccess {
     static void feed(ypooelliptical &device, const QByteArray &packet) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2ACE), packet);
     }
+    /** As in a replay: connected without a phone's Bluetooth. The test calls update() instead of the timer. */
+    static void connectWithoutBluetooth(ypooelliptical &device) {
+        device.rawRecorder.setReplaying();
+        device.refresh->stop();
+        device.initRequest = false;
+        device.initDone = true;
+        device.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(), QStringLiteral("MX"), 0);
+    }
+    static void update(ypooelliptical &device) { device.update(); }
     static void setControlPoint(ypooelliptical &device, QLowEnergyService *service) {
         device.gattFTMSService = service;
         device.gattFTMSWriteCharControlPointId = service->characteristics().constFirst();

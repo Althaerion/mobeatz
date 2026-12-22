@@ -1,0 +1,95 @@
+#ifndef MOBEATZ_PULSETRAINING_H
+#define MOBEATZ_PULSETRAINING_H
+
+#include "Tools/testsettings.h"
+#include "heartzones.h"
+#include "livestate.h"
+#include "pulsecontrol.h"
+#include "statictrainer.h"
+
+#include <gtest/gtest.h>
+
+/** A trainer that takes levels and reports them, with a person whose pulse and cadence the test sets. */
+class PulseTrainer : public StaticTrainer {
+  public:
+    explicit PulseTrainer(double level = 6) : StaticTrainer(100, 100, 60, level) {}
+    int delay = 1;     // seconds until it reports a commanded level
+    bool obeys = true; // else it never does
+    QList<int> asked;
+
+    void changeResistance(resistance_t level) override {
+        elliptical::changeResistance(level);
+        asked.append(level);
+        if (obeys && level != currentResistance().value()) // a driver sends only another level
+            coming.append({clock + delay, level});
+    }
+    resistance_t maxResistance() override { return 30; }
+    void press(double level) { Resistance.setValue(level); }
+    void setCadence(double cadence) { Cadence.setValue(cadence); }
+    void second() {
+        clock++;
+        while (!coming.isEmpty() && coming.first().first <= clock)
+            press(coming.takeFirst().second);
+        if (!isPaused())
+            setSeconds(++seconds);
+    }
+    int seconds = 0;
+    int clock = 0;
+
+  private:
+    QList<QPair<int, int>> coming;
+};
+
+/** The control by the pulse with its own clock. */
+class PulseTraining : public testing::Test {
+  protected:
+    using Control = PulseControl;
+    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzPulseControl")};
+    PulseTrainer trainer;
+    ResistanceControl resistance;
+    LiveState live;
+    PulseControl control;
+    qint64 now = 0;
+
+    PulseTraining() {
+        settings.qsettings.clear();
+        settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
+        settings.qsettings.setValue(HeartZones::maximumKey, 180);
+        settings.qsettings.sync();
+        settings.activate();
+        control.connectTo(&resistance);
+        control.setTarget(130);
+        control.setMaximumLevel(10);
+    }
+    void tick(bluetoothdevice *device = nullptr) {
+        if (!device)
+            device = &trainer;
+        resistance.update(device, now);
+        live.update(device);
+        control.update(live, device, now);
+    }
+    /** Seconds with about this pulse. 0: nothing comes. */
+    void run(int seconds, double heart) {
+        for (int i = 0; i < seconds; i++) {
+            trainer.second();
+            if (heart > 0)
+                trainer.setHeart(heart + trainer.clock % 2); // a heart is never quite even
+            now += 1000;
+            tick();
+        }
+    }
+    void begin(double heart = 110) {
+        run(2, heart);
+        ASSERT_TRUE(control.start()) << qPrintable(control.refusal());
+        sent();
+    }
+    /** The levels that went to the trainer since the last call, without the one it already had. */
+    QList<int> sent() {
+        QList<int> all;
+        std::swap(all, trainer.asked);
+        return all;
+    }
+    PulseEvent::Kind last() const { return control.events().isEmpty() ? PulseEvent::Unknown : control.events().constLast().kind; }
+};
+
+#endif // MOBEATZ_PULSETRAINING_H

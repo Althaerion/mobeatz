@@ -151,6 +151,9 @@ const QVector<AppFunction> &AppFunctions::table() {
           {Q::treadmill_pid_heart_min, 0},
           {Q::treadmill_pid_heart_max, 0},
           {Q::trainprogram_random, false}}},
+        // PulseControl asks isOn()
+        {"pulseControl", extras, "Pulsregelung", "Hält den Puls über den Widerstand. Noch ungeprüft", false, false, {},
+         {}, {}, {}, {}},
         {"history", extras, "Historie", "Gespeicherte Trainings ansehen und vergleichen", true, false, {"history"}, {},
          {"Workout History Charts"},
          {},

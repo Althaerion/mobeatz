@@ -132,6 +132,14 @@ Rectangle {
                         }).join(", ")
                     }
                     Note {
+                        objectName: "pulseControlText"
+                        width: parent.width
+                        visible: (page.shown.pulseControl || []).length > 0
+                        text: "Pulsregelung:\n" + (page.shown.pulseControl || []).map(function (event) {
+                            return Texts.duration(event.second) + " " + event.text
+                        }).join("\n")
+                    }
+                    Note {
                         width: parent.width
                         visible: page.shown.simulated === true
                         text: "Simuliertes Training. Es zählt in keiner Statistik."

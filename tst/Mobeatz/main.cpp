@@ -3,13 +3,26 @@
 #include <QApplication>
 #include <QFont>
 #include <QTimer>
+#include <csignal>
+#include <execinfo.h>
 #include <gtest/gtest.h>
+#include <unistd.h>
+
+// A crash shows in the log where it happened
+static void showCrash(int number) {
+    void *calls[60];
+    backtrace_symbols_fd(calls, backtrace(calls, 60), STDERR_FILENO);
+    signal(number, SIG_DFL);
+    raise(number);
+}
 
 // mobeatz-tests [Google Test options]
 // mobeatz-tests --shot <page.qml or qrc:/...> <name>   screenshots of one page without a test
 int main(int argc, char *argv[]) {
     qputenv("QT_SCALE_FACTOR", QByteArray::number(Screenshot::pixelRatio));
 
+    signal(SIGSEGV, showCrash);
+    signal(SIGABRT, showCrash);
     ::testing::InitGoogleTest(&argc, argv);
     QApplication app(argc, argv);
     // The font of Android
