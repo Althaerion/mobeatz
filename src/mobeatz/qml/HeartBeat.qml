@@ -10,21 +10,34 @@ Item {
 
     property real phase: 1
     readonly property bool beating: active && visible && heart > 0
-    onBeatingChanged: beating ? next() : stroke.stop()
+    onBeatingChanged: {
+        if (beating) {
+            next()
+        } else {
+            stroke.stop()
+            rest.stop()
+            phase = 1
+        }
+    }
     Component.onCompleted: if (beating) next()
 
     // One beat at a time: each takes the pulse of its start
     function next() {
-        stroke.duration = 60000 / heart
+        stroke.duration = 60000 / heart * stroke.to
+        rest.interval = 60000 / heart * (1 - stroke.to)
         stroke.restart()
     }
 
+    // Only the strokes are animated. In the rest between them nothing has to be drawn
     NumberAnimation {
         id: stroke
         target: heartBeat
         property: "phase"
-        from: 0; to: 1
-        onFinished: if (beating) next()
-        onStopped: if (!beating) phase = 1
+        from: 0; to: 0.45
+        onFinished: if (beating) rest.start()
+    }
+    Timer {
+        id: rest
+        onTriggered: heartBeat.next()
     }
 }
