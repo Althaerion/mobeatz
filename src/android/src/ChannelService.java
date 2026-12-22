@@ -355,7 +355,7 @@ public class ChannelService extends Service {
                         @Override
                         public void onResistanceChangeRequested(int resistance) {
                             QLog.d(TAG, "ChannelService: ANT+ Resistance change requested: " + resistance);
-                            Intent intent = new Intent("org.cagnulen.qdomyoszwift.ANT_RESISTANCE_CHANGE");
+                            Intent intent = new Intent("app.mobeatz.ANT_RESISTANCE_CHANGE");
                             intent.putExtra("resistance", resistance);
                             try { nativeSetResistance(resistance); } catch (UnsatisfiedLinkError ignored) {}
                             sendBroadcast(intent);
@@ -364,7 +364,7 @@ public class ChannelService extends Service {
                         @Override
                         public void onPowerChangeRequested(int power) {
                             QLog.d(TAG, "ChannelService: ANT+ Power change requested: " + power + "W");
-                            Intent intent = new Intent("org.cagnulen.qdomyoszwift.ANT_POWER_CHANGE");
+                            Intent intent = new Intent("app.mobeatz.ANT_POWER_CHANGE");
                             intent.putExtra("power", power);
                             try { nativeSetPower(power); } catch (UnsatisfiedLinkError ignored) {}
                             sendBroadcast(intent);
@@ -373,7 +373,7 @@ public class ChannelService extends Service {
                         @Override
                         public void onInclinationChangeRequested(double inclination) {
                             QLog.d(TAG, "ChannelService: ANT+ Inclination change requested: " + inclination + "%");
-                            Intent intent = new Intent("org.cagnulen.qdomyoszwift.ANT_INCLINATION_CHANGE");
+                            Intent intent = new Intent("app.mobeatz.ANT_INCLINATION_CHANGE");
                             intent.putExtra("inclination", inclination);
                             try { nativeSetInclination(inclination); } catch (UnsatisfiedLinkError ignored) {}
                             sendBroadcast(intent);
