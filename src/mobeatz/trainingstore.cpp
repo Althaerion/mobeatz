@@ -454,6 +454,7 @@ QVariantMap TrainingStore::details(const QString &id) const {
             QVariantMap{{QStringLiteral("second"), event.second}, {QStringLiteral("text"), event.text()}});
     details[QStringLiteral("pulseControl")] = pulseControl;
 
+    details[QStringLiteral("curve")] = PulsePower(training).toVariant();
     const int step = qMax(1, (training.power.size() + coursePoints - 1) / coursePoints);
     details[QStringLiteral("power")] = Training::condensed(training.power, step, true);
     details[QStringLiteral("heart")] = Training::condensed(training.heart, step, true);

@@ -311,6 +311,7 @@ Rectangle {
                         Note { anchors.horizontalCenter: parent.horizontalCenter; text: Texts.duration(Math.round((page.shown.seconds || 0) / 2)); font.pixelSize: 13 }
                         Note { anchors.right: parent.right; text: Texts.duration(page.shown.seconds || 0); font.pixelSize: 13 }
                     }
+                    PulsePowerPanel { objectName: "curvePanel"; width: parent.width; curve: page.shown.curve || ({}) }
                 }
 
                 FrameButton {

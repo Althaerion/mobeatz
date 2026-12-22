@@ -98,6 +98,29 @@ TEST(MobeatzTrainingFiguresTest, ComesBackFromItsText) {
     EXPECT_NEAR(figures.powerAt(140), again.powerAt(140), 0.01);
 }
 
+TEST(MobeatzTrainingFiguresTest, KeepsWhatThePulsePowerCurveTells) {
+    // 120 W, 180 W and so on, 125 and 143 bpm at the same time, 5 bpm more in the second half
+    Training training;
+    training.power = course(2700, [](int s) { return s / 240 % 2 ? 180 : 120; });
+    training.heart = course(2700, [](int s) { return (s / 240 % 2 ? 143 : 125) + (s < 1500 ? 0 : 5); });
+    TrainingFigures figures = TrainingFigures::of(training);
+    const PulsePower curve(training);
+    EXPECT_GT(figures.efficiencyDrop, 2);
+    EXPECT_DOUBLE_EQ(curve.drop(), figures.efficiencyDrop);
+    EXPECT_NEAR(curve.byPower().at(180), figures.pulseByPower.at(180), 1e-9);
+    ASSERT_FALSE(std::isnan(figures.pulseByPower.at(180)));
+
+    figures = TrainingFigures::fromString(figures.toString());
+    EXPECT_NEAR(curve.drop(), figures.efficiencyDrop, 1e-9);
+    EXPECT_NEAR(curve.byPower().at(180), figures.pulseByPower.at(180), 0.02);
+    // Twice as many watts: the efficiency drops by as much, the pulse belongs to another power
+    const double before = figures.pulseByPower.at(180);
+    figures.scale(2);
+    EXPECT_NEAR(curve.drop(), figures.efficiencyDrop, 1e-9);
+    EXPECT_NEAR(before, figures.pulseByPower.at(360), 0.5);
+    EXPECT_TRUE(std::isnan(figures.pulseByPower.at(180)));
+}
+
 TEST(MobeatzTrainingFiguresTest, SmoothsOverTheLastSeconds) {
     const QVector<double> smooth = TrainingFigures::smoothed({100, 200, missing, 300, 600}, 3);
     EXPECT_EQ(100, smooth[0]);

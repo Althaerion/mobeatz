@@ -64,6 +64,9 @@ TrainingFigures TrainingFigures::of(const Training &training) {
         pulse.seconds++;
         pulse.watts += minute.average();
     }
+    const PulsePower curve(training);
+    figures.efficiencyDrop = curve.drop();
+    figures.pulseByPower = curve.byPower();
     return figures;
 }
 
@@ -91,6 +94,7 @@ void TrainingFigures::scale(double powerFactor) {
     best20 *= powerFactor;
     for (Pulse &pulse : pulses)
         pulse.watts *= powerFactor;
+    pulseByPower.factor *= powerFactor;
 }
 
 QString TrainingFigures::toString() const {
@@ -108,6 +112,14 @@ QString TrainingFigures::toString() const {
         all.append(qRound(pulse->watts));
     }
     json[QStringLiteral("pulses")] = all;
+    put(json, "drop", efficiencyDrop);
+    QJsonArray powers; // W, seconds, beats, W ...
+    for (auto pulse = pulseByPower.pulses.cbegin(); pulse != pulseByPower.pulses.cend(); ++pulse) {
+        powers.append(pulse.key());
+        powers.append(pulse->seconds);
+        powers.append(qRound(pulse->beats));
+    }
+    json[QStringLiteral("powers")] = powers;
     return QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact));
 }
 
@@ -122,6 +134,10 @@ TrainingFigures TrainingFigures::fromString(const QString &text) {
     const QJsonArray all = json[QStringLiteral("pulses")].toArray();
     for (int i = 0; i + 2 < all.size(); i += 3)
         figures.pulses[all.at(i).toInt()] = {all.at(i + 1).toInt(), all.at(i + 2).toDouble()};
+    figures.efficiencyDrop = json[QStringLiteral("drop")].toDouble(missing);
+    const QJsonArray powers = json[QStringLiteral("powers")].toArray();
+    for (int i = 0; i + 2 < powers.size(); i += 3)
+        figures.pulseByPower.pulses[powers.at(i).toInt()] = {powers.at(i + 1).toInt(), powers.at(i + 2).toDouble()};
     return figures;
 }
 

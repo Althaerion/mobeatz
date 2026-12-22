@@ -620,3 +620,15 @@ TEST_F(MobeatzTrainingStoreTest, LeavesTheHistoryOfQzUsable) {
 }
 
 } // namespace
+
+TEST_F(MobeatzTrainingStoreTest, HasTheCurveOfEveryTrainingWithPulseAndPower) {
+    TrainingStore store(folder.path());
+    const QDateTime start(QDate(2026, 11, 1), QTime(18, 0));
+    const QString id = storeTraining(store, start, 1800, [](int) { return TrainingSecond{100, 120, 60, 6}; });
+    store.set(id, {{"simulated", 1}, {"power_factor", 1.5}});
+    const QVariantMap curve = store.details(id)["curve"].toMap();
+    EXPECT_NEAR(120, curve["pulseAtPower"].toDouble(), 0.01); // 150 W with the correction
+    EXPECT_NEAR(0, curve["drop"].toDouble(), 0.01);
+    const QString without = storeTraining(store, start.addDays(1), 1800, [](int) { return TrainingSecond{100, 0, 60, 6}; });
+    EXPECT_TRUE(store.details(without)["curve"].toMap().isEmpty());
+}

@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_TRAININGFIGURES_H
 #define MOBEATZ_TRAININGFIGURES_H
 
+#include "pulsepower.h"
 #include "training.h"
 
 #include <QMap>
@@ -11,7 +12,7 @@
  */
 struct TrainingFigures {
     /** Raise it when of() computes something else, the stored ones are then computed again. */
-    static constexpr int version = 1;
+    static constexpr int version = 2;
     static constexpr int warmingUp = 300; // seconds, the pulse is still climbing, whatever the power
 
     QVector<int> zoneSeconds = QVector<int>(5); // zone 1 to 5, with the limits the training was stored with
@@ -24,6 +25,10 @@ struct TrainingFigures {
     };
     /** By bpm: the seconds after warming up, with the average power of the minute that led to this pulse. */
     QMap<int, Pulse> pulses;
+
+    /** Of the Puls-Leistungs-Kurve, see PulsePower. The drop in percent, no correction changes it. */
+    double efficiencyDrop = std::numeric_limits<double>::quiet_NaN();
+    PulseByPower pulseByPower;
 
     static TrainingFigures of(const Training &training);
 

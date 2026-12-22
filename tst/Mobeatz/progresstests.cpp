@@ -130,3 +130,22 @@ TEST(MobeatzProgressTest, KeepsStandardtestsOfOtherConditionsApart) {
     corrected.info.powerFactor = 0.5;
     EXPECT_FALSE(comparable(test, corrected));
 }
+
+TEST(MobeatzProgressTest, CallsLessBetterWhereItIs) {
+    const Trend pulse = Progress::trend(points({150, 147, 144, 141}), {true});
+    EXPECT_EQ(Trend::Better, pulse.state);
+    EXPECT_EQ("Puls bei 150 Watt −6 % in 4 Wochen", statement("Puls bei 150 Watt", pulse).toStdString());
+    EXPECT_EQ(Trend::Worse, Progress::trend(points({141, 144, 147, 150}), {true}).state);
+}
+
+TEST(MobeatzProgressTest, SaysTheChangeOfAPercentageInPoints) {
+    // Around 0 a change in percent of the value says nothing
+    const Scale points{true, QStringLiteral("Prozentpunkte")};
+    const auto said = [&](const QVector<double> &values) {
+        return statement("Effizienzabfall", Progress::trend(::points(values), points)).toStdString();
+    };
+    EXPECT_EQ("Effizienzabfall −6 Prozentpunkte in 4 Wochen", said({5, 3, 1, -1}));
+    EXPECT_EQ("Effizienzabfall +6 Prozentpunkte in 4 Wochen", said({-1, 1, 3, 5}));
+    EXPECT_EQ("Effizienzabfall etwa gleich in 4 Wochen", said({0.1, 0.5, 0.9, 1.3})); // 1.2 points
+    EXPECT_EQ("Effizienzabfall etwa gleich in 4 Wochen", said({0, 0, 0, 0}));
+}

@@ -22,11 +22,18 @@ Item {
         { name: "Höchster Puls", unit: "bpm", key: "highestHeart" },
         { name: "Effizienz", unit: "W je bpm", key: "efficiency", decimals: 2 },
         { name: "Leistung bei Puls " + compared.pulse, unit: "W", key: "powerAtPulse" },
+        { name: "Puls bei 150 Watt", unit: "bpm", text: function (t) { return Texts.number(t.curve.pulseAtPower) } },
+        { name: "Effizienzabfall", unit: "% in der zweiten Hälfte", text: function (t) { return Texts.signed(t.curve.drop) } },
+        { name: "Pulsverzögerung", unit: "Sekunden", text: function (t) { return Texts.number(t.curve.delay) } },
         { name: "Widerstand", unit: "im Schnitt", key: "averageResistance", decimals: 1 },
         { name: "Tritte", unit: "UPM im Schnitt", key: "averageCadence" }
     ].concat([1, 2, 3, 4, 5].map(function (zone) {
         return { name: "Zone " + zone, unit: Texts.zoneNames[zone - 1], text: function (t) { return Texts.duration(t.zoneSeconds[zone - 1]) } }
     }))
+
+    readonly property var curves: trainings.map(function (training) { return training.curve })
+    readonly property var withoutBand: curves.map(function (curve, i) { return (curve.band || []).length ? "" : "ABCD".charAt(i) })
+                                             .filter(function (letter) { return letter !== "" })
 
     function refresh() { if (comparison) candidates = comparison.candidates(chosen) }
     function toggle(id) {
@@ -209,6 +216,31 @@ Item {
                     }
                 }
                 Note { width: parent.width; text: "Leistung und Effizienz sind über 30 Sekunden gemittelt. Die Effizienz beginnt nach 5 Minuten, davor steigt der Puls erst an." }
+                Text {
+                    topPadding: 6
+                    text: "Puls-Leistungs-Kurven"
+                    color: Style.text
+                    font { family: Style.boldFont; bold: true; pixelSize: 17 }
+                }
+                PulsePowerChart {
+                    objectName: "bandsChart"
+                    width: Math.min(parent.width, 700)
+                    series: true
+                    curves: panel.curves
+                }
+                Note {
+                    objectName: "withoutBand"
+                    width: parent.width
+                    visible: panel.withoutBand.length > 0
+                    text: "Ohne Band: " + panel.withoutBand.join(", ") + ". Dafür fehlen Puls oder Leistung nach dem Aufwärmen."
+                    color: Style.accent
+                }
+                Note {
+                    width: parent.width
+                    visible: panel.withoutBand.length < panel.trainings.length
+                    text: "Welcher Puls gehörte zu welcher Leistung? Ein tieferes Band heißt: gleiche Leistung mit weniger Puls. "
+                          + "In der Fläche liegen 8 von 10 Sekunden, die Linie ist die Mitte."
+                }
 
                 Column {
                     id: table

@@ -4,6 +4,8 @@
 #include "trainingstore.h"
 
 #include <QSignalSpy>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QTest>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -124,6 +126,66 @@ TEST_F(MobeatzTrainingComparisonTest, FindsTheTrendOfComparableTrainings) {
     EXPECT_EQ(1, found["groups"].toList().size()); // one training alone has nothing to be compared with
 }
 
+TEST_F(MobeatzTrainingComparisonTest, FollowsThePulseAtAPowerAndTheDropOfTheEfficiency) {
+    // Half of the time 140 W, half 160 W. The pulse is lower from training to training: 137, 134, 131, 128 bpm on
+    // average, and rises by 8, 6, 4 and 2 bpm in the second half
+    const auto add = [&](int daysAgo, double heart, double climb) {
+        const QString id = storeTraining(*store, now.addDays(-daysAgo).addSecs(-7200), 2700, [=](int s) {
+            return TrainingSecond{s / 150 % 2 ? 160.0 : 140.0, heart + (s >= 1500 ? climb : 0), 60, 6};
+        });
+        store->edit(id, {{"kind", "grundlage"}});
+        return id;
+    };
+    add(31, 133, 8);
+    add(21, 131, 6);
+    const QString wrong = add(11, 129, 4);
+    add(1, 127, 2);
+    const QString excluded = add(8, 180, 0), simulated = add(9, 180, 0);
+    store->exclude(excluded, true);
+    store->set(simulated, {{"simulated", 1}});
+    compute();
+    EXPECT_EQ("Puls bei 150 Watt −7 % in 4 Wochen", text(trends(), "pulseAtPower"));
+    EXPECT_EQ(1, trends()["pulseAtPower"].toMap()["change"].toInt());
+    // 1 - 133 / 141 is 5.7 %, 1 - 127 / 129 is 1.6 %
+    EXPECT_EQ("Effizienzabfall −4 Prozentpunkte in 4 Wochen", text(trends(), "efficiencyDrop"));
+    EXPECT_EQ(4, trends()["efficiencyDrop"].toMap()["points"].toList().size());
+
+    // With half the watts it does not reach 150 any more, its drop stays
+    ASSERT_TRUE(store->correct(wrong, 0.5, 1));
+    EXPECT_EQ("Puls bei 150 Watt: noch zu wenige vergleichbare Trainings, 3 von mindestens 4", text(trends(), "pulseAtPower"));
+    EXPECT_EQ("Effizienzabfall −4 Prozentpunkte in 4 Wochen", text(trends(), "efficiencyDrop"));
+}
+
+TEST_F(MobeatzTrainingComparisonTest, ComputesWhatBuild41HasNotComputed) {
+    const QString id = storeTraining(*store, now.addDays(-1), 2700, [](int s) {
+        return TrainingSecond{s / 150 % 2 ? 160.0 : 140.0, 140, 60, 6};
+    });
+    store->edit(id, {{"kind", "grundlage"}, {"note", "gut"}});
+    store->correct(id, 1.01, 1);
+    store.reset();
+    {
+        // As build 41 leaves it: five steps, figures of version 1 without the new ones
+        QSqlDatabase old = QSqlDatabase::addDatabase("QSQLITE", "build41");
+        old.setDatabaseName(folder.filePath("mobeatz.sqlite"));
+        ASSERT_TRUE(old.open());
+        QSqlQuery query(old);
+        ASSERT_TRUE(query.exec("PRAGMA user_version") && query.next());
+        ASSERT_EQ(5, query.value(0).toInt());
+        query.finish();
+        ASSERT_TRUE(query.exec(QString("INSERT OR REPLACE INTO figures VALUES ('%1', 1, 2700, "
+                                       "'{\"best20\":150,\"pulses\":[140,2400,360000],\"zones\":[0,0,2700,0,0]}')").arg(id)));
+    }
+    QSqlDatabase::removeDatabase("build41");
+    start();
+    EXPECT_EQ("gut", store->info(id).note.toStdString());
+    EXPECT_DOUBLE_EQ(1.01, store->info(id).powerFactor);
+    EXPECT_FALSE(store->figures().contains(id));
+    compute();
+    ASSERT_TRUE(store->figures().contains(id));
+    EXPECT_NEAR(140, store->figures()[id].pulseByPower.at(150), 0.01);
+    EXPECT_NEAR(0, store->figures()[id].efficiencyDrop, 2);
+}
+
 TEST_F(MobeatzTrainingComparisonTest, HintsAtTooFewTrainings) {
     add(21, 120);
     add(11, 124);
@@ -230,6 +292,12 @@ TEST_F(MobeatzTrainingComparisonTest, LaysTrainingsOverEachOther) {
     EXPECT_DOUBLE_EQ(1.6, b["efficiency"].toDouble());
     EXPECT_DOUBLE_EQ(200, b["powerAtPulse"].toDouble());
     EXPECT_EQ(1500, b["zoneSeconds"].toList().at(1).toInt());
+
+    // The bands of their curves, with the correction
+    const QVariantMap curve = b["curve"].toMap();
+    ASSERT_EQ(1, curve["band"].toList().size());
+    EXPECT_DOUBLE_EQ(200, curve["band"].toList().at(0).toMap()["watts"].toDouble());
+    EXPECT_DOUBLE_EQ(125, curve["band"].toList().at(0).toMap()["middle"].toDouble());
 
     // A correction while they are shown
     store->correct(shorter, 1, 1);

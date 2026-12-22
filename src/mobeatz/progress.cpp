@@ -7,7 +7,7 @@
 
 namespace {
 
-constexpr double smallestChange = 2; // percent, less is nothing one could feel
+constexpr double smallestChange = 2; // percent or points, less is nothing one could feel
 
 // Student's t for a slope that chance alone gives in one of ten cases, by degrees of freedom (trainings - 2)
 double rareSlope(int freedom) {
@@ -50,8 +50,9 @@ QVector<Progress::Group> Progress::groups(const QVector<Entry> &entries) {
     return groups;
 }
 
-Progress::Trend Progress::trend(const QVector<Point> &points) {
+Progress::Trend Progress::trend(const QVector<Point> &points, const Scale &scale) {
     Trend trend;
+    trend.scale = scale;
     QVector<double> x, y;
     double meanX = 0, meanY = 0;
     for (const Point &point : points) {
@@ -88,10 +89,10 @@ Progress::Trend Progress::trend(const QVector<Point> &points) {
     trend.after = meanY + slope * (*ends.second - meanX);
     const int freedom = trend.count - 2;
     const double error = std::sqrt(scatter / freedom / xx);
-    if (qAbs(trend.percent()) < smallestChange || qAbs(slope) <= rareSlope(freedom) * error)
+    if (qAbs(trend.change()) < smallestChange || qAbs(slope) <= rareSlope(freedom) * error)
         trend.state = Trend::Same;
     else
-        trend.state = slope > 0 ? Trend::Better : Trend::Worse;
+        trend.state = (slope > 0) != scale.lessIsBetter ? Trend::Better : Trend::Worse;
     return trend;
 }
 
@@ -106,7 +107,8 @@ QString Progress::statement(const QString &name, const Trend &trend) {
                                          : QStringLiteral("%1 Wochen").arg(qRound(trend.days / 7));
     if (trend.state == Trend::Same)
         return QStringLiteral("%1 etwa gleich in %2").arg(name, time);
-    const double percent = trend.percent();
-    return QStringLiteral("%1 %2%3 % in %4")
-        .arg(name, percent > 0 ? QStringLiteral("+") : QStringLiteral("−"), QString::number(qRound(qAbs(percent))), time);
+    const double change = trend.change();
+    return QStringLiteral("%1 %2%3 %4 in %5")
+        .arg(name, change > 0 ? QStringLiteral("+") : QStringLiteral("−"), QString::number(qRound(qAbs(change))),
+             trend.scale.unit.isEmpty() ? QStringLiteral("%") : trend.scale.unit, time);
 }
