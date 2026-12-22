@@ -28,6 +28,7 @@ struct TrainingInfo {
     double cadenceFactor = 1;
     bool excluded = false; // from comparisons and trends
     bool simulated = false;
+    QString device = QStringLiteral("crosstrainer"); // or "laufband", what was trained on
     QVector<Evaluation::Change> modes; // what the values were corrected with while training, empty is unknown
     QString transferState; // to Health Connect: empty is not transferred, else what ticket 06 defines
     QString transferError;
@@ -37,6 +38,7 @@ struct TrainingInfo {
 
     /** The own name, else one with the date. */
     QString title() const;
+    bool corrected() const { return powerFactor != 1 || cadenceFactor != 1; }
     /** W per bpm over the whole training, NaN without power or pulse. */
     double efficiency() const { return averagePower / averageHeart; }
 
