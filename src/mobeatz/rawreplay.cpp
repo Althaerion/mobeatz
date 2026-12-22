@@ -35,6 +35,9 @@ RawReplay::RawReplay(const RawRecording &recording, Settings settings, QObject *
         device->deviceDiscovered(trainer);
     }
 
+    if (m_device)
+        m_device->evaluation.setMode(Evaluation::fromId(recording.header[QStringLiteral("mode")].toString()));
+
     m_timer.setSingleShot(true);
     m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &RawReplay::applyDue);
@@ -90,8 +93,10 @@ void RawReplay::applyNext() {
     case RawEvent::Settings:
         applySettings(QJsonDocument::fromJson(event.data).object());
         break;
-    case RawEvent::Command: // what the trainer did with it is in its packets
     case RawEvent::Mode:
+        m_device->evaluation.setMode(Evaluation::fromId(QString::fromUtf8(event.data)));
+        break;
+    case RawEvent::Command: // what the trainer did with it is in its packets
         break;
     }
 }

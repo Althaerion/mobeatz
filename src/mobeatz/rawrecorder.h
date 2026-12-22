@@ -37,7 +37,7 @@ class RawRecorder {
     QString file() const;
     /** Whether a recorder still writes to this file. */
     static bool isWriting(const QString &file);
-    /** The evaluation mode now in use. A change during the recording becomes an event. */
+    /** The evaluation mode now in use, called by Evaluation::setMode(). A change during the recording becomes an event. */
     void setMode(const QString &mode);
 
     /** Blocks until everything handed over so far is in the files. */

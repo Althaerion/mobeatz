@@ -41,6 +41,7 @@ Item {
             active: shell.training && !shell.classic
             sourceComponent: LiveFrame {
                 live: shell.live
+                evaluation: shell.app.evaluation
                 reducedMotion: shell.app.reducedMotion
                 insetLeft: shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: shell.insetBottom
