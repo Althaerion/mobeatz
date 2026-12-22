@@ -45,6 +45,8 @@
         <file>qml/PosterView.qml</file>
         <file>qml/PulseControlBar.qml</file>
         <file>qml/PulseControlPage.qml</file>
+        <file>qml/PulsePowerChart.qml</file>
+        <file>qml/PulsePowerPanel.qml</file>
         <file>qml/Question.qml</file>
         <file>qml/SettingsPage.qml</file>
         <file>qml/StandardTestPage.qml</file>

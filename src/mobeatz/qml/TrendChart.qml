@@ -10,13 +10,15 @@ Rectangle {
     property var trend: ({}) // of TrainingComparison.trends()
     property string unit
     property int decimals: 0
+    property string note // below the statement
+    property bool aroundZero: false // a percentage, 10 % of it would be nothing
     property string since // the left end of the time axis
 
     readonly property var points: trend.points || []
     readonly property var values: points.map(function (point) { return point.value })
     readonly property real middle: (Math.max.apply(null, values) + Math.min.apply(null, values)) / 2
-    // At least 10 % up and down, else a small difference looks like a big one
-    readonly property real range: Math.max(middle * 0.1, 1.15 * (Math.max.apply(null, values) - middle))
+    // At least 10 % (or 5 points) up and down, else a small difference looks like a big one
+    readonly property real range: Math.max(aroundZero ? 5 : middle * 0.1, 1.15 * (Math.max.apply(null, values) - middle))
 
     function yOf(value) { return plot.height * (0.5 - (value - middle) / range / 2) }
 
@@ -45,6 +47,15 @@ Rectangle {
                                         + Texts.number(chart.trend.after, chart.decimals) + " " + chart.unit
                                       : "Zuletzt " + Texts.number(chart.values[0], chart.decimals) + " " + chart.unit
             color: Style.dimText
+            font { family: Style.textFont; pixelSize: 15 }
+        }
+        Text {
+            objectName: "trendNote"
+            visible: text !== ""
+            width: parent.width
+            text: chart.note
+            color: Style.dimText
+            wrapMode: Text.WordWrap
             font { family: Style.textFont; pixelSize: 15 }
         }
         Item {
