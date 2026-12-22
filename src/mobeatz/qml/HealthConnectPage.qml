@@ -65,6 +65,28 @@ MobeatzPage {
                     fill: Style.accent; ink: Style.ink
                     onClicked: page.health.requestPermissions()
                 }
+                Heading {
+                    topPadding: 8
+                    visible: bodyText.visible
+                    text: "Gewicht und Größe"
+                }
+                Note {
+                    id: bodyText
+                    objectName: "bodyText"
+                    readonly property var lost: page.health ? page.health.bodyMissing : []
+                    visible: page.status === "ready" || page.status === "missing"
+                    text: "Der neueste Eintrag gilt, egal ob du ihn hier oder in einer anderen App machst."
+                          + (lost.length > 0 ? " Dafür fehlt die Erlaubnis: " + lost.join(", ") + ". Deine Trainings werden auch so übertragen." : "")
+                }
+                FrameButton {
+                    objectName: "grantBodyButton"
+                    width: parent.width
+                    visible: bodyText.visible && bodyText.lost.length > 0
+                    text: "Abgleich erlauben"
+                    fill: page.status === "ready" ? Style.accent : Style.card
+                    ink: page.status === "ready" ? Style.ink : Style.text
+                    onClicked: page.health.requestBodyPermissions()
+                }
                 FrameButton {
                     objectName: "settingsButton"
                     width: parent.width
@@ -95,7 +117,7 @@ MobeatzPage {
                 Heading { text: "Ein Training fehlt in Google Health?" }
                 Note {
                     objectName: "googleHealthHelp"
-                    text: "Mobeatz schreibt nur in Health Connect. Google Health holt sich die Trainings dort selbst ab "
+                    text: "Mobeatz schreibt deine Trainings nur in Health Connect. Google Health holt sie sich dort selbst ab "
                           + "und braucht dafür eigene Leserechte.\n\n"
                           + "Öffne Health Connect, dann die App-Berechtigungen und dort Google Health. Erlaube das Lesen "
                           + "von Trainings, Puls, Leistung, Distanz, Geschwindigkeit und Kalorien (alle und aktive)."

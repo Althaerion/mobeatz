@@ -2,6 +2,7 @@
 
 #include "backupfile.h"
 #include "bodydata.h"
+#include "bodysync.h"
 #include "jniexception.h"
 #include "qzsettings.h"
 #include "rawrecorder.h"
@@ -679,8 +680,10 @@ void Backup::applySettings() {
     settings.remove(QStringLiteral("mobeatz/kept")); // both belong together
     settings.remove(QStringLiteral("mobeatz/functions"));
     for (const QString &key : {QZSettings::weight, QZSettings::height})
-        if (pending.contains(key))
+        if (pending.contains(key)) {
             BodyData::forgetTimes(key); // it comes with its own, or without any
+            BodySync::forget(key);
+        }
     for (auto entry = pending.begin(); entry != pending.end(); ++entry) {
         const QJsonValue value = checked(entry.key(), entry.value().toVariant());
         if (!value.isNull() && !value.isUndefined())
