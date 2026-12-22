@@ -65,6 +65,20 @@ TEST(MobeatzProgressTest, ComparesNothingWithoutAKindOrOnAnotherMachine) {
     EXPECT_FALSE(comparable(entry("grundlage", 60, 2), treadmill));
 }
 
+TEST(MobeatzProgressTest, FindsSimilarTrainingsWithoutAKind) {
+    // As comparable, but a Trainingsart that is not entered yet says nothing against it
+    const Entry fresh = entry("", 60, 2);
+    EXPECT_TRUE(similar(fresh, entry("grundlage", 60, 2)));
+    EXPECT_TRUE(similar(entry("locker", 60, 2), fresh));
+    EXPECT_TRUE(similar(fresh, entry("", 60, 2)));
+    EXPECT_FALSE(similar(entry("locker", 60, 2), entry("grundlage", 60, 2)));
+    EXPECT_FALSE(similar(fresh, entry("", 44, 2)));
+    EXPECT_FALSE(similar(fresh, entry("", 60, 3)));
+    EXPECT_FALSE(similar(entry("", 60, 0), entry("", 60, 0))); // no pulse, no Vorgabe
+    EXPECT_TRUE(similar(entry("", 40, 0, "intervall-5x2"), entry("intervall", 40, 4, "intervall-5x2")));
+    EXPECT_FALSE(similar(fresh, entry("test", 60, 2, "standardtest-12 begin=0 from=301 to=1501")));
+}
+
 TEST(MobeatzProgressTest, LeavesOutExcludedAndSimulatedTrainings) {
     TrainingInfo info;
     EXPECT_TRUE(counts(info));

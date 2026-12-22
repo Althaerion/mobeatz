@@ -138,9 +138,27 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
     EXPECT_EQ(app.live()->zoneLimits().at(1).toInt(), trainings.all().at(0).zoneLimits.at(1));
 
     QTest::qWait(300);
+    picture("app-zusammenfassung.png");
+    ASSERT_TRUE(item("summaryPage"));
+    EXPECT_TRUE(item("summaryPage")->isVisible()); // no page of QZ over it
+    QTest::qWait(1500);
+    EXPECT_TRUE(item("summaryPage")); // the simulator goes on, but nobody has started a training
+    click("continueButton");
+    QTest::qWait(300);
     picture("app-angaben.png");
     ASSERT_TRUE(item("trainingForm"));
-    EXPECT_TRUE(item("trainingForm")->isVisible()); // no page of QZ over it
+    EXPECT_TRUE(item("trainingForm")->isVisible());
+    click("cancelButton");
+
+    // One that ends because the trainer goes: end of the simulation, the same way as another trainer
+    click("startButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && app.live()->seconds() >= 2; }, 10000));
+    EXPECT_FALSE(item("summaryPage"));
+    app.stopSimulation();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return item("summaryPage") != nullptr; }, 3000));
+    EXPECT_EQ(2, trainings.all().size());
+    QTest::qWait(500);
+    EXPECT_TRUE(item("summaryPage"));
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
@@ -240,6 +258,8 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
 
     // The stored trainings are a layer of their own over the start page
     const QString id = storeTraining(trainings, QDateTime::currentDateTime().addDays(-1));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown("summaryPage"); }, 1000));
+    window->close();
     ASSERT_TRUE(QTest::qWaitFor([&] { return shown("trainingForm"); }, 1000));
     window->close();
     EXPECT_TRUE(QTest::qWaitFor([&] { return !shown("trainingForm"); }, 1000));
@@ -448,6 +468,8 @@ TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
     EXPECT_EQ(QStringLiteral("test"), trainings.all().at(0).kind);
     EXPECT_EQ(12, app.standardTests()->lastLevel(true));
     QTest::qWait(300);
+    press("continueButton"); // of the summary
+    QTest::qWait(100);
     press("saveButton"); // the entries know the Trainingsart, the result is below
     EXPECT_EQ(QStringLiteral("test"), trainings.all().at(0).kind);
     QTest::qWait(300);

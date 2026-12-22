@@ -53,6 +53,7 @@
         <file>qml/SettingsPage.qml</file>
         <file>qml/StandardTestPage.qml</file>
         <file>qml/Style.qml</file>
+        <file>qml/SummaryPage.qml</file>
         <file>qml/TestResult.qml</file>
         <file>qml/TrainingChart.qml</file>
         <file>qml/TrainingForm.qml</file>
@@ -62,6 +63,7 @@
         <file>qml/TrendChart.qml</file>
         <file>qml/TrendsPanel.qml</file>
         <file>qml/WizardPage.qml</file>
+        <file>qml/ZoneTimes.qml</file>
         <file>qml/ZoneWeeks.qml</file>
         <file>qml/trainingtext.js</file>
         <file>qml/ViewOrder.qml</file>

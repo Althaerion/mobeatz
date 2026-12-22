@@ -203,6 +203,7 @@ bool TrainingStore::migrate(QSqlDatabase &database, const QVector<QStringList> &
 
 TrainingStore::TrainingStore(const QString &folder, const QString &exportFolder, QObject *parent)
     : QObject(parent), m_importer(new TrainingImport(this)), m_comparison(new TrainingComparison(this)),
+      m_summary(new TrainingSummary(this)),
       m_folder(folder), m_exportFolder(exportFolder) {
     connect(this, &TrainingStore::changed, this, [this] { m_previewed = Training(); });
     open();
@@ -308,16 +309,27 @@ Training TrainingStore::read(const TrainingInfo &info, const QString &path) {
 
 QHash<QString, TrainingFigures> TrainingStore::figures() const {
     QHash<QString, TrainingFigures> all;
+    const QHash<QString, StoredFigures> stored = storedFigures();
+    for (auto one = stored.cbegin(); one != stored.cend(); ++one)
+        all.insert(one.key(), one->read());
+    return all;
+}
+
+TrainingFigures TrainingStore::StoredFigures::read() const {
+    TrainingFigures figures = TrainingFigures::fromString(data);
+    figures.scale(powerFactor);
+    return figures;
+}
+
+QHash<QString, TrainingStore::StoredFigures> TrainingStore::storedFigures() const {
+    QHash<QString, StoredFigures> all;
     QSqlQuery query = prepared(m_database,
                                QStringLiteral("SELECT id, data, power_factor FROM figures JOIN trainings USING (id) "
                                               "WHERE version = ? AND figures.seconds = trainings.seconds"),
                                {TrainingFigures::version});
     run(query);
-    while (query.next()) {
-        TrainingFigures figures = TrainingFigures::fromString(query.value(1).toString());
-        figures.scale(query.value(2).toDouble());
-        all.insert(query.value(0).toString(), figures);
-    }
+    while (query.next())
+        all.insert(query.value(0).toString(), {query.value(1).toString(), query.value(2).toDouble()});
     return all;
 }
 
