@@ -36,7 +36,7 @@ class RawRecording {
   public:
     static const QString fileSuffix;
 
-    // driver, trainer, app, mode, settings, start and trainerWithoutAddress, the last two not in test data
+    // driver, driverChosen (by the user, not by the name), trainer, app, mode, settings, start and trainerWithoutAddress, the last two not in test data
     QJsonObject header;
     QList<RawEvent> events;
 

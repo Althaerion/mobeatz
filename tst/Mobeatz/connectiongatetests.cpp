@@ -1,6 +1,8 @@
 #include "Tools/testsettings.h"
 #include "devices/bluetooth.h"
 #include "founddevices.h"
+#include "knowntrainers.h"
+#include "trainerdriver.h"
 
 #include <QSignalSpy>
 #include <gtest/gtest.h>
@@ -64,6 +66,35 @@ TEST_F(MobeatzGateTest, NeitherTheFilterByNameNorAMissingBeltHoldsTheReleasedTra
     manager->mobeatzGate.trainer = mine.address();
     manager->deviceDiscovered(mine);
     EXPECT_TRUE(manager->device());
+}
+
+// QZ takes this name for a treadmill
+TEST_F(MobeatzGateTest, ConnectsATrainerWithTheChosenDriverWhateverItsNameSays) {
+    const QBluetoothDeviceInfo unclear = foundTrainer("AA:00:00:00:00:03", -60, "HORIZON 1"),
+                               twin = foundTrainer("AA:00:00:00:00:04", -60, "HORIZON 1");
+    manager->mobeatzGate.closed = true;
+    const auto driverOf = [this](const QBluetoothDeviceInfo &trainer) {
+        manager->restart();
+        manager->mobeatzGate.trainer = trainer.address();
+        manager->deviceDiscovered(trainer);
+        EXPECT_EQ(trainer.address().toString(), connected());
+        return manager->device() ? std::string(manager->device()->metaObject()->className()) : std::string();
+    };
+    EXPECT_EQ("horizontreadmill", driverOf(unclear));
+
+    TrainerDriver::choose(unclear.address(), TrainerDriver::crossTrainer);
+    EXPECT_EQ("ypooelliptical", driverOf(unclear));
+    EXPECT_EQ(72, manager->device()->maxResistance()); // treated like the Matrix
+    manager->deviceDiscovered(unclear);                // found again while it is connected
+    EXPECT_EQ("ypooelliptical", std::string(manager->device()->metaObject()->className()));
+    EXPECT_EQ("horizontreadmill", driverOf(twin));
+
+    TrainerDriver::choose(unclear.address(), TrainerDriver::automatic);
+    EXPECT_EQ("horizontreadmill", driverOf(unclear));
+
+    TrainerDriver::choose(unclear.address(), TrainerDriver::crossTrainer);
+    KnownTrainers::forget(unclear.address().toString());
+    EXPECT_EQ("horizontreadmill", driverOf(unclear));
 }
 
 TEST_F(MobeatzGateTest, LetsTheSimulatorThrough) {

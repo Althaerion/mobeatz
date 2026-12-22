@@ -1,6 +1,7 @@
 #include "evaluation.h"
 
 #include "devices/bluetoothdevice.h"
+#include "trainerdriver.h"
 
 #include <QBluetoothAddress>
 #include <QSettings>
@@ -16,15 +17,22 @@ QString Evaluation::id(Mode mode) { return ids.at(mode); }
 
 Evaluation::Mode Evaluation::fromId(const QString &id) { return Mode(qMax(0, ids.indexOf(id))); }
 
-QString Evaluation::settingsKey(const QBluetoothAddress &trainer) {
+QString Evaluation::settingsFolder(const QBluetoothAddress &trainer) {
     return QStringLiteral("mobeatz/evaluation_mode/") + trainer.toString();
+}
+
+QString Evaluation::settingsKey() const {
+    // The chosen driver treats every trainer like a Matrix, the same driver by the name treats some in another way
+    const bool chosen = m_device->property(TrainerDriver::chosenProperty).toBool();
+    return settingsFolder(m_device->bluetoothDevice.address()) + QLatin1Char('/') +
+           QString::fromLatin1(m_device->metaObject()->className()) + (chosen ? QStringLiteral("-ftms") : QString());
 }
 
 void Evaluation::enable() {
     m_enabled = true;
     const QBluetoothAddress trainer = m_device->bluetoothDevice.address();
     if (!trainer.isNull())
-        setMode(fromId(QSettings().value(settingsKey(trainer)).toString()));
+        setMode(fromId(QSettings().value(settingsKey()).toString()));
 }
 
 void Evaluation::setMode(Mode mode) {
@@ -46,9 +54,9 @@ void Evaluation::setMode(Mode mode) {
         return;
     QSettings settings;
     if (mode == Automatic)
-        settings.remove(settingsKey(trainer));
+        settings.remove(settingsKey());
     else
-        settings.setValue(settingsKey(trainer), id(mode));
+        settings.setValue(settingsKey(), id(mode));
 }
 
 double Evaluation::sentPower(double raw, double decoded) {

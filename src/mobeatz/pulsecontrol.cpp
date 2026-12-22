@@ -78,8 +78,10 @@ void PulseControl::setInterval(int seconds) {
 QString PulseControl::refusal() const {
     if (!m_running)
         return QStringLiteral("Starte zuerst das Training.");
-    if (!m_control || !m_control->controllable())
+    if (!m_control)
         return QStringLiteral("Dieser Trainer lässt sich nicht steuern.");
+    if (!m_control->controllable())
+        return m_control->refusal();
     const int level = m_control->reported();
     if (level == 0)
         return QStringLiteral("Der Trainer meldet keine Stufe.");
