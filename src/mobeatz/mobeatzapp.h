@@ -5,6 +5,7 @@
 #include "backgrounddisplay.h"
 #include "backup.h"
 #include "bodydata.h"
+#include "bodysync.h"
 #include "deviceselection.h"
 #include "evaluationstate.h"
 #include "healthconnect.h"
@@ -32,6 +33,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
     /** Weight, height and sex. */
     Q_PROPERTY(BodyData *body READ body CONSTANT)
+    /** Keeps weight and height the same in Health Connect. */
+    Q_PROPERTY(BodySync *bodySync READ bodySync CONSTANT)
     /** Notification and floating window while another app is in front. */
     Q_PROPERTY(BackgroundDisplay *background READ background CONSTANT)
     Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
@@ -61,6 +64,7 @@ class MobeatzApp : public QObject {
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
     BodyData *body() { return &m_body; }
+    BodySync *bodySync() { return &m_bodySync; }
     BackgroundDisplay *background() { return &m_background; }
     PlanStore *plans() { return &m_plans; }
     Replay *replay() { return &m_replay; }
@@ -109,6 +113,7 @@ class MobeatzApp : public QObject {
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
     BodyData m_body;
+    BodySync m_bodySync{&m_body};
     BackgroundDisplay m_background;
     PlanStore m_plans;
     Replay m_replay{this};

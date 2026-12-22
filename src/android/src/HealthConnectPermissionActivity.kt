@@ -35,7 +35,10 @@ class HealthConnectPermissionActivity : ComponentActivity() {
                 .setTitle("Mobeatz und Health Connect")
                 .setMessage(
                     "Mobeatz schreibt deine beendeten Trainings in Health Connect: Dauer, Puls, Leistung, Tritte, " +
-                        "Distanz, Geschwindigkeit, Pausen und Kalorien. Mobeatz liest dort nichts."
+                        "Distanz, Geschwindigkeit, Pausen und Kalorien.\n\n" +
+                        "Wenn du es erlaubst, liest Mobeatz dein Gewicht und deine Größe und berechnet damit deine " +
+                        "Kalorien. Änderst du die beiden Werte in Mobeatz, stehen sie danach auch in Health Connect. " +
+                        "Sonst liest Mobeatz dort nichts."
                 )
                 .setPositiveButton(android.R.string.ok, null)
                 .setOnDismissListener { finish() }

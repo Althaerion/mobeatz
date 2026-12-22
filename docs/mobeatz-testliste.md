@@ -4,7 +4,7 @@
 
 **Zu Hause vorbereiten**
 
-- Mobeatz öffnen und die Einrichtung durchgehen. Unter „Menü“, „Health Connect“ soll „Bereit“ stehen.
+- Mobeatz öffnen und die Einrichtung durchgehen. Unter „Menü“, „Health Connect“ soll „Bereit“ stehen. Die Erlaubnis für Gewicht und Größe ist freiwillig, die Trainings kommen auch ohne sie an.
 - „Menü“, „Vorgaben“, „Neue Vorgabe“: Name „Test 26“, „Stufe“ antippen, 1:00 und Stufe 24 einstellen. „Abschnitt dazu“, dort 1:00 und Stufe 26. „Speichern“.
 
 **Im Studio zuerst QZ beenden:** Android-Einstellungen, Apps, QZ, „Beenden erzwingen“. Sonst hält QZ den Trainer oder den Gurt fest.

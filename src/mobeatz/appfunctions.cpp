@@ -90,7 +90,7 @@ const QVector<AppFunction> &AppFunctions::table() {
          {}},
 
         // Sent by healthconnect.cpp, which asks isOn()
-        {"healthConnect", services, "Health Connect", "Trainings an Google Fit, Samsung Health und andere geben", true,
+        {"healthConnect", services, "Health Connect", "Trainings an Google Fit, Samsung Health und andere geben, Gewicht und Größe abgleichen", true,
          false, {"healthConnect"}, {}, {}, {}, {}},
         {"strava", services, "Strava", "Trainings nach dem Ende hochladen", false, false, {"strava"}, {}, {},
          {"strava_*", "powr_sensor_running_cadence_half_on_strava"},

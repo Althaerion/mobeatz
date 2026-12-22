@@ -4,9 +4,13 @@
 #include "qzsettings.h"
 #include "screenshot.h"
 #include "shell.h"
+#include "testhealthconnect.h"
+#include "trainingstore.h"
 
 #include <QDir>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QTemporaryDir>
 #include <gtest/gtest.h>
 
 /** Weight, height and sex on the pages, and the reminder of the weight. */
@@ -220,6 +224,110 @@ TEST_F(MobeatzBodyPageTest, NeverAsksDuringATraining) {
     ASSERT_TRUE(QTest::qWaitFor([&] { return !app->live()->running(); }, 2000));
     comeBack();
     EXPECT_FALSE(shell["weightReminder"]);
+}
+
+/** With Health Connect, which answers only with answer(). */
+class MobeatzBodySyncPageTest : public MobeatzBodyPageTest {
+  protected:
+    QTemporaryDir folder;
+    TrainingStore store{folder.path()};
+    TestHealthConnect health{&store};
+    MobeatzBodySyncPageTest() {
+        app->functions()->skip();
+        app->setHealth(&health);
+    }
+    ~MobeatzBodySyncPageTest() { app.reset(); }
+    void answer(double weight, qint64 time) {
+        emit health.bodyRead(
+            {{"weight", QJsonObject{{"canWrite", true},
+                                    {"entries", QJsonArray{QJsonObject{{"value", weight}, {"time", double(time)}, {"own", false}}}}}}});
+    }
+    static qint64 yesterday() { return QDateTime::currentMSecsSinceEpoch() - day; }
+};
+
+TEST_F(MobeatzBodySyncPageTest, ANewWeightFromOutsideSettlesTheReminder) {
+    enterWeight("82", 31);
+    Shell shell(*app, QSize(427, 952));
+    open(shell);
+    EXPECT_FALSE(shows(shell, "weightReminder")) << "first it looks into Health Connect";
+    answer(80, yesterday());
+    EXPECT_EQ("80", app->body()->weight());
+    QTest::qWait(50);
+    EXPECT_FALSE(shows(shell, "weightReminder"));
+    QTest::qWait(2200);
+    EXPECT_FALSE(shows(shell, "weightReminder"));
+}
+
+TEST_F(MobeatzBodySyncPageTest, WithoutANewWeightItAsksAfterTheAnswer) {
+    enterWeight("82", 40);
+    Shell shell(*app, QSize(427, 952));
+    open(shell);
+    answer(81, yesterday() - 50 * day);
+    EXPECT_TRUE(shows(shell, "weightReminder"));
+}
+
+TEST_F(MobeatzBodySyncPageTest, WithoutAnAnswerItAsksAnywayAndALateOneSettlesIt) {
+    enterWeight("82", 31);
+    Shell shell(*app, QSize(427, 952));
+    open(shell);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shows(shell, "weightReminder"); }, 3000));
+    answer(80, yesterday());
+    EXPECT_TRUE(gone(shell, "weightReminder"));
+}
+
+TEST_F(MobeatzBodySyncPageTest, LooksAgainWhenTheAppComesBack) {
+    enterWeight("82", 1);
+    Shell shell(*app, QSize(427, 952));
+    open(shell);
+    answer(82, yesterday());
+    const int reads = health.bodyReads;
+    comeBack();
+    EXPECT_EQ(reads + 1, health.bodyReads);
+}
+
+TEST_F(MobeatzBodySyncPageTest, NothingChangesDuringATraining) {
+    enterWeight("82", 1);
+    Shell shell(*app, QSize(952, 427));
+    open(shell);
+    app->startSimulation();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->live()->seconds() >= 1; }, 5000));
+    answer(80, yesterday() + day / 2);
+    EXPECT_EQ("82", app->body()->weight());
+    manager.device()->setPaused(true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !app->live()->running(); }, 2000));
+    const int reads = health.bodyReads;
+    comeBack();
+    EXPECT_EQ(reads, health.bodyReads) << "a pause is still the training";
+    shell.click("stopButton");
+    EXPECT_EQ(reads + 1, health.bodyReads);
+    answer(80, yesterday() + day / 2);
+    EXPECT_EQ("80", app->body()->weight());
+}
+
+TEST_F(MobeatzBodySyncPageTest, WhatIsBeingTypedStays) {
+    enterWeight("82", 1);
+    Shell shell(*app, QSize(427, 952));
+    open(shell);
+    answer(82, yesterday());
+    shell.click("menuButton");
+    shell.click("menu_zones");
+    shell.type("weightField", "83");
+    comeBack();
+    answer(80, yesterday() + day / 2);
+    EXPECT_EQ("83", shell.text("weightField"));
+    const int reads = health.bodyReads;
+    shell.click("doneButton");
+    EXPECT_TRUE(gone(shell, "heartZonesPage"));
+    EXPECT_EQ("83", app->body()->weight());
+    EXPECT_EQ(reads + 1, health.bodyReads);
+    answer(80, yesterday() + day / 2);
+    ASSERT_EQ(1, health.bodyEntries.size());
+    EXPECT_EQ(83, health.bodyEntries[0]["value"].toInt());
+
+    shell.item->setVisible(false); // a page of QZ has its own copy
+    comeBack();
+    answer(79, QDateTime::currentMSecsSinceEpoch());
+    EXPECT_EQ("83", app->body()->weight());
 }
 
 TEST_F(MobeatzBodyPageTest, IsPictured) {

@@ -50,6 +50,23 @@ TEST_F(MobeatzHealthConnectPageTest, NamesWhatIsMissingAndAsksForItWithOneTap) {
     EXPECT_FALSE(shows(page, "grantButton"));
 }
 
+TEST_F(MobeatzHealthConnectPageTest, AsksForWeightAndHeightApart) {
+    health->onStatus("ready", {}, {"Gewicht lesen", "Größe schreiben"});
+    health->asked.clear();
+    Page page("HealthConnectPage.qml", properties(), portrait);
+    EXPECT_EQ("Bereit", page.text("statusTitle"));
+    EXPECT_FALSE(shows(page, "grantButton"));
+    EXPECT_TRUE(page.text("bodyText").contains("Gewicht lesen, Größe schreiben")) << page.text("bodyText").toStdString();
+    page.click("grantBodyButton");
+    EXPECT_EQ(QStringList{"requestBodyByPerson"}, health->asked);
+
+    health->onStatus("ready", {});
+    EXPECT_FALSE(shows(page, "grantBodyButton"));
+    EXPECT_TRUE(page.text("bodyText").contains("neueste Eintrag"));
+    health->onStatus("unavailable", {});
+    EXPECT_FALSE(shows(page, "bodyText"));
+}
+
 TEST_F(MobeatzHealthConnectPageTest, SaysWhyNothingCanBeSent) {
     Page page("HealthConnectPage.qml", properties(), landscape);
     EXPECT_EQ("Wird geprüft", page.text("statusTitle"));
@@ -148,6 +165,8 @@ TEST_F(MobeatzHealthConnectPageTest, IsPictured) {
     list["listOpen"] = true;
     EXPECT_TRUE(screenshot.save(layer, "training-fehlgeschlagen", shown));
     EXPECT_TRUE(screenshot.save(layer, "trainings-fehlgeschlagen", list));
+    health->onStatus("ready", {}, {"Gewicht lesen", "Gewicht schreiben", "Größe lesen", "Größe schreiben"});
+    EXPECT_TRUE(screenshot.save(url, "health-connect-ohne-gewicht", properties()));
     health->onStatus("ready", {});
     health->onResult(id, "sent", "");
     EXPECT_TRUE(screenshot.save(url, "health-connect-bereit", properties()));

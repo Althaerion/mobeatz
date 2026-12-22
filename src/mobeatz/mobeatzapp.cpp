@@ -25,6 +25,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_body, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_bodySync, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_background, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_settings, QQmlEngine::CppOwnership);
@@ -153,6 +154,7 @@ void MobeatzApp::setHealth(HealthConnect *health) {
     m_health = health;
     QQmlEngine::setObjectOwnership(health, QQmlEngine::CppOwnership);
     connect(&m_functions, &AppFunctions::changed, health, &HealthConnect::refresh);
+    m_bodySync.setHealth(health);
 }
 
 // Simulated and real seconds never belong to one training
