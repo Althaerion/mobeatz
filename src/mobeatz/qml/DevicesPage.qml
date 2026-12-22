@@ -18,6 +18,7 @@ Rectangle {
     signal classicRequested()
     signal zonesRequested()
     signal trainingsRequested()
+    signal viewsRequested()
 
     property string forgetAddress: "" // the row that asks whether to forget its trainer
     onBeltsChanged: forgetAddress = ""
@@ -123,12 +124,20 @@ Rectangle {
                 onClicked: page.zonesRequested()
             }
             FrameButton {
-                objectName: "classicButton"
+                objectName: "viewsButton"
                 width: (page.sideWidth - 8) / 2
-                text: "QZ-Oberfläche"
+                text: "Ansichten"
                 fill: Style.card
-                onClicked: page.classicRequested()
+                onClicked: page.viewsRequested()
             }
+        }
+        FrameButton {
+            objectName: "classicButton"
+            width: parent.width
+            visible: !page.canClose
+            text: "QZ-Oberfläche"
+            fill: Style.card
+            onClicked: page.classicRequested()
         }
         FrameButton {
             objectName: "closeButton"

@@ -47,6 +47,9 @@ class LiveState : public QObject {
     int zone() const { return m_zone; }
     QString zoneName() const { return HeartZones::name(m_zone); }
     QVariantList zoneLimits() const;
+    /** Zone of a pulse of the course, 0 without one (NaN). */
+    Q_INVOKABLE int zoneOf(double heart) const { return m_zones.zoneOf(heart); }
+    Q_INVOKABLE QString nameOfZone(int zone) const { return HeartZones::name(zone); }
     /** Seconds of the training with a pulse in zone 1 to 5, without pauses. */
     Q_INVOKABLE int zoneSeconds(int zone) const { return zone >= 1 && zone <= 5 ? m_zoneSeconds[zone - 1] : 0; }
     QList<QObject *> metrics() const { return m_metrics; }
