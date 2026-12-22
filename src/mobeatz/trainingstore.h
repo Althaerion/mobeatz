@@ -104,6 +104,8 @@ class TrainingStore : public QObject {
     void extended(const QString &id);
 
   private:
+    /** The trainings of a query on the table trainings. */
+    QList<TrainingInfo> read(QSqlQuery query) const;
     friend class TrainingImport;
     friend class TrainingComparison;
     friend class EarlierTrainings;

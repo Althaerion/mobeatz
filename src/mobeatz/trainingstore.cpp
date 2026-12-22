@@ -243,9 +243,17 @@ void TrainingStore::open() {
 }
 
 QList<TrainingInfo> TrainingStore::all() const {
+    return read(prepared(m_database, QStringLiteral("SELECT * FROM trainings ORDER BY start DESC"), {}));
+}
+
+TrainingInfo TrainingStore::info(const QString &id) const {
+    return read(prepared(m_database, QStringLiteral("SELECT * FROM trainings WHERE id = ?"), {id})).value(0);
+}
+
+QList<TrainingInfo> TrainingStore::read(QSqlQuery query) const {
     QList<TrainingInfo> all;
-    QSqlQuery query(m_database);
-    query.exec(QStringLiteral("SELECT * FROM trainings ORDER BY start DESC"));
+    if (!run(query))
+        return all;
     while (query.next()) {
         const auto value = [&query](const char *column) { return query.value(QLatin1String(column)); };
         TrainingInfo info;
@@ -276,13 +284,6 @@ QList<TrainingInfo> TrainingStore::all() const {
         all.append(info);
     }
     return all;
-}
-
-TrainingInfo TrainingStore::info(const QString &id) const {
-    for (const TrainingInfo &info : all())
-        if (info.id == id)
-            return info;
-    return TrainingInfo();
 }
 
 QString TrainingStore::pathOf(const QString &id) const {
