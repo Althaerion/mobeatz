@@ -117,6 +117,7 @@ TEST_F(MobeatzViewOrderTest, TheTimeAxisButtonOnlyShowsWhereThereIsOne) {
     EXPECT_TRUE(page["timeWindowButton"]->isVisible());
     wipe(page, QPoint(800, 200), QPoint(100, 200));
     EXPECT_FALSE(page["timeWindowButton"]->isVisible());
+    EXPECT_GE(page["devicesButton"]->width(), 130); // the name of the trainer still has room
     EXPECT_TRUE(page["pauseButton"]->isVisible());
 }
 

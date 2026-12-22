@@ -69,7 +69,7 @@ TEST_F(MobeatzLiveStateTest, SortsTheMetricsIntoGroups) {
     // Each group is one block of the list
     EXPECT_EQ(QStringList({QStringLiteral("Leistung"), QStringLiteral("Puls"), QStringLiteral("Tritt und Widerstand"),
                            QStringLiteral("Tempo und Strecke"), QStringLiteral("Zeit"), QStringLiteral("Energie"),
-                           QStringLiteral("Körper")}),
+                           QStringLiteral("Körper"), QStringLiteral("Vorgabe")}),
               groups);
     EXPECT_EQ(QStringLiteral("Puls"), live.metric(QStringLiteral("efficiency"))->property("group").toString());
 }

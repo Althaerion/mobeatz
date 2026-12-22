@@ -194,6 +194,57 @@ LiveView {
         }
     }
 
+    // The coming sections of the plan, right of the sun up to the edge, on the time scale of the curves. Levels and
+    // watts have the height of the scales on the left, the other targets a height in their own range
+    Item {
+        id: coming
+        objectName: "comingSections"
+        readonly property QtObject plan: view.live ? view.live.plan : null
+        readonly property var sections: plan && plan.active ? plan.sections : []
+        readonly property int current: plan ? plan.index : 0
+        // The second of the training at which the current section ends
+        readonly property real ends: view.live && plan ? view.live.seconds + plan.remaining : 0
+        readonly property real highest: view.height * 0.13
+        visible: sections.length > 0
+        x: view.nowX
+        y: view.groundY - highest
+        width: view.width - x
+        height: highest
+        clip: true
+
+        function sectionHeight(section) {
+            var part = section.kind === "resistance" ? section.value / view.resistanceScale
+                     : section.kind === "power" ? section.value / view.powerScale
+                     : section.kind === "zone" ? section.value / 5 : section.value / 120
+            return highest * Math.max(0.12, Math.min(1, part))
+        }
+        // Seconds from the end of the current section to the start of this one
+        function offset(i) {
+            var sum = 0
+            for (var k = current + 1; k < i; k++) sum += sections[k].seconds
+            return sum
+        }
+
+        Repeater {
+            // More than twenty would not fit in any time window
+            model: Math.max(0, Math.min(20, coming.sections.length - coming.current))
+            Rectangle {
+                readonly property int number: coming.current + index
+                readonly property var section: coming.sections[number]
+                readonly property real scale1: view.scaleAt(view.shownSeconds)
+                readonly property real start: index === 0 ? 0 : (coming.ends + coming.offset(number) - view.shownSeconds) * scale1
+                readonly property real end: ((index === 0 ? coming.ends : coming.ends + coming.offset(number) + section.seconds)
+                                             - view.shownSeconds) * scale1
+                x: start
+                width: Math.max(0, end - start - 2)
+                height: coming.sectionHeight(section)
+                y: coming.height - height
+                color: view.groundColor
+                opacity: index === 0 ? 0.75 : 0.5
+            }
+        }
+    }
+
     Rectangle { // ground
         y: view.groundY
         width: parent.width
@@ -259,6 +310,14 @@ LiveView {
             color: "#2a1020"
             font { family: Style.boldFont; bold: true; pixelSize: Math.max(13, view.sunRadius * 0.22) }
         }
+    }
+
+    PlanPanel {
+        plan: view.live ? view.live.plan : null
+        wide: !view.landscape
+        x: view.landscape ? sun.x + sun.width + 10 : view.marginLeft
+        y: view.landscape ? view.controlsHeight + 10 : view.sunLow + view.haloRadius + 8
+        width: view.width - view.marginRight - x
     }
 
     // ---- Display fields

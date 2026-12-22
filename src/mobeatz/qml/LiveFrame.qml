@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtQuick.Shapes 1.15
 import Qt.labs.settings 1.0
 import "."
 
@@ -95,11 +96,11 @@ Item {
         visible: !fieldEditor.active
         anchors { right: parent.right; rightMargin: Math.max(16, frame.insetRight + 4) }
         y: Math.max(8, frame.insetTop)
-        width: buttons.width + (evaluationButton.visible && !frame.landscape ? evaluationButton.width + 8 : 0)
         height: badgeEnd + (devicesButton.visible ? devicesButton.height + 8 : 0)
         readonly property real badgeEnd: badge.visible ? badge.y + badge.height : below - 8
+        width: buttons.width + (frame.landscape ? 0 : (evaluationButton.visible ? evaluationButton.width + 8 : 0) + (skipButton.visible ? skipButton.width + 8 : 0))
         // Landscape: the button is under the others, beside them it would come too close to the middle of the view
-        readonly property real below: buttons.height + 8 + (evaluationButton.visible && frame.landscape ? evaluationButton.height + 8 : 0)
+        readonly property real below: buttons.height + 8 + (frame.landscape && (evaluationButton.visible || skipButton.visible) ? skipButton.height + 8 : 0)
 
         Row {
             id: buttons
@@ -129,7 +130,7 @@ Item {
             visible: frame.live !== null && !frame.live.simulated && (frame.live.connected || frame.live.trainerName !== "")
             anchors.right: parent.right
             y: controls.badgeEnd + 8
-            width: buttons.width; height: 48
+            width: 140; height: 48
             readonly property string trainer: frame.live && frame.live.trainerName !== "" ? frame.live.trainerName : "Trainer"
             readonly property string pulse: frame.live && frame.live.pulseSource !== "" ? "Puls: " + frame.live.pulseSource : "Kein Puls"
             Accessible.name: "Geräte: " + trainer + ", " + pulse
@@ -164,6 +165,24 @@ Item {
             Rectangle { y: 4; width: 18; height: 3; radius: 1; color: evaluationButton.ink }
             Rectangle { y: 11; width: 18; height: 3; radius: 1; color: evaluationButton.ink }
             Rectangle { x: 7.5; y: -1; width: 3; height: 20; radius: 1; rotation: 30; color: evaluationButton.ink }
+        }
+        FrameButton { // the next section of the plan
+            id: skipButton
+            objectName: "skipButton"
+            visible: frame.live !== null && frame.live.plan.started
+            x: frame.landscape ? controls.width - width - (evaluationButton.visible ? evaluationButton.width + 8 : 0)
+                               : evaluationButton.visible ? evaluationButton.width + 8 : 0
+            y: frame.landscape ? buttons.height + 8 : 0
+            Accessible.name: "Abschnitt überspringen"
+            onClicked: frame.live.plan.skip()
+            Shape {
+                width: 18; height: 18
+                ShapePath {
+                    fillColor: skipButton.ink
+                    strokeWidth: -1
+                    PathSvg { path: "M0 0 L12 9 L0 18 Z M14 0 H18 V18 H14 Z" }
+                }
+            }
         }
         // No real training, no values from it, or changed ones
         Rectangle {

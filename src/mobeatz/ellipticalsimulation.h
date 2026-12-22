@@ -15,8 +15,11 @@ class EllipticalSimulation {
 
     /** One second. In a pause the program stands still and the pulse calms down. */
     void advance(bool paused);
-    /** Applies until the program changes the resistance in its next section. */
-    void setResistance(double resistance) { m_resistance = resistance; }
+    /** From here on only this changes the resistance, the program goes on without. Until restart(). */
+    void setResistance(double resistance) {
+        m_resistance = resistance;
+        m_commanded = true;
+    }
 
     double power() const { return m_power; }
     double cadence() const { return m_cadence; }
@@ -32,6 +35,7 @@ class EllipticalSimulation {
     int m_second;
     int m_section;
     double m_resistance;
+    bool m_commanded;
     double m_drift;
     double m_effort;
     double m_power;

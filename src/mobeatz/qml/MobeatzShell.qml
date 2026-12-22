@@ -139,8 +139,9 @@ Item {
                         objectName: "cardDevices"
                         width: parent.width
                         text: shell.live === null ? "" : !shell.connected ? "Mobeatz verbindet sich wieder mit " + (shell.live.trainerName || "dem Trainer") + "."
-                              : shell.live.simulated ? "Simulierter Trainer"
-                              : (shell.live.trainerName || "Trainer") + " · " + (shell.live.pulseSource ? "Puls: " + shell.live.pulseSource : "Kein Puls")
+                              : (shell.live.simulated ? "Simulierter Trainer"
+                                 : (shell.live.trainerName || "Trainer") + " · " + (shell.live.pulseSource ? "Puls: " + shell.live.pulseSource : "Kein Puls"))
+                                + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : "")
                         color: Style.dimText
                         wrapMode: Text.WordWrap
                         font { family: Style.textFont; pixelSize: 17 }

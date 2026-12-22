@@ -257,3 +257,56 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
 }
+
+TEST(MobeatzAppTest, APlanSetsTheResistanceAndIsStoredWithTheTraining) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("APlanSetsTheResistanceAndIsStoredWithTheTraining");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppPlan"));
+    settings.qsettings.clear();
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
+    QTest::qWait(500);
+    const auto press = [&](const char *name) {
+        QQuickItem *button = findItem(window->contentItem(), QLatin1String(name));
+        ASSERT_TRUE(button) << name;
+        QMetaObject::invokeMethod(button, "clicked");
+    };
+    const auto levelBecomes = [&](int level) {
+        return QTest::qWaitFor([&] { return manager.device() && qRound(manager.device()->currentResistance().value()) == level; }, 10000);
+    };
+
+    // The simulation starts by itself, so the plan is chosen first
+    ASSERT_TRUE(app.loadPlan(QStringLiteral("intervall-5x2")));
+    app.resistance()->allow(ResistanceControl::Plan);
+    press("simulationButton");
+    EXPECT_TRUE(levelBecomes(6));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->plan()->started(); }, 10000));
+    app.live()->plan()->skip();
+    EXPECT_TRUE(levelBecomes(14));
+    EXPECT_EQ(1, app.live()->plan()->index());
+    EXPECT_EQ(ResistanceControl::Plan, app.resistance()->owner());
+
+    press("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
+    EXPECT_EQ(QStringLiteral("intervall-5x2"), trainings.all().at(0).plan);
+    EXPECT_TRUE(QTest::qWaitFor([&] { return app.resistance()->owner() == ResistanceControl::Nobody; }, 1000));
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}
