@@ -155,6 +155,19 @@ TEST_F(MobeatzPulseControlViewTest, StandsBesideEveryViewAndCoversNothing) {
     }
 }
 
+// The buttons of a pause stand beside it too
+TEST_F(MobeatzPulseControlViewTest, StaysClearOfTheMenuInAPause) {
+    train(true);
+    trainer->setPaused(true);
+    QTest::qWait(300);
+    for (const QSize &size : {landscape, portrait}) {
+        Shell shell(*app, size);
+        ASSERT_TRUE(shown(shell, "menuButton") && shown(shell, "pulseControlBar"));
+        for (const char *button : {"menuButton", "chooseTemplateButton"})
+            EXPECT_FALSE(box(shell, "pulseControlBar").intersects(box(shell, button))) << button << " " << size.width();
+    }
+}
+
 TEST_F(MobeatzPulseControlViewTest, IsPictured) {
     train(true);
     PulseControl &control = *app->live()->pulseControl();

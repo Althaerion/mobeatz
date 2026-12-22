@@ -258,7 +258,8 @@ Item {
         id: menuButton
         objectName: "menuButton"
         visible: !shell.classic && !shell.choosing && !shell.running && (shell.connected || shell.menuOpen) // the page of the devices has its own
-        anchors { left: parent.left; bottom: parent.bottom; leftMargin: shell.insetLeft + 12; bottomMargin: shell.insetBottom + 12 }
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: (pulseBar.roomLeft > 0 ? pulseBar.roomLeft : shell.insetLeft) + 12
+                  bottomMargin: (pulseBar.roomBottom > 0 ? pulseBar.roomBottom : shell.insetBottom) + 12 }
         text: "Menü"
         onClicked: shell.openPage("MainMenu.qml")
     }
