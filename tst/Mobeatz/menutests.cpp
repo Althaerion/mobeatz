@@ -257,5 +257,5 @@ TEST_F(MobeatzMenuTest, LeadsToTheSwitchOfTheFloatingWindow) {
     EXPECT_TRUE(app->background()->windowOn());
     EXPECT_TRUE(back(shell));
     EXPECT_TRUE(gone(shell, "backgroundPage"));
-    EXPECT_TRUE(shell["settingsPage"]);
+    EXPECT_TRUE(shell["mobeatzSettingsPage"]);
 }

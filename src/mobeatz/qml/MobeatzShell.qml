@@ -20,6 +20,8 @@ Item {
     readonly property bool running: live !== null && live.running
     // Trained or about to: the view is shown, also when the connection breaks in between
     readonly property bool training: connected || (live !== null && live.seconds > 0 && !ended)
+    readonly property QtObject pulseControl: live ? live.pulseControl : null
+    property bool pulseControlOpen: false // its page
     property bool ended: false
     property bool menuOpen: false // asked for while the connection is broken
     property bool devicesOpen: false // asked for during a training
@@ -52,12 +54,14 @@ Item {
             app.functions.skip()
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || trainingsLayer.canGoBack
+    readonly property bool canGoBack: classic || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
     function goBack() {
         if (classic)
             classic = false
+        else if (pulseControlPage.active)
+            pulseControlOpen = false
         else if (trainingsLayer.canGoBack)
             trainingsLayer.goBack()
         else if (openPages.length > 0) {
@@ -94,17 +98,30 @@ Item {
 
         Loader {
             id: frameLoader
-            anchors.fill: parent
+            anchors { fill: parent; leftMargin: pulseBar.roomLeft; bottomMargin: pulseBar.roomBottom }
             active: shell.training && !shell.classic && shell.openPages.indexOf("ViewsPage.qml") < 0 // comes back with the new order
             sourceComponent: LiveFrame {
                 live: shell.live
                 evaluation: shell.app.evaluation
                 reducedMotion: shell.app.reducedMotion
-                insetLeft: shell.insetLeft; insetRight: shell.insetRight
-                insetTop: shell.insetTop; insetBottom: shell.insetBottom
+                insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
+                insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
                 onDevicesClicked: shell.devicesOpen = true
                 onPauseClicked: shell.running ? shell.startPauseRequested() : shell.menuOpen = true
             }
+        }
+
+        PulseControlBar {
+            id: pulseBar
+            anchors { left: parent.left; bottom: parent.bottom }
+            control: shell.pulseControl
+            visible: frameLoader.active && control !== null && control.offered
+            wide: parent.width > parent.height
+            readonly property real roomLeft: visible && wide ? width : 0
+            readonly property real roomBottom: visible && !wide ? height : 0
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onSettingsRequested: shell.pulseControlOpen = true
         }
 
         // Before the training, in a pause and in a break of the connection
@@ -254,6 +271,19 @@ Item {
         running: shell.running
         insetLeft: shell.insetLeft; insetRight: shell.insetRight
         insetTop: shell.insetTop; insetBottom: shell.insetBottom
+    }
+
+    Loader {
+        id: pulseControlPage
+        anchors.fill: parent
+        active: shell.pulseControlOpen && pulseBar.visible
+        onActiveChanged: if (!active) shell.pulseControlOpen = false
+        sourceComponent: PulseControlPage {
+            control: shell.pulseControl
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onCloseRequested: shell.pulseControlOpen = false
+        }
     }
 
     FrameButton {

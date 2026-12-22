@@ -33,6 +33,11 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         homeform *home = homeform::singleton();
         return home ? home->setTrainingProgram(rows, name) : nullptr;
     });
+    m_live.pulseControl()->connectTo(resistance());
+    connect(m_live.pulseControl(), &PulseControl::noted, this, [this](const PulseEvent &event) {
+        if (m_manager->device())
+            m_manager->device()->rawRecorder.pulseControl(event.toString().toUtf8());
+    });
     m_clock.start();
 
     // The app was closed during a simulation: the next start searches for a real trainer
@@ -45,9 +50,11 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     // More than once a second: no second is lost by jitter, and a pause or a break shows at once
     connect(&m_timer, &QTimer::timeout, this, [this] {
         bluetoothdevice *device = m_manager->device();
-        resistance()->update(device, m_clock.elapsed());
+        const qint64 now = m_clock.elapsed();
+        resistance()->update(device, now);
         followProgram();
         m_live.update(device, m_manager->heartRateDevice());
+        m_live.pulseControl()->update(m_live, device, now);
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>());

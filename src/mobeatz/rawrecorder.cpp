@@ -134,6 +134,8 @@ void RawRecorder::setMode(const QString &mode) {
         d->add(RawEvent::Mode, QBluetoothUuid(), mode.toUtf8());
 }
 
+void RawRecorder::pulseControl(const QByteArray &event) { d->add(RawEvent::PulseControl, QBluetoothUuid(), event); }
+
 QJsonObject RawRecorder::Private::createHeader() {
     const QString trainer = device->bluetoothDevice.name();
     settings = RawRecording::decodingSettings(trainer);
