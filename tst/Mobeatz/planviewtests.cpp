@@ -71,6 +71,38 @@ TEST_F(MobeatzPlanViewTest, KeepsThePanelApartFromTheOtherParts) {
     }
 }
 
+// The views without a panel use the field of the training time
+TEST_F(MobeatzPlanViewTest, EveryOtherViewShowsTheRemainingTimeAndTheTargets) {
+    loadIntervals();
+    begin();
+    run(400);
+    for (const char *id : {"orbit", "ladder"}) {
+        settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(id));
+        settings.qsettings.sync();
+        for (const QSize &size : {landscape, portrait}) {
+            Page page("LiveFrame.qml", properties(), size);
+            QTest::qWait(50);
+            EXPECT_EQ(QStringLiteral("0:20"), page.text("fieldTime")) << id;
+            EXPECT_EQ(QStringLiteral("Stufe 14, dann Stufe 7"), textOf(page["fieldTime"], "label")) << id;
+            EXPECT_TRUE(page["skipButton"]->isVisible());
+            const auto box = [&](const char *name) {
+                QQuickItem *item = page[name];
+                return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+            };
+            for (const char *name : {"controls", "field0", "field1", "field2", "field3"})
+                EXPECT_FALSE(box("fieldTime").intersects(box(name))) << id << " " << name << " " << size.width();
+            plan.abort();
+            EXPECT_EQ(QStringLiteral("6:40"), page.text("fieldTime")) << id;
+            live.clear();
+            loadIntervals();
+            begin();
+            run(400);
+        }
+        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+            Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")), QStringLiteral("vorgabe-") + QLatin1String(id), properties());
+    }
+}
+
 TEST_F(MobeatzPlanViewTest, Screenshots) {
     const QUrl frame(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml"));
     loadIntervals();

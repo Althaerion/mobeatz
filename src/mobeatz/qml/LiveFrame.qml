@@ -17,7 +17,9 @@ Item {
 
     // All views in the order of wiping. id: fixed name for stored settings, never change it
     property var views: [
-        { id: "landscape", name: "Landschaft", source: "LandscapeView.qml" }
+        { id: "landscape", name: "Landschaft", source: "LandscapeView.qml" },
+        { id: "orbit", name: "Orbit", source: "OrbitView.qml" },
+        { id: "ladder", name: "Leiter", source: "LadderView.qml" }
     ]
     readonly property string currentView: pages.currentIndex >= 0 ? views[pages.currentIndex].id : ""
     readonly property alias timeWindow: stored.time_window // seconds, 0 for the whole training
@@ -85,10 +87,10 @@ Item {
         visible: !fieldEditor.active
         anchors { right: parent.right; rightMargin: Math.max(16, frame.insetRight + 4) }
         y: Math.max(8, frame.insetTop)
-        width: buttons.width + (evaluationButton.visible && !frame.landscape ? evaluationButton.width + 8 : 0)
+        width: buttons.width + (frame.landscape ? 0 : (evaluationButton.visible ? evaluationButton.width + 8 : 0) + (skipButton.visible ? skipButton.width + 8 : 0))
         height: badge.visible ? badge.y + badge.height : below - 8
         // Landscape: the button is under the others, beside them it would come too close to the middle of the view
-        readonly property real below: buttons.height + 8 + ((evaluationButton.visible && frame.landscape) || skipButton.visible ? skipButton.height + 8 : 0)
+        readonly property real below: buttons.height + 8 + (frame.landscape && (evaluationButton.visible || skipButton.visible) ? skipButton.height + 8 : 0)
 
         Row {
             id: buttons
@@ -129,8 +131,9 @@ Item {
             id: skipButton
             objectName: "skipButton"
             visible: frame.live !== null && frame.live.plan.started
-            x: controls.width - width - (frame.landscape && evaluationButton.visible ? evaluationButton.width + 8 : 0)
-            y: buttons.height + 8
+            x: frame.landscape ? controls.width - width - (evaluationButton.visible ? evaluationButton.width + 8 : 0)
+                               : evaluationButton.visible ? evaluationButton.width + 8 : 0
+            y: frame.landscape ? buttons.height + 8 : 0
             Accessible.name: "Abschnitt überspringen"
             onClicked: frame.live.plan.skip()
             Shape {

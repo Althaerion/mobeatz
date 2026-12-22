@@ -19,6 +19,14 @@ Item {
     // Room of the buttons of the frame in the top right corner, measured from the edges of the view
     readonly property real controlsWidth: frame ? frame.controlsWidth : 0
     readonly property real controlsHeight: frame ? frame.controlsHeight : 0
+    // The same with every button and the badge, whether they are visible or not: what lies below this never moves
+    readonly property real controlsRoom: Math.max(8, frame ? frame.insetTop : 0) + (landscape ? 142 : 86)
+
+    // For a view without a PlanPanel: its field of the time shows the time left in the section, and below it the target
+    // and what comes next (standard and standardText of the MetricField)
+    readonly property bool inPlan: live !== null && live.plan !== null && live.plan.started
+    readonly property string timeMetric: inPlan ? "planRemaining" : "elapsed"
+    readonly property string timeText: inPlan ? live.plan.target + ", dann " + live.plan.nextTarget : ""
 
     // The second of the training shown now. Runs smoothly behind live.seconds and arrives with the next value
     property real shownSeconds: 0
