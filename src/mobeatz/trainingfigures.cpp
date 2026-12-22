@@ -10,7 +10,6 @@
 namespace {
 
 constexpr double missing = std::numeric_limits<double>::quiet_NaN();
-constexpr int warmingUp = 300;     // the pulse is still climbing, whatever the power
 constexpr int minuteBefore = 60;   // the pulse follows the power about half a minute later, the middle of this minute
 constexpr int pulseRange = 3;      // bpm to both sides
 constexpr int secondsAtPulse = 120;

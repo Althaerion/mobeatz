@@ -58,7 +58,7 @@ Flickable {
         Note {
             width: parent.width
             visible: panel.groups.length > 0
-            text: panel.groups.length > 1 ? "Diese Trainings sind jeweils untereinander vergleichbar:" : "Vergleichbare Trainings:"
+            text: panel.groups.length > 1 ? "Gruppen vergleichbarer Trainings:" : "Vergleichbare Trainings:"
         }
         Flow {
             width: parent.width

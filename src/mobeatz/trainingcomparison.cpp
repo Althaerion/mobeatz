@@ -32,7 +32,7 @@ QVariantMap valuesOf(const Training &training, const TrainingFigures &figures, i
     const QVector<double> power = TrainingFigures::smoothed(training.power, smoothing);
     QVector<double> efficiency = TrainingFigures::smoothed(training.heart, smoothing);
     for (int i = 0; i < efficiency.size(); i++)
-        efficiency[i] = power.at(i) / efficiency.at(i);
+        efficiency[i] = i < TrainingFigures::warmingUp ? qQNaN() : power.at(i) / efficiency.at(i);
     return {{QStringLiteral("id"), info.id},
             {QStringLiteral("title"), info.title()},
             {QStringLiteral("name"), info.name},
@@ -319,7 +319,7 @@ QVariantList TrainingComparison::candidates(const QStringList &chosen) const {
         if (candidate[QStringLiteral("excluded")].toBool())
             continue;
         const QString id = candidate[QStringLiteral("id")].toString();
-        candidate[QStringLiteral("comparable")] = comparable.contains(id) && !chosen.contains(id);
+        candidate[QStringLiteral("comparable")] = comparable.contains(id) && id != chosen.value(0);
         candidates.append(candidate);
     }
     return candidates;

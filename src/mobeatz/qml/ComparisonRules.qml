@@ -16,9 +16,11 @@ Flickable {
                   text: "Beide brauchen dieselbe Trainingsart und dasselbe Gerät. Das kürzere dauert mindestens drei Viertel "
                         + "so lange wie das längere. Dazu folgen beide derselben Vorgabe, oder ihre mittlere Pulszone liegt "
                         + "höchstens eine halbe Zone auseinander. Die mittlere Pulszone ist der Schnitt über die ganze Zeit mit "
-                        + "Puls: halb Zone 2 und halb Zone 3 ergibt 2,5." },
+                        + "Puls: halb Zone 2 und halb Zone 3 ergibt 2,5. "
+                        + "Eine Gruppe enthält alle Trainings, die mit ihrem neuesten vergleichbar sind." },
                 { title: "Welche zählen nicht?",
-                  text: "Trainings ohne Trainingsart, simulierte und solche, die du vom Vergleich ausgeschlossen hast. "
+                  text: "Simulierte und solche, die du vom Vergleich ausgeschlossen hast, zählen nirgends. Trainings ohne "
+                        + "Trainingsart zählen nur bei der Zeit je Pulszone, den besten Minuten und dem längsten Training. "
                         + "Korrigierte Trainings zählen mit den korrigierten Werten." },
                 { title: "Effizienz",
                   text: "Mittlere Leistung geteilt durch mittleren Puls. Steigt sie, leistest du bei gleichem Puls mehr." },

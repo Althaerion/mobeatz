@@ -64,6 +64,7 @@ Item {
             model: chart.courses.length
             Shape {
                 anchors.fill: parent
+                z: index // the solid line at the bottom, else it hides those that run exactly the same
                 layer.enabled: true
                 layer.samples: 4
                 ShapePath {
@@ -81,6 +82,7 @@ Item {
         Repeater {
             model: chart.courses.length
             SeriesKey {
+                z: 4
                 readonly property int at: chart.letterAt(index)
                 visible: at >= 0
                 number: index

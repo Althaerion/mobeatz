@@ -65,7 +65,7 @@ TEST_F(MobeatzComparisonPageTest, IsReachedFromTheListAndLeftStepByStep) {
     ASSERT_TRUE(layer["compareButton"]->isEnabled());
     layer.click("compareButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return shows(layer, "comparedCourses"); }, 20000));
-    EXPECT_EQ("25:00", layer.text("cell-0-0"));
+    EXPECT_EQ("25:00", layer.text("cell-0-0").toStdString());
     EXPECT_EQ(QString::number(qRound(store->info(b).averagePower)), layer.text("cell-1-1"));
     EXPECT_FALSE(shows(layer, "notComparable"));
 
@@ -106,7 +106,8 @@ TEST_F(MobeatzComparisonPageTest, ShowsTrendsAndBestValues) {
     EXPECT_TRUE(shows(page, "noGroups"));
     for (int i = 0; i < 4; i++)
         add(31 - 10 * i, 120 + 3 * i);
-    ASSERT_TRUE(QTest::qWaitFor([&] { return shows(page, "best-best20"); }, 20000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return store->figures().size() == 4 && !store->comparison()->running(); }, 20000));
+    QTest::qWait(50);
     EXPECT_FALSE(shows(page, "noGroups"));
     const auto statement = [&](const char *trend) { return textOf(page[trend], "statement").toStdString(); };
     EXPECT_EQ(0u, statement("efficiencyTrend").find("Effizienz +")) << statement("efficiencyTrend");
@@ -128,10 +129,10 @@ TEST_F(MobeatzComparisonPageTest, IsPictured) {
     const QUrl url(QStringLiteral("qrc:/mobeatz/qml/ComparisonPage.qml"));
     EXPECT_TRUE(screenshot.save(url, "trends", properties()));
     EXPECT_TRUE(screenshot.save(url, "erklaerung", properties({{"tab", "rules"}})));
-    EXPECT_TRUE(screenshot.save(url, "vergleich-auswahl", properties({{"tab", "compare"}, {"chosen", ids.mid(0, 3)}})));
+    EXPECT_TRUE(screenshot.save(url, "vergleich-auswahl", properties({{"tab", "compare"}, {"chosen", QStringList(ids.mid(0, 3))}})));
     EXPECT_TRUE(screenshot.save(QUrl(QStringLiteral("qrc:/mobeatz/qml/TrainingsLayer.qml")), "liste", properties({{"listOpen", true}})));
     // Whole pages, longer than the screen
-    for (const QSize &size : {QSize(952, 1000), QSize(427, 1900)}) {
+    for (const QSize &size : {QSize(952, 940), QSize(427, 1900)}) {
         for (const char *tab : {"trends", "compare"}) {
             Page page("ComparisonPage.qml", properties({{"tab", tab}, {"chosen", QStringList{ids[0], ids[3], ids[6], intervals}}}), size);
             if (tab == std::string("compare")) {
@@ -142,8 +143,9 @@ TEST_F(MobeatzComparisonPageTest, IsPictured) {
             QTest::qWait(500);
             const QString name = QStringLiteral("%1-ganz-%2").arg(QLatin1String(tab), size.width() > 500 ? "quer" : "hochkant");
             const QString shots = qEnvironmentVariable("MOBEATZ_SHOTS");
-            if (!shots.isEmpty())
+            if (!shots.isEmpty()) {
                 EXPECT_TRUE(page.window.grabWindow().save(shots + "/" + name + ".png"));
+            }
         }
     }
 }

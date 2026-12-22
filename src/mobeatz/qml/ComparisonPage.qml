@@ -21,6 +21,9 @@ MobeatzPage {
 
     Row {
         id: tabs
+        // In landscape beside the title, height is scarce there
+        x: page.landscape ? parent.width - width - page.closeButton.width - 16 : 0
+        y: page.landscape ? -height - 8 : 0
         spacing: 6
         Repeater {
             model: [{ id: "trends", name: "Trends" }, { id: "compare", name: "Vergleichen" }, { id: "rules", name: "Erklärung" }]
@@ -35,9 +38,7 @@ MobeatzPage {
     Text {
         id: progress
         objectName: "figuresProgress"
-        // Beside the tabs or below them
-        x: page.landscape ? tabs.width + 16 : 0
-        y: page.landscape ? (tabs.height - height) / 2 : tabs.height + 4
+        y: page.landscape ? 0 : tabs.height + 4
         visible: page.comparison !== null && page.comparison.running
         text: visible ? "Kennzahlen werden berechnet: " + page.comparison.done + " von " + page.comparison.total : ""
         color: Style.accent
@@ -45,7 +46,7 @@ MobeatzPage {
     }
 
     Item {
-        anchors { fill: parent; topMargin: tabs.height + 8 + (progress.visible && !page.landscape ? progress.height : 0) }
+        anchors { fill: parent; topMargin: (page.landscape ? 0 : tabs.height + 8) + (progress.visible ? progress.height + 4 : 0) }
         TrendsPanel {
             anchors.fill: parent
             visible: page.tab === "trends"

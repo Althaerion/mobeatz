@@ -196,8 +196,9 @@ TEST_F(MobeatzTrainingComparisonTest, OffersTrainingsAndMarksTheComparableOnes) 
     const QString newest = add(1, 120), similar = add(2, 130), other = add(3, 120, 120, "locker");
     store->exclude(add(4, 120), true);
     compute();
-    const QVariantList all = comparison().candidates({newest});
+    const QVariantList all = comparison().candidates({newest, similar});
     ASSERT_EQ(3, all.size());
+    EXPECT_FALSE(all.at(0).toMap()["comparable"].toBool()); // it is the first itself
     EXPECT_EQ(similar, all.at(1).toMap()["id"].toString());
     EXPECT_TRUE(all.at(1).toMap()["comparable"].toBool());
     EXPECT_EQ(other, all.at(2).toMap()["id"].toString());
@@ -221,6 +222,8 @@ TEST_F(MobeatzTrainingComparisonTest, LaysTrainingsOverEachOther) {
     EXPECT_EQ(250, b["power"].toList().size()); // the same time axis
     EXPECT_DOUBLE_EQ(200, b["power"].toList().at(100).toDouble());
     EXPECT_DOUBLE_EQ(1.6, b["efficiencyCourse"].toList().at(100).toDouble());
+    EXPECT_TRUE(std::isnan(b["efficiencyCourse"].toList().at(49).toDouble())); // the first 5 minutes say nothing
+    EXPECT_FALSE(std::isnan(b["efficiencyCourse"].toList().at(50).toDouble()));
     EXPECT_DOUBLE_EQ(125, b["heart"].toList().at(100).toDouble());
     EXPECT_DOUBLE_EQ(6, b["resistance"].toList().at(100).toDouble());
     EXPECT_DOUBLE_EQ(200, b["averagePower"].toDouble());

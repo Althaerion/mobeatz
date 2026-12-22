@@ -78,7 +78,7 @@ Item {
             anchors.right: parent.right
             enabled: panel.chosen.length >= 2
             opacity: enabled ? 1 : 0.45
-            text: "Vergleichen"
+            text: panel.chosen.length >= 2 ? panel.chosen.length + " vergleichen" : "Vergleichen"
             fill: Style.accent; ink: Style.ink
             onClicked: panel.show()
         }
@@ -142,22 +142,14 @@ Item {
     Item {
         anchors.fill: parent
         visible: panel.showing
-        FrameButton {
-            id: otherButton
-            objectName: "otherButton"
-            text: "Andere wählen"
-            fill: Style.card
-            onClicked: panel.goBack()
-        }
         Note {
             objectName: "loadingNote"
-            y: 64
             visible: panel.trainings.length === 0
             text: "Trainings werden gelesen."
         }
         Flickable {
             objectName: "comparedCourses"
-            anchors { fill: parent; topMargin: 56 }
+            anchors.fill: parent
             visible: panel.trainings.length > 0
             contentHeight: content.height
             boundsBehavior: Flickable.StopAtBounds
@@ -166,6 +158,12 @@ Item {
                 id: content
                 width: parent.width
                 spacing: 12
+                FrameButton {
+                    objectName: "otherButton"
+                    text: "Andere wählen"
+                    fill: Style.card
+                    onClicked: panel.goBack()
+                }
                 Repeater {
                     model: panel.trainings
                     Row {
@@ -210,7 +208,7 @@ Item {
                         }
                     }
                 }
-                Note { width: parent.width; text: "Leistung und Effizienz sind über 30 Sekunden gemittelt." }
+                Note { width: parent.width; text: "Leistung und Effizienz sind über 30 Sekunden gemittelt. Die Effizienz beginnt nach 5 Minuten, davor steigt der Puls erst an." }
 
                 Column {
                     id: table
@@ -232,10 +230,10 @@ Item {
                         }
                     }
                     Repeater {
-                        model: panel.rows
+                        model: panel.rows.length
                         Item {
                             id: line
-                            readonly property var facts: modelData
+                            readonly property var facts: panel.rows[index] // modelData loses the functions
                             readonly property int number: index
                             width: table.width
                             height: names.height + 10
