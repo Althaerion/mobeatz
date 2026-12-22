@@ -26,9 +26,25 @@ _Avoid_: Ghost, Referenz
 Ein geplanter Ablauf aus Abschnitten mit Dauer und je einem Hauptziel, dem ein **Training** folgt.
 _Avoid_: Trainingsprogramm, Plan, Vorlage
 
+**Zielzeit**:
+Die freiwillig gewählte Dauer eines **Trainings** ohne **Vorgabe**. Das Training läuft danach weiter.
+_Avoid_: Trainingsdauer, Timer
+
+**Ansage**:
+Ein kurzer gesprochener Satz im **Training**, zum Wechsel in einer **Vorgabe** oder zum Stand der **Zielzeit**.
+_Avoid_: Sprachausgabe, TTS
+
 **Rohdaten-Aufzeichnung**:
 Der unveränderte Mitschnitt dessen, was der **Trainer** sendet, zum späteren Abspielen im Simulator.
 _Avoid_: Log, Debugdaten
+
+**Zusammenfassung**:
+Das Ergebnis eines **Trainings** direkt nach dem Beenden: Zeit je **Pulszone**, neue Bestwerte und der Vergleich mit dem letzten ähnlichen.
+_Avoid_: Auswertung, Bericht
+
+**Datensicherung**:
+Eine Datei mit allen **Trainings**, Angaben, **Vorgaben**, Einstellungen und **Rohdaten-Aufzeichnungen**, aus der sich Fehlendes wiederherstellen lässt.
+_Avoid_: Backup, Export
 
 ### Anzeige
 
@@ -45,6 +61,22 @@ _Avoid_: Kachel, Tile, Widget
 **Effizienz**:
 Leistung geteilt durch Puls, in Watt pro Herzschlag je Minute. Ein höherer Wert ist besser.
 _Avoid_: Puls pro Leistung, Wirkungsgrad
+
+**Effizienzabfall**:
+Der Unterschied der **Effizienz** zwischen erster und zweiter Hälfte eines **Trainings**, in Prozent.
+_Avoid_: Entkopplung, Drift
+
+**Puls-Leistungs-Kurve**:
+Der Puls eines **Trainings** aufgetragen über der Leistung, wie gemessen als Schleifen oder um die **Pulsverzögerung** bereinigt als Band.
+_Avoid_: Hysteresekurve, Streudiagramm
+
+**Pulsverzögerung**:
+Die Zeit, um die der Puls einer Änderung der Leistung nachläuft.
+_Avoid_: Trägheit, Lag
+
+**Pulserholung**:
+Um wie viele Schläge der Puls in der ersten Minute nach dem Beenden im Stehen fällt. Ein höherer Wert ist besser.
+_Avoid_: Ruhepuls, Erholungspuls
 
 **Pulszone**:
 Einer von fünf aneinandergrenzenden Pulsbereichen, die die Belastung einordnen.
