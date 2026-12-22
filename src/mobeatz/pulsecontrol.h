@@ -104,6 +104,7 @@ class PulseControl : public QObject {
     ResistanceControl *m_control = nullptr;
     QPointer<bluetoothdevice> m_device;
     bool m_offered = false;
+    bool m_testing = false; // a Standardtest runs, its level has to stay
     State m_state = Off;
     QString m_status;
     QString m_refusal;
