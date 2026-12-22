@@ -6,6 +6,7 @@
         <file>fonts/FamiljenGrotesk-Medium.ttf</file>
         <file>fonts/Lexend-ExtraBold.ttf</file>
         <file>qml/CoreView.qml</file>
+        <file>qml/EvaluationPage.qml</file>
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
         <file>qml/HeartBeat.qml</file>

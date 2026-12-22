@@ -1225,7 +1225,7 @@ public class CustomQtActivity extends QtActivity {
 
     // Folder of the QZ files on Android 14+ (Documents/QZ) as a document of the external storage
     // provider, so the folder picker opens there.
-    private static final String QZ_DOCUMENTS_TREE_ID = "primary:Documents/QZ";
+    private static final String QZ_DOCUMENTS_TREE_ID = "primary:Documents/Mobeatz";
 
     // Opens the system folder picker to import every .fit file of a folder. After the app is
     // reinstalled, the workouts left in Documents/QZ by the previous install are hidden from the

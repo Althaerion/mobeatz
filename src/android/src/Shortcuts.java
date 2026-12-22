@@ -53,7 +53,7 @@ public class Shortcuts {
                     ShortcutInfo shortcut = new ShortcutInfo.Builder(context, "id" + fileNameWithoutExtension)
                             .setShortLabel(fileNameWithoutExtension)
                             .setLongLabel("Open " + fileNameWithoutExtension)
-                            .setIcon(Icon.createWithResource(context, R.drawable.icon))
+                            .setIcon(Icon.createWithResource(context, R.mipmap.ic_mobeatz))
                             .setIntent(intent)
                             .build();
 

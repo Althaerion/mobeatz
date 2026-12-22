@@ -80,7 +80,7 @@ double metric::applySettings(double v, bool applyGainAndOffset) {
 
 void metric::setValue(double v, bool applyGainAndOffset, bool includeZeroInStats) {
     // QSettings only for the types that read it: setValue runs for every value of every metric
-    if (m_type == METRIC_WATT || m_type == METRIC_SPEED)
+    if (!m_raw && (m_type == METRIC_WATT || m_type == METRIC_SPEED))
         v = applySettings(v, applyGainAndOffset);
 
     // UTC: no local-time conversion on every value; callers only use differences (msecsTo/secsTo) and epoch
@@ -166,7 +166,7 @@ void metric::clear(bool accumulator) {
 
 double metric::valueRaw() {
     double v = m_value;
-    if (m_type != METRIC_WATT && m_type != METRIC_SPEED)
+    if (m_raw || (m_type != METRIC_WATT && m_type != METRIC_SPEED))
         return v;
     QSettings settings;
 

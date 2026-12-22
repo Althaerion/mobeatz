@@ -1,5 +1,6 @@
 #include "Tools/testsettings.h"
 #include "devices/fakeelliptical/fakeelliptical.h"
+#include "evaluationstate.h"
 #include "livestate.h"
 #include "page.h"
 #include "screenshot.h"
@@ -113,14 +114,16 @@ TEST_F(MobeatzPosterCoreTest, ThePosterShowsTheWholePulse) {
 TEST_F(MobeatzPosterCoreTest, KeepTheirPartsApart) {
     const QStringList names{QStringLiteral("pulse"),  QStringLiteral("zoneName"), QStringLiteral("fieldTime"),
                             QStringLiteral("field0"), QStringLiteral("field1"),   QStringLiteral("field2"),
-                            QStringLiteral("field3"), QStringLiteral("controls")};
+                            QStringLiteral("field3"), QStringLiteral("controls"), QStringLiteral("badge")};
     for (const char *id : {"poster", "core"}) {
         startWith(id);
         for (const QVector<double> &v : {QVector<double>{5, 45, 5, 5}, {150, 141, 70, 12}, {999, 230, 188, 100}}) {
             train(v.at(0), v.at(1), v.at(2), v.at(3), 35999); // 9:59:59
             for (const QSize &size : {landscape, portrait}) {
                 for (const bool bars : {false, true}) { // camera and system bars
+                    EvaluationState evaluation;
                     QVariantMap all = properties(true);
+                    all.insert(QStringLiteral("evaluation"), QVariant::fromValue(&evaluation));
                     const int left = bars && size == landscape ? 60 : 0, top = bars && size == portrait ? 60 : 0;
                     const int bottom = bars ? 24 : 0;
                     all.insert(QStringLiteral("insetLeft"), left);
@@ -129,6 +132,7 @@ TEST_F(MobeatzPosterCoreTest, KeepTheirPartsApart) {
                     Page page("LiveFrame.qml", all, size);
                     for (const char *name : {"fieldTime", "field0", "field1", "field2", "field3"})
                         page[name]->setProperty("standardLabel", true); // as with another metric
+                    page["badge"]->setWidth(170); // the longest text
                     QTest::qWait(50);
                     const QRectF free = QRectF(QPointF(0, 0), size).adjusted(left, top, 0, -bottom);
                     QVector<QRectF> boxes;
@@ -137,7 +141,7 @@ TEST_F(MobeatzPosterCoreTest, KeepTheirPartsApart) {
                         ASSERT_TRUE(item) << id << " " << qPrintable(name);
                         const QRectF box = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
                         EXPECT_TRUE(free.contains(box)) << id << " " << qPrintable(name) << " of " << size.width();
-                        for (int i = 0; i < boxes.size(); i++)
+                        for (int i = 0; i < boxes.size() - (name == QStringLiteral("badge") ? 1 : 0); i++) // it belongs to the controls
                             EXPECT_FALSE(boxes.at(i).intersects(box))
                                 << id << " " << qPrintable(name) << " over " << qPrintable(names.at(i)) << ", power "
                                 << v.at(0) << ", width " << size.width() << ", bars " << bars;
@@ -286,10 +290,13 @@ TEST_F(MobeatzPosterCoreTest, ScreenshotsInAllZones) {
         startWith(id);
         const QString name = id == QByteArray("poster") ? QStringLiteral("plakat") : QStringLiteral("kern");
         const QUrl frame(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml"));
+        EvaluationState evaluation; // its button is there in the app
+        QVariantMap all = properties();
+        all.insert(QStringLiteral("evaluation"), QVariant::fromValue(&evaluation));
         for (int zone = 0; zone <= 5; zone++) {
             train(powers[zone], zone ? pulseIn(zone) : qQNaN(), 58 + 5 * zone, 4 + 2 * zone);
             ASSERT_EQ(zone, live.zone());
-            EXPECT_TRUE(Screenshot().save(frame, name + QStringLiteral("-zone%1").arg(zone), properties(), 1100));
+            EXPECT_TRUE(Screenshot().save(frame, name + QStringLiteral("-zone%1").arg(zone), all, 1100));
         }
         {
             LiveState state;

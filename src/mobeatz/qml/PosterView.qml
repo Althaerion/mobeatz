@@ -95,8 +95,9 @@ LiveView {
         objectName: "fieldTime"
         host: view; name: "time"; standard: "elapsed"
         x: view.landscape ? view.columnX : zoneName.x + zoneName.width + 12
-        y: view.landscape ? Math.max(view.height * 0.23, view.controlsHeight + 4) : zoneName.y
-        width: view.width - view.marginRight - x
+        y: view.landscape ? Math.max(view.height * 0.23, zoneName.y + zoneName.height + 4) : zoneName.y
+        // Landscape: left of the badge under the buttons, it is up to 170 wide
+        width: view.width - x - (view.landscape ? view.controlsWidth + 130 : view.marginRight)
         size: view.landscape ? 40 : zoneName.height
         standardLabel: false
         family: Style.posterFont

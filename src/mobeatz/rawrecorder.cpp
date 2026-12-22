@@ -65,6 +65,7 @@ struct RawRecorder::Private {
     QList<RawEvent> events; // not written yet
     QList<RawEvent> recent; // written, the last seconds
     bool pausedBeforeRecent = false;
+    QString modeBeforeRecent; // the mode at the start of the file or of recent
     bool replaying = false;
 
     void add(RawEvent::Type type, const QBluetoothUuid &characteristic = QBluetoothUuid(),
@@ -100,8 +101,10 @@ void RawRecorder::setReplaying() { d->replaying = true; }
 bool RawRecorder::replaying() const { return d->replaying; }
 
 void RawRecorder::packet(const QBluetoothUuid &characteristic, const QByteArray &data) {
-    if (d->header.isEmpty() && !recordingFolder.isEmpty())
+    if (d->header.isEmpty() && !recordingFolder.isEmpty()) {
+        d->modeBeforeRecent = d->mode;
         d->header = d->createHeader();
+    }
     d->add(RawEvent::Packet, characteristic, data);
 }
 
@@ -139,7 +142,7 @@ QJsonObject RawRecorder::Private::createHeader() {
         {QStringLiteral("trainer"), trainer},
         {QStringLiteral("trainerWithoutAddress"), withoutAddress(trainer, device->bluetoothDevice.address())},
         {QStringLiteral("app"), QCoreApplication::applicationVersion()},
-        {QStringLiteral("mode"), mode},
+        {QStringLiteral("mode"), modeBeforeRecent},
         {QStringLiteral("settings"), settings},
         {QStringLiteral("start"), QDateTime::fromMSecsSinceEpoch(start).toString(Qt::ISODateWithMs)},
     };
@@ -219,6 +222,8 @@ void RawRecorder::Private::flush() {
     while (recent.at(old).ms < lastWritten - leadInMs) {
         if (recent.at(old).type == RawEvent::Paused || recent.at(old).type == RawEvent::Resumed)
             pausedBeforeRecent = recent.at(old).type == RawEvent::Paused;
+        if (recent.at(old).type == RawEvent::Mode)
+            modeBeforeRecent = QString::fromUtf8(recent.at(old).data);
         ++old;
     }
     recent.erase(recent.begin(), recent.begin() + old);
