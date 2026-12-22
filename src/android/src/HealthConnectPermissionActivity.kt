@@ -63,7 +63,7 @@ class HealthConnectPermissionActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PERMISSIONS = "org.cagnulen.qdomyoszwift.healthconnect.PERMISSIONS"
-        const val EXTRA_BY_PERSON = "org.cagnulen.qdomyoszwift.healthconnect.BY_PERSON"
+        const val EXTRA_BY_PERSON = "app.mobeatz.BY_PERSON"
 
         private const val TAG = "HealthConnectPermissionActivity"
     }
