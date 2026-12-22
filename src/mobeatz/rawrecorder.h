@@ -42,6 +42,9 @@ class RawRecorder {
     /** The control by the pulse did something, PulseEvent::toString(). */
     void pulseControl(const QByteArray &event);
 
+    /** The last block of a recorder could not be written, e.g. because the storage is full. It is kept and tried again. */
+    static bool failing();
+
     /** Blocks until everything handed over so far is in the files. */
     static void waitForWrites();
 

@@ -63,6 +63,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>(),
                                m_standardTests.run().level > 0 ? m_standardTests.run().toString()
                                                                : m_live.plan()->trainingId());
+        readStorage();
         m_evaluation.update(device);
         m_background.update(m_live, QDateTime::currentMSecsSinceEpoch());
         HeartZones::current().applyToQz(); // the settings of QZ may change them
@@ -194,6 +195,13 @@ void MobeatzApp::followProgram() {
         m_programLoaded = loaded;
         emit programLoadedChanged();
     }
+}
+
+void MobeatzApp::readStorage() {
+    if (m_storageFull == RawRecorder::failing())
+        return;
+    m_storageFull = !m_storageFull;
+    emit storageFullChanged();
 }
 
 void MobeatzApp::readReducedMotion() {

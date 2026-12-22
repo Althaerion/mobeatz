@@ -69,6 +69,16 @@ MobeatzPage {
                 font { family: Style.textFont; pixelSize: 16 }
                 lineHeight: 1.15
             }
+            Text {
+                objectName: "storageFull"
+                width: parent.width
+                visible: typeof mobeatz !== "undefined" && mobeatz.storageFull === true
+                wrapMode: Text.WordWrap
+                text: "Der Speicher ist voll. Das laufende Training wird erst wieder mitgeschrieben, wenn Platz frei ist. Bis dahin "
+                      + "merkt sich die App die Daten."
+                color: Style.accent
+                font { family: Style.boldFont; bold: true; pixelSize: 16 }
+            }
         }
 
         footer: Item { width: 1; height: 24 }

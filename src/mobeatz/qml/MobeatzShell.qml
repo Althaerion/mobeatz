@@ -119,6 +119,7 @@ Item {
                 live: shell.live
                 evaluation: shell.app.evaluation
                 reducedMotion: shell.app.reducedMotion
+                storageFull: shell.app.storageFull
                 insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
                 onDevicesClicked: shell.devicesOpen = true
