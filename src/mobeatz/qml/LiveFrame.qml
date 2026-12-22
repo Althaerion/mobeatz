@@ -14,10 +14,7 @@ Item {
     property real insetBottom: 0
     signal pauseClicked()
 
-    // All views in the order of wiping. id: fixed name for stored settings, never change it
-    property var views: [
-        { id: "landscape", name: "Landschaft", source: "LandscapeView.qml" }
-    ]
+    property var views: ViewOrder.shown // in the order of wiping
     readonly property string currentView: pages.currentIndex >= 0 ? views[pages.currentIndex].id : ""
     readonly property alias timeWindow: stored.time_window // seconds, 0 for the whole training
 
@@ -49,7 +46,7 @@ Item {
         highlightRangeMode: ListView.StrictlyEnforceRange
         highlightMoveDuration: frame.reducedMotion ? 0 : 250
         boundsBehavior: Flickable.StopAtBounds
-        interactive: count > 1 && !fieldEditor.active
+        interactive: count > 1 && !fieldEditor.active && !finger.fromEdge
         model: frame.views.length
         property bool ready: false
         onCurrentIndexChanged: if (ready) stored.last_view = frame.views[currentIndex].id
@@ -78,6 +75,15 @@ Item {
         }
     }
 
+    // Along the left and right edge the back gesture of Android begins (30 dp wide). A finger from there wipes nothing
+    Item { // above the views, otherwise they take the finger before the handler sees it
+        anchors.fill: parent
+        PointHandler {
+            id: finger
+            readonly property bool fromEdge: active && (point.pressPosition.x < 32 || point.pressPosition.x > frame.width - 32)
+        }
+    }
+
     Item {
         id: controls
         objectName: "controls"
@@ -97,6 +103,7 @@ Item {
                 objectName: "timeWindowButton"
                 readonly property var choices: [60, 300, 900, 0]
                 width: 84
+                visible: frame.views[pages.currentIndex] !== undefined && frame.views[pages.currentIndex].timeAxis !== false
                 text: frame.timeWindow > 0 ? frame.timeWindow / 60 + " min" : "Alles"
                 Accessible.name: "Zeitachse: " + text
                 onClicked: stored.time_window = choices[(choices.indexOf(frame.timeWindow) + 1) % choices.length]

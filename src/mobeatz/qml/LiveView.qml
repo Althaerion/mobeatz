@@ -19,9 +19,12 @@ Item {
     // Room of the buttons of the frame in the top right corner, measured from the edges of the view
     readonly property real controlsWidth: frame ? frame.controlsWidth : 0
     readonly property real controlsHeight: frame ? frame.controlsHeight : 0
+    // The same with every button and the badge, whether they are visible or not: what lies below this never moves
+    readonly property real controlsRoom: Math.max(8, frame ? frame.insetTop : 0) + (landscape ? 142 : 86)
 
     // The second of the training shown now. Runs smoothly behind live.seconds and arrives with the next value
     property real shownSeconds: 0
+    property bool gliding: true // false: the view does not show it, saves 60 pictures a second
     // Time in ms until the next value, for animations of values that belong to the curve
     property int tick: 1000
     property double lastTick: 0
@@ -32,7 +35,7 @@ Item {
         lastTick = now
         glide.stop()
         var target = live ? live.seconds : 0
-        if (reducedMotion || target < shownSeconds || target - shownSeconds > 60) {
+        if (reducedMotion || !gliding || target < shownSeconds || target - shownSeconds > 60) {
             shownSeconds = target
         } else {
             glide.to = target
