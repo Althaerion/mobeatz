@@ -292,12 +292,12 @@ TEST_F(MobeatzSummaryPageTest, IsPictured) {
         store->summary()->show(id);
         ASSERT_TRUE(filled());
         for (const QSize &size : {landscape, portrait}) {
-            if (secondsAgo < 60)
-                app->recovery()->update(belt.get(), 0, base); // the second does not go on
+            belt->setHeart(131);
+            app->recovery()->update(belt.get(), 0, QDateTime::currentMSecsSinceEpoch());
             Page page("TrainingsLayer.qml", {{"app", QVariant::fromValue(app.get())},
                                              {"trainings", QVariant::fromValue(store.get())}, {"summaryId", id}}, size);
             QTest::qWait(300);
-            EXPECT_TRUE(page["recoveryPanel"]->isVisible());
+            EXPECT_EQ(secondsAgo < 60, page["skipRecovery"]->isVisible());
             const QString shots = qEnvironmentVariable("MOBEATZ_SHOTS");
             if (!shots.isEmpty()) {
                 EXPECT_TRUE(page.window.grabWindow().save(QStringLiteral("%1/%2-%3.png").arg(shots, QLatin1String(name),
