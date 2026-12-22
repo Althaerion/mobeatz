@@ -3,6 +3,7 @@
 #include "mobeatzapp.h"
 #include "page.h"
 #include "screenshot.h"
+#include "shell.h"
 #include "testhealthconnect.h"
 #include "trainingfiles.h"
 
@@ -108,21 +109,28 @@ TEST_F(MobeatzHealthConnectPageTest, ASimulatedTrainingCannotBeSent) {
     EXPECT_FALSE(shows(*page, "sendButton"));
 }
 
-TEST_F(MobeatzHealthConnectPageTest, OpensFromTheStartPage) {
+TEST_F(MobeatzHealthConnectPageTest, OpensFromTheMenuUnlessTheFunctionIsOff) {
     bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
     MobeatzApp app(&manager);
     app.setTrainings(store.get());
     app.setHealth(health.get());
-    for (const QSize &size : {landscape, portrait}) {
-        Page shell("MobeatzShell.qml", {{"app", QVariant::fromValue(&app)}}, size);
-        QTest::qWait(50);
-        ASSERT_LE(shell["healthButton"]->mapToScene(QPointF(shell["healthButton"]->width(), 0)).x(), size.width());
-        shell.click("healthButton");
-        EXPECT_TRUE(shows(shell, "healthConnectPage"));
-        shell.click("closeButton");
-        QTest::qWait(50);
-        EXPECT_FALSE(shows(shell, "healthConnectPage"));
-    }
+    const QString id = storeTraining(*store, start, 60);
+    Shell shell(app, landscape);
+    shell.click("menuButton");
+    shell.click("menu_healthConnect");
+    ASSERT_TRUE(shell["healthConnectPage"]);
+    EXPECT_EQ("Wird geprüft", shell.text("statusTitle")); // the page has got the object
+    shell.click("closeButton");
+
+    QObject *layer = shell["trainingsLayer"];
+    ASSERT_TRUE(layer);
+    EXPECT_TRUE(layer->property("health").value<QObject *>());
+    health->asked.clear();
+    app.functions()->select({"elliptical", "history"});
+    EXPECT_EQ(QStringList{"refresh"}, health->asked);
+    EXPECT_FALSE(layer->property("health").value<QObject *>());
+    shell.click("menuButton");
+    EXPECT_FALSE(shell["menu_healthConnect"]->isVisible());
 }
 
 TEST_F(MobeatzHealthConnectPageTest, IsPictured) {

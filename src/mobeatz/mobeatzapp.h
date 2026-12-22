@@ -1,10 +1,12 @@
 #ifndef MOBEATZ_MOBEATZAPP_H
 #define MOBEATZ_MOBEATZAPP_H
 
+#include "appfunctions.h"
 #include "evaluationstate.h"
 #include "healthconnect.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
+#include "settingsdirectory.h"
 #include "trainingstore.h"
 
 #include <QObject>
@@ -18,6 +20,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(LiveState *live READ live CONSTANT)
     Q_PROPERTY(EvaluationState *evaluation READ evaluation CONSTANT)
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
+    Q_PROPERTY(AppFunctions *functions READ functions CONSTANT)
+    Q_PROPERTY(SettingsDirectory *settings READ settings CONSTANT)
     /** Null in tests without stored trainings. */
     Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
     /** Null in tests without it. */
@@ -31,6 +35,8 @@ class MobeatzApp : public QObject {
     LiveState *live() { return &m_live; }
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
+    AppFunctions *functions() { return &m_functions; }
+    SettingsDirectory *settings() { return &m_settings; }
     TrainingStore *trainings() { return m_trainings; }
     /** Before the pages are loaded. */
     void setTrainings(TrainingStore *trainings);
@@ -54,6 +60,8 @@ class MobeatzApp : public QObject {
     LiveState m_live;
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
+    AppFunctions m_functions;
+    SettingsDirectory m_settings;
     TrainingStore *m_trainings = nullptr;
     HealthConnect *m_health = nullptr;
     QTimer m_timer;

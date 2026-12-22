@@ -1,4 +1,5 @@
 #include "Tools/testsettings.h"
+#include "appfunctions.h"
 #include "testhealthconnect.h"
 #include "trainingfiles.h"
 
@@ -16,6 +17,7 @@ class MobeatzHealthConnectTest : public testing::Test {
 
     void SetUp() override {
         settings.qsettings.clear();
+        settings.qsettings.setValue("mobeatz/wizard_done", true);
         settings.activate();
         startApp();
     }
@@ -161,6 +163,28 @@ TEST_F(MobeatzHealthConnectTest, AsksForPermissionsByItselfOnlyOnce) {
     health->requestPermissions(); // a person always can
     health->openSettings();
     EXPECT_EQ((QStringList{"refresh", "requestByPerson", "openSettings"}), health->asked);
+}
+
+TEST_F(MobeatzHealthConnectTest, DoesNotAskBeforeTheWizardIsDone) {
+    QSettings().setValue("mobeatz/wizard_done", false);
+    health->onStatus("missing", {"Trainings"});
+    EXPECT_FALSE(health->asked.contains("requestAtStart"));
+    QSettings().setValue("mobeatz/wizard_done", true);
+    health->onStatus("missing", {"Trainings"});
+    EXPECT_TRUE(health->asked.contains("requestAtStart"));
+}
+
+TEST_F(MobeatzHealthConnectTest, DoesNothingByItselfWhileTheFunctionIsOff) {
+    const QString waiting = storeTraining(*store, start.addDays(-1), 60);
+    AppFunctions().select({"elliptical", "history"});
+    startApp();
+    const QString id = storeTraining(*store, start, 60);
+    health->onStatus("missing", {"Trainings"});
+    health->onStatus("ready", {});
+    EXPECT_EQ(0, health->sent.size());
+    EXPECT_FALSE(health->asked.contains("requestAtStart"));
+    EXPECT_EQ("", state(id));
+    EXPECT_EQ("waiting", state(waiting));
 }
 
 TEST_F(MobeatzHealthConnectTest, AnAnswerForADeletedTrainingChangesNothing) {

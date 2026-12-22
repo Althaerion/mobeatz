@@ -1,5 +1,6 @@
 #include "healthconnect.h"
 
+#include "appfunctions.h"
 #include "trainingstore.h"
 
 #include <QGuiApplication>
@@ -24,6 +25,8 @@ const QString missingPermissions = QStringLiteral("missing");
 // The app has asked for the permissions once by itself
 const QString asked = QStringLiteral("mobeatz/health_connect_asked");
 
+bool isOn() { return AppFunctions::isOn(QStringLiteral("healthConnect")); }
+
 QJsonArray json(const QVector<double> &course) {
     QJsonArray values;
     for (const double value : course)
@@ -46,8 +49,12 @@ void clearException() {
 } // namespace
 
 HealthConnect::HealthConnect(TrainingStore *trainings, QObject *parent) : QObject(parent), m_trainings(trainings) {
-    connect(trainings, &TrainingStore::finished, this, &HealthConnect::send);
-    connect(trainings, &TrainingStore::extended, this, &HealthConnect::send);
+    const auto sendIfOn = [this](const QString &id) {
+        if (isOn())
+            send(id);
+    };
+    connect(trainings, &TrainingStore::finished, this, sendIfOn);
+    connect(trainings, &TrainingStore::extended, this, sendIfOn);
     connect(trainings, &TrainingStore::changed, this, &HealthConnect::openCountChanged);
     // The person may come back from the settings
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
@@ -69,6 +76,8 @@ HealthConnect::~HealthConnect() {
 
 void HealthConnect::start() {
     refresh();
+    if (!isOn())
+        return;
     for (const TrainingInfo &info : m_trainings->all())
         if (info.transferState == waiting)
             send(info.id);
@@ -113,10 +122,13 @@ void HealthConnect::onStatus(const QString &status, const QStringList &missing) 
         m_missing = missing;
         emit statusChanged();
     }
+    if (!isOn())
+        return;
     if (granted)
         sendOpen();
     QSettings settings;
-    if (status == missingPermissions && !settings.value(asked).toBool()) {
+    // Not over the wizard, there the function can still be switched off
+    if (status == missingPermissions && !AppFunctions().firstStart() && !settings.value(asked).toBool()) {
         settings.setValue(asked, true);
         askAndroid("requestAtStart");
     }
