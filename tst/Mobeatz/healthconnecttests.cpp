@@ -1,3 +1,4 @@
+#include "bodydata.h"
 #include "Tools/testsettings.h"
 #include "appfunctions.h"
 #include "livestate.h"
@@ -63,6 +64,15 @@ TEST_F(MobeatzHealthConnectTest, SendsAFinishedTrainingByItself) {
     health->onResult(id, "sent", "Es fehlt: Puls (keine Berechtigung).");
     EXPECT_EQ("sent", state(id));
     EXPECT_EQ("Es fehlt: Puls (keine Berechtigung).", store->info(id).transferError);
+}
+
+TEST_F(MobeatzHealthConnectTest, CountsTheActiveCaloriesWithTheEnteredBodyData) {
+    QSettings().setValue(QZSettings::age, 40);
+    ASSERT_EQ(QString(), BodyData().save("95", "190", "Female"));
+    storeTraining(*store, start, 600, [](int) { return TrainingSecond{150, 130, 72, 6}; });
+    ASSERT_EQ(1, health->sent.size());
+    const double atRest = 10 * 95 + 6.25 * 190 - 5 * 40 - 161; // kcal a day
+    EXPECT_NEAR(health->sent.at(0)["calories"].toDouble() - atRest / 144, health->sent.at(0)["activeCalories"].toDouble(), 0.1);
 }
 
 TEST_F(MobeatzHealthConnectTest, SendsTheOwnNameAndTheCorrections) {

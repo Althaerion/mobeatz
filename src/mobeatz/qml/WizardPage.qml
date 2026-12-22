@@ -1,7 +1,7 @@
 import QtQuick 2.15
 import "."
 
-// Chooses the functions of the app in four steps. Nothing changes before the end
+// Chooses the functions of the app in four steps, the fifth asks for weight and height. Nothing changes before the end
 MobeatzPage {
     id: page
     objectName: "wizardPage"
@@ -10,12 +10,14 @@ MobeatzPage {
     property var chosen: ({}) // id: true
     property var restart: []  // names of functions that wait for the next start of the app
     readonly property bool done: restart.length > 0
+    readonly property bool atBody: step === steps.length - 1
 
     readonly property var steps: [
         { group: "devices", title: "Geräte", text: "Worauf trainierst du?" },
         { group: "sensors", title: "Sensoren", text: "Was trägst oder nutzt du dazu?" },
         { group: "services", title: "Dienste", text: "Wohin sollen deine Trainings und Werte?" },
-        { group: "extras", title: "Extras", text: "Was soll Mobeatz sonst noch können?" }
+        { group: "extras", title: "Extras", text: "Was soll Mobeatz sonst noch können?" },
+        { group: "", title: "Körper", text: "Damit deine Kalorien stimmen. Du kannst es auch später unter „Pulszonen“ eintragen." }
     ]
 
     title: done ? "Gespeichert" : steps[step].title
@@ -45,6 +47,11 @@ MobeatzPage {
         } else if (step < steps.length - 1) {
             step++
         } else {
+            Qt.inputMethod.commit() // what is still being typed
+            bodyError.text = bodyFields.save()
+            if (bodyError.text !== "")
+                return
+            Qt.inputMethod.hide()
             restart = app.functions.select(Object.keys(chosen).filter(function (id) { return chosen[id] }))
             if (!done)
                 closeRequested()
@@ -73,12 +80,13 @@ MobeatzPage {
         id: list
         visible: !page.done
         anchors { left: parent.left; right: parent.right; top: question.bottom; bottom: buttons.top; topMargin: 12; bottomMargin: 12 }
-        contentHeight: rows.height
+        contentHeight: page.atBody ? body.height : rows.height
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         Grid {
             id: rows
             width: parent.width
+            visible: !page.atBody
             columns: page.landscape ? 2 : 1
             spacing: 8
             Repeater {
@@ -91,6 +99,29 @@ MobeatzPage {
                     checked: page.chosen[modelData.id] === true
                     onClicked: page.choose(modelData.id, checked)
                 }
+            }
+        }
+        Column {
+            id: body
+            visible: page.atBody // keeps what was typed
+            width: Math.min(parent.width, 560)
+            spacing: 8
+            Text {
+                id: bodyError
+                objectName: "bodyError"
+                width: parent.width
+                visible: text !== ""
+                color: "#ff9a8a"
+                wrapMode: Text.WordWrap
+                font { family: Style.boldFont; bold: true; pixelSize: 15 }
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+            }
+            BodyFields {
+                id: bodyFields
+                width: parent.width
+                body: page.app ? page.app.body : null
+                onAccepted: Qt.inputMethod.hide()
             }
         }
     }
@@ -128,7 +159,7 @@ MobeatzPage {
         FrameButton {
             objectName: "nextButton"
             anchors.right: parent.right
-            text: page.done || page.step === page.steps.length - 1 ? "Fertig" : "Weiter"
+            text: page.done || page.atBody ? "Fertig" : "Weiter"
             fill: Style.accent; ink: Style.ink
             onClicked: page.next()
         }

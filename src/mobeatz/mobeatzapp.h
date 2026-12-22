@@ -4,6 +4,7 @@
 #include "appfunctions.h"
 #include "backgrounddisplay.h"
 #include "backup.h"
+#include "bodydata.h"
 #include "deviceselection.h"
 #include "evaluationstate.h"
 #include "healthconnect.h"
@@ -29,6 +30,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(DeviceSelection *devices READ devices CONSTANT)
     Q_PROPERTY(EvaluationState *evaluation READ evaluation CONSTANT)
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
+    /** Weight, height and sex. */
+    Q_PROPERTY(BodyData *body READ body CONSTANT)
     /** Notification and floating window while another app is in front. */
     Q_PROPERTY(BackgroundDisplay *background READ background CONSTANT)
     Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
@@ -57,6 +60,7 @@ class MobeatzApp : public QObject {
     DeviceSelection *devices() { return &m_devices; }
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
+    BodyData *body() { return &m_body; }
     BackgroundDisplay *background() { return &m_background; }
     PlanStore *plans() { return &m_plans; }
     Replay *replay() { return &m_replay; }
@@ -86,6 +90,8 @@ class MobeatzApp : public QObject {
     Q_INVOKABLE bool chooseTemplate(const QString &id);
 
   signals:
+    /** The app was in the background and is in front again. */
+    void returned();
     void reducedMotionChanged();
     void storageFullChanged();
     void programLoadedChanged();
@@ -102,6 +108,7 @@ class MobeatzApp : public QObject {
     DeviceSelection m_devices;
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
+    BodyData m_body;
     BackgroundDisplay m_background;
     PlanStore m_plans;
     Replay m_replay{this};
@@ -117,6 +124,7 @@ class MobeatzApp : public QObject {
     QTimer m_devicesTimer;
     QElapsedTimer m_clock;
     bool m_reducedMotion = false;
+    bool m_away = false;
     bool m_storageFull = false;
 };
 
