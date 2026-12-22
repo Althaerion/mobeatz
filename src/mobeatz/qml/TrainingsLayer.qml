@@ -20,10 +20,17 @@ Item {
     property bool editedIsNew: false
     property bool deleting: false // the question is open
     property bool deleteFailed: false
+    property bool importOpen: false
+    property string correctingId: "" // the training whose correction page is open
     property int revision: 0      // counts the changes, details() is no property
 
     // The form stays: what was typed is not lost
-    function closePages() { deleting = false; shownId = ""; listOpen = false }
+    function closePages() { deleting = false; correctingId = ""; closeImport(); shownId = ""; listOpen = false }
+    // A running import goes on, its result is there when the page is opened again
+    function closeImport() {
+        importOpen = false
+        if (trainings && !trainings.importer.running && !trainings.importer.copying) trainings.importer.close()
+    }
     function detailsOf(id) { return revision >= 0 && trainings && id !== "" ? trainings.details(id) : ({}) }
 
     Connections {
@@ -42,6 +49,7 @@ Item {
             insetTop: over.insetTop; insetBottom: over.insetBottom
             onOpened: over.shownId = id
             onCloseRequested: over.listOpen = false
+            onImportRequested: over.importOpen = true
         }
     }
     Loader {
@@ -55,6 +63,29 @@ Item {
             onCloseRequested: over.shownId = ""
             onEditRequested: { over.editedIsNew = false; over.editedId = over.shownId }
             onDeleteRequested: { over.deleteFailed = false; over.deleting = true }
+            onCorrectRequested: over.correctingId = over.shownId
+            onExcludeRequested: over.trainings.exclude(over.shownId, excluded)
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: over.importOpen
+        sourceComponent: ImportPage {
+            trainings: over.trainings
+            insetLeft: over.insetLeft; insetRight: over.insetRight
+            insetTop: over.insetTop; insetBottom: over.insetBottom
+            onCloseRequested: over.closeImport()
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: over.correctingId !== ""
+        sourceComponent: CorrectionPage {
+            trainings: over.trainings
+            insetLeft: over.insetLeft; insetRight: over.insetRight
+            insetTop: over.insetTop; insetBottom: over.insetBottom
+            Component.onCompleted: training = over.trainings.details(over.correctingId)
+            onCloseRequested: over.correctingId = ""
         }
     }
     Loader {

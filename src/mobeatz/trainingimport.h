@@ -77,6 +77,7 @@ class TrainingImport : public QObject
     bool m_copying = false;
 #ifdef Q_OS_ANDROID
     void handleActivityResult(int request, int result, const QAndroidJniObject &data) override;
+    void copy(const QAndroidJniObject &data);
     QString m_pickedDevice;
 #endif
 };

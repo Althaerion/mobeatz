@@ -2,13 +2,13 @@
 #define MOBEATZ_TRAININGSTORE_H
 
 #include "training.h"
+#include "trainingimport.h"
 
 #include <QObject>
 #include <QSqlDatabase>
 #include <QVariantMap>
 
 class LiveState;
-class TrainingImport;
 
 /**
  * All trainings of Mobeatz. What a FIT file cannot hold is in mobeatz.sqlite, the files are next to it in the folder

@@ -123,10 +123,16 @@ void TrainingImport::handleActivityResult(int request, int result, const QAndroi
     constexpr int ok = -1;
     if (request != pickRequest || result != ok || !data.isValid())
         return;
+    // Everything else on the thread of Qt
+    QMetaObject::invokeMethod(this, [this, data] { copy(data); });
+}
+
+void TrainingImport::copy(const QAndroidJniObject &data) {
     const QString copies =
         QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/mobeatz-import");
-    QMetaObject::invokeMethod(this, [this] { m_copying = true; emit changed(); });
-    QThread *copy = QThread::create([this, data, copies] {
+    m_copying = true;
+    emit changed();
+    QThread *thread = QThread::create([this, data, copies] {
         const QAndroidJniObject paths = QAndroidJniObject::callStaticObjectMethod(
             picker, "copy", "(Landroid/content/Context;Landroid/content/Intent;Ljava/lang/String;)Ljava/lang/String;",
             QtAndroid::androidContext().object(), data.object(),
@@ -138,8 +144,8 @@ void TrainingImport::handleActivityResult(int request, int result, const QAndroi
             start(files, m_pickedDevice, copies);
         });
     });
-    connect(copy, &QThread::finished, copy, &QObject::deleteLater);
-    copy->start();
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->start();
 }
 #else
 void TrainingImport::pick(bool, const QString &) {}
