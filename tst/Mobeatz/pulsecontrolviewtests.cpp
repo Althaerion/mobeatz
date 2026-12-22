@@ -166,6 +166,8 @@ TEST_F(MobeatzPulseControlViewTest, StaysClearOfTheMenuInAPause) {
         for (const char *button : {"menuButton", "chooseTemplateButton"})
             EXPECT_FALSE(box(shell, "pulseControlBar").intersects(box(shell, button))) << button << " " << size.width();
     }
+    EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml")), QStringLiteral("pulsregelung-pause"),
+                                  {{QStringLiteral("app"), QVariant::fromValue(app.data())}}));
 }
 
 TEST_F(MobeatzPulseControlViewTest, IsPictured) {

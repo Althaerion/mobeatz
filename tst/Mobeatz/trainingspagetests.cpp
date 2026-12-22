@@ -160,12 +160,17 @@ TEST_F(MobeatzTrainingsPageTest, StoresTheEntries) {
 }
 
 TEST_F(MobeatzTrainingsPageTest, SaysWhereSimulatedTrainingsAreWhenThereAreNoOthers) {
+    {
+        ShellWindow page(*app, landscape);
+        page.click("menuButton");
+        page.click("menu_history");
+        ASSERT_TRUE(page.shows("nothingFound"));
+        EXPECT_EQ(std::string::npos, page.text("nothingFound").find("simuliert"));
+    }
+    store->set(storeTraining(*store, today), {{"simulated", 1}});
     ShellWindow page(*app, landscape);
     page.click("menuButton");
     page.click("menu_history");
-    ASSERT_TRUE(page.shows("nothingFound"));
-    EXPECT_EQ(std::string::npos, page.text("nothingFound").find("simuliert"));
-    store->set(storeTraining(*store, today), {{"simulated", 1}});
     ASSERT_TRUE(page.shows("nothingFound"));
     EXPECT_NE(std::string::npos, page.text("nothingFound").find("nur simulierte"));
     page.click("simulatedFilter");

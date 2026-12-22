@@ -20,6 +20,7 @@ class RecordingElliptical : public ypooelliptical {
 class TreadmillHeartRateTestAccess {
   public:
     static void selectMatrix(ypooelliptical &device) { device.selectMatrix(); }
+    static void selectKettler(ypooelliptical &device) { device.KETTLER = true; }
     // Every mode besides MX_AS in which forceResistance() sends the FTMS op code.
     static QList<bool ypooelliptical::*> otherFtmsModes() {
         return {&ypooelliptical::E35,       &ypooelliptical::SCH_590E,         &ypooelliptical::SCH_411_510E,

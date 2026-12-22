@@ -551,6 +551,9 @@ TEST(MobeatzAppTest, ASimulationAndTheTrainerAfterItAreTwoTrainings) {
     EXPECT_NEAR(4, missing, 1);
     EXPECT_FALSE(std::isnan(training.power.constFirst()));
     EXPECT_FALSE(std::isnan(training.power.constLast()));
+    ASSERT_EQ(1, info.pauses.size());
+    EXPECT_NEAR(5, info.pauses.at(0).second, 1);
+    EXPECT_NEAR(3, info.pauses.at(0).duration, 1);
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);

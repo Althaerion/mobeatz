@@ -80,9 +80,11 @@ TEST_F(MobeatzUnknownLevelTest, ASentLevelStaysWhenAPacketComesWithoutOne) {
 
 // QZ shows its estimate for the others. The control of the resistance does not believe it
 TEST_F(MobeatzUnknownLevelTest, AnEstimateIsNoReport) {
+    Access::selectKettler(trainer);
     Access::connectWithoutBluetooth(trainer);
     train(without, 5);
     EXPECT_GT(trainer.currentResistance().value(), 0);
+    EXPECT_EQ(Evaluation::Calculated, trainer.evaluation.resistance().source);
     EXPECT_EQ(0, resistance.reported());
     train(with, 1);
     EXPECT_EQ(12, resistance.reported());
