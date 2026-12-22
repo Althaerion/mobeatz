@@ -1,54 +1,12 @@
 #include "Tools/testsettings.h"
 #include "devices/bluetooth.h"
-#include "finditem.h"
 #include "mobeatzapp.h"
 #include "screenshot.h"
+#include "shell.h"
 
-#include <QQmlComponent>
 #include <QQuickItem>
-#include <QQuickWindow>
 #include <QTest>
 #include <gtest/gtest.h>
-
-namespace {
-
-/** The start page of Mobeatz in a window. */
-class Shell {
-  public:
-    Shell(MobeatzApp &app, const QSize &size) {
-        QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml")));
-        item.reset(qobject_cast<QQuickItem *>(component.createWithInitialProperties(
-            {{QStringLiteral("app"), QVariant::fromValue(&app)}})));
-        if (!item) {
-            qFatal("%s", qPrintable(component.errorString()));
-        }
-        window.resize(size);
-        item->setParentItem(window.contentItem());
-        item->setSize(size);
-        window.show();
-        EXPECT_TRUE(QTest::qWaitForWindowExposed(&window));
-    }
-    QQuickItem *operator[](const char *name) const { return findItem(item.data(), QLatin1String(name)); }
-    QString text(const char *name) const {
-        QQuickItem *found = (*this)[name];
-        return found ? found->property("text").toString() : QStringLiteral("not found");
-    }
-    void click(const char *name) {
-        QTest::qWait(50); // the layout has settled
-        QQuickItem *target = (*this)[name];
-        ASSERT_TRUE(target && target->isVisible()) << name;
-        const QPointF center = target->mapToScene(QPointF(target->width() / 2, target->height() / 2));
-        ASSERT_TRUE(QRectF(0, 0, window.width(), window.height()).contains(center)) << name << " is off the screen";
-        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
-    }
-    void type(const char *name, const QString &text) { (*this)[name]->setProperty("text", text); }
-
-    QQmlEngine engine;
-    QQuickWindow window;
-    QScopedPointer<QQuickItem> item;
-};
-
-} // namespace
 
 class MobeatzHeartZonesPageTest : public testing::Test {
   protected:
@@ -66,7 +24,8 @@ TEST_F(MobeatzHeartZonesPageTest, TakesTheOwnValuesAndShowsTheZones) {
     MobeatzApp app(&manager);
     Shell page(app, QSize(952, 427));
     EXPECT_FALSE(page["heartZonesPage"]);
-    page.click("zonesButton");
+    page.click("menuButton");
+    page.click("menu_zones");
     ASSERT_TRUE(page["heartZonesPage"]);
     EXPECT_EQ(QStringLiteral("35"), page.text("ageField"));
     EXPECT_EQ(QString(), page.text("restingField"));
@@ -95,7 +54,8 @@ TEST_F(MobeatzHeartZonesPageTest, TakesTheOwnValuesAndShowsTheZones) {
 TEST_F(MobeatzHeartZonesPageTest, ExplainsNonsenseAndStaysOpen) {
     MobeatzApp app(&manager);
     Shell page(app, QSize(427, 952));
-    page.click("zonesButton");
+    page.click("menuButton");
+    page.click("menu_zones");
     page.type("restingField", QStringLiteral("110"));
     page.type("maximumField", QStringLiteral("105"));
     page.click("doneButton");

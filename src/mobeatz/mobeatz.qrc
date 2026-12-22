@@ -10,6 +10,7 @@
         <file>qml/EvaluationPage.qml</file>
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
+        <file>qml/FunctionRow.qml</file>
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
         <file>qml/HeartZonesPage.qml</file>
@@ -17,18 +18,22 @@
         <file>qml/LandscapeView.qml</file>
         <file>qml/LiveFrame.qml</file>
         <file>qml/LiveView.qml</file>
+        <file>qml/MainMenu.qml</file>
         <file>qml/MetricField.qml</file>
         <file>qml/MetricPicker.qml</file>
+        <file>qml/MobeatzPage.qml</file>
         <file>qml/MobeatzShell.qml</file>
         <file>qml/OrbitView.qml</file>
         <file>qml/PosterView.qml</file>
         <file>qml/Question.qml</file>
+        <file>qml/SettingsPage.qml</file>
         <file>qml/Style.qml</file>
         <file>qml/TrainingChart.qml</file>
         <file>qml/TrainingForm.qml</file>
         <file>qml/TrainingPage.qml</file>
         <file>qml/TrainingsLayer.qml</file>
         <file>qml/TrainingsPage.qml</file>
+        <file>qml/WizardPage.qml</file>
         <file>qml/trainingtext.js</file>
         <file>qml/ViewOrder.qml</file>
         <file>qml/ViewsPage.qml</file>

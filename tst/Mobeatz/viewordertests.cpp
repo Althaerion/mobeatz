@@ -194,13 +194,16 @@ TEST_F(MobeatzViewOrderTest, OpensFromTheStartPageAndClosesWithTheBackKey) {
             QQuickItem *item = page[name];
             return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
         };
-        for (const char *other : {"zonesButton", "card"})
-            EXPECT_FALSE(box("viewsButton").intersects(box(other))) << other << " " << size.width();
-        page.click("viewsButton");
+        EXPECT_FALSE(box("menuButton").intersects(box("card"))) << size.width();
+        page.click("menuButton");
+        QTest::qWait(50); // the menu has its layout
+        page.click("menu_views");
         ASSERT_TRUE(page["viewsPage"]);
         page.click("doneButton");
         EXPECT_TRUE(QTest::qWaitFor([&] { return !page["viewsPage"]; }, 1000));
-        page.click("viewsButton");
+        page.click("menuButton");
+        QTest::qWait(50); // the menu has its layout
+        page.click("menu_views");
         ASSERT_TRUE(page["viewsPage"]);
         QTest::keyClick(&page.window, Qt::Key_Back);
         EXPECT_TRUE(QTest::qWaitFor([&] { return !page["viewsPage"]; }, 1000));

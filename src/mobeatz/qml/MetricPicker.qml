@@ -23,6 +23,7 @@ Rectangle {
         var all = [], metrics = live ? live.metrics : []
         for (var i = 0; i < metrics.length; i++) {
             var metric = metrics[i]
+            if (!metric.offered) continue
             if ((metric.name + "\n" + metric.label + "\n" + metric.group).toLowerCase().indexOf(wanted) < 0) continue
             if (all.length === 0 || all[all.length - 1].name !== metric.group) all.push({ name: metric.group, metrics: [] })
             all[all.length - 1].metrics.push(metric)

@@ -20,6 +20,7 @@ int main(int argc, char *argv[]) {
     // The library is static, its resources have to be named: pages and icons of QZ (with the Material style), Mobeatz
     Q_INIT_RESOURCE(qml);
     Q_INIT_RESOURCE(icons);
+    Q_INIT_RESOURCE(translations);
     Q_INIT_RESOURCE(mobeatz);
 
     QTimer::singleShot(0, [&]() {
