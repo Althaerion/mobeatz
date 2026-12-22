@@ -180,9 +180,13 @@ void TrainingSummary::update() {
 }
 
 void TrainingSummary::compare(QVariantMap &result) const {
-    const auto say = [&result](const QString &bests, const QString &comparison) {
+    const bool test = StandardTest::levelOf(m_info.plan) > 0; // only its 20 minutes count, that is StandardTests
+    const auto say = [&result, test](const QString &bests, const QString &comparison) {
         result[QStringLiteral("bestsNote")] = bests;
-        result[QStringLiteral("comparison")] = comparison;
+        result[QStringLiteral("comparison")] =
+            test ? QStringLiteral("Standardtest: Das Ergebnis und den Vergleich mit deinen anderen Tests siehst du gleich "
+                                  "nach den Angaben.")
+                 : comparison;
     };
     if (m_info.simulated)
         return say(QStringLiteral("Simuliertes Training. Es zählt nicht für Bestwerte und Vergleiche."), QString());
@@ -195,7 +199,6 @@ void TrainingSummary::compare(QVariantMap &result) const {
 
     const TrainingComparison &comparison = *m_store->comparison();
     const Entry entry{m_info, m_figures};
-    const bool test = StandardTest::levelOf(m_info.plan) > 0; // only its 20 minutes count, that is StandardTests
     QVector<Entry> earlier, similar; // newest first
     bool any = false, waiting = !m_read, similarIsSure = m_read;
     for (const TrainingInfo &info : m_all) {
@@ -233,10 +236,7 @@ void TrainingSummary::compare(QVariantMap &result) const {
             QStringLiteral("Bisher war kein Training ähnlich."));
     }
 
-    if (test) {
-        result[QStringLiteral("comparison")] = QStringLiteral(
-            "Standardtest: Das Ergebnis und den Vergleich mit deinen anderen Tests siehst du gleich nach den Angaben.");
-    } else if (similarIsSure && !similar.isEmpty()) {
+    if (similarIsSure && !similar.isEmpty()) {
         const Entry &last = similar.constFirst();
         QVariantMap values = valuesOf(last.info);
         addFigures(values, last.figures);

@@ -30,8 +30,6 @@ Rectangle {
 
     readonly property bool landscape: width > height
     readonly property bool hasPulse: shown.averageHeart > 0
-    readonly property int longestZone: Math.max.apply(null, [1].concat(shown.zoneSeconds || []))
-    readonly property int zoneTotal: (shown.zoneSeconds || []).reduce(function (a, b) { return a + b }, 0)
     color: Style.ground
 
     MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: wheel.accepted = true } // nothing reaches the page below
@@ -253,47 +251,11 @@ Rectangle {
                         width: parent.width
                         text: "In diesem Training wurde kein Puls gemessen."
                     }
-                    Repeater {
-                        model: page.hasPulse && page.shown.valid ? 5 : 0
-                        Item {
-                            id: zoneRow
-                            readonly property int zone: 5 - index // the hardest on top, as on a scale
-                            readonly property int seconds: page.shown.zoneSeconds[zone - 1]
-                            width: parent.width
-                            height: 34
-                            Column {
-                                width: 104
-                                anchors.verticalCenter: parent.verticalCenter
-                                Text {
-                                    text: zoneRow.zone + " " + Texts.zoneNames[zoneRow.zone - 1]
-                                    color: Style.text
-                                    font { family: Style.textFont; pixelSize: 15 }
-                                }
-                                Note { text: "ab " + (page.shown.zoneLimits[zoneRow.zone - 1] || 0) + " bpm"; font.pixelSize: 12 }
-                            }
-                            Rectangle {
-                                x: 108
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: zoneRow.seconds > 0 ? Math.max(3, (parent.width - 108 - 104) * zoneRow.seconds / page.longestZone) : 0
-                                height: 18
-                                radius: 4
-                                color: Style.zoneColors[zoneRow.zone - 1]
-                            }
-                            Text {
-                                objectName: "zoneTime" + zoneRow.zone
-                                anchors { right: percent.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                                text: Texts.duration(zoneRow.seconds)
-                                color: Style.text
-                                font { family: Style.boldFont; bold: true; pixelSize: 15 }
-                            }
-                            Note {
-                                id: percent
-                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                width: 40
-                                horizontalAlignment: Text.AlignRight
-                                text: Math.round(100 * zoneRow.seconds / Math.max(1, page.zoneTotal)) + " %"
-                            }
-                        }
+                    ZoneTimes {
+                        width: parent.width
+                        visible: seconds.length > 0
+                        seconds: page.hasPulse && page.shown.valid ? page.shown.zoneSeconds : []
+                        limits: page.shown.zoneLimits || []
                     }
                 }
 

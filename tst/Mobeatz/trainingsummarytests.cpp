@@ -175,6 +175,11 @@ TEST_F(MobeatzTrainingSummaryTest, LeavesTheComparisonOfAStandardtestToItsResult
     EXPECT_EQ("Standardtest: Das Ergebnis und den Vergleich mit deinen anderen Tests siehst du gleich nach den Angaben.",
               text("comparison"));
     EXPECT_EQ("best5 130 120, best20 130 120", bests());
+    // Also one that was stopped early
+    const QString brief = add(-1, 130, 120, 100);
+    store->set(brief, {{"plan", plan}, {"kind", "test"}});
+    summary().show(brief);
+    EXPECT_EQ(0u, text("comparison").find("Standardtest"));
 }
 
 TEST_F(MobeatzTrainingSummaryTest, NamesDropAndPulseOnlyIfThisTrainingHasThem) {

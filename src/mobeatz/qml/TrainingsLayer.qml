@@ -2,8 +2,8 @@ import QtQuick 2.15
 import "."
 import "trainingtext.js" as Texts
 
-// All that Mobeatz shows of the stored trainings, over its start page: list, single training, entries, and the
-// questions before deleting and after a crash
+// All that Mobeatz shows of the stored trainings, over its start page: list, single training, summary and entries after
+// a training, and the questions before deleting and after a crash
 Item {
     id: over
     objectName: "trainingsLayer"
@@ -23,6 +23,7 @@ Item {
     property bool choosing: false // the list is there to choose a template
     property bool showSimulated: false
     property string shownId: ""   // the training whose page is open
+    property string summaryId: "" // the training that has just ended, its summary is open
     property string editedId: ""  // the training whose form is open
     property bool editedIsNew: false
     property bool deleting: false // the question is open
@@ -41,11 +42,12 @@ Item {
         if (trainings && !trainings.importer.running && !trainings.importer.copying) trainings.importer.close()
     }
     // The back button of Android, see MobeatzShell.goBack(). The question after a crash needs an answer and stays
-    readonly property bool canGoBack: recovery.active || editedId !== "" || correctingId !== "" || importOpen
+    readonly property bool canGoBack: recovery.active || summaryId !== "" || editedId !== "" || correctingId !== "" || importOpen
                                       || shownId !== "" || comparisonOpen || listOpen
     function goBack() {
         if (recovery.active) return
-        if (deleting) deleting = false
+        if (summaryId !== "") leaveSummary()
+        else if (deleting) deleting = false
         else if (replayOffer !== null) replayOffer = null
         else if (editedId !== "") editedId = ""
         else if (correctingId !== "") correctingId = ""
@@ -65,9 +67,21 @@ Item {
     function detailsOf(id) { return revision >= 0 && trainings && id !== "" ? trainings.details(id) : ({}) }
 
     function trainingFinished(id) {
-        if (standardTests && standardTests.isTest(id)) shownId = id // the result, below the form
-        if (asksForEntries) { editedIsNew = true; editedId = id }
+        if (asksForEntries) summaryId = id
+        else showTest(id)
     }
+    // Reads files. The summary has to be there at once, so this comes after it
+    function showTest(id) { if (standardTests && standardTests.isTest(id)) shownId = id }
+    function leaveSummary() {
+        var id = summaryId
+        summaryId = ""
+        showTest(id) // the result, below the form
+        editedIsNew = true
+        editedId = id
+    }
+    onSummaryIdChanged: if (trainings) trainings.summary.show(summaryId)
+    // The next training runs already, neither the summary nor the form comes over it
+    onBegunChanged: if (begun) summaryId = ""
     Connections {
         target: over.trainings
         function onChanged() { over.revision++ }
@@ -211,9 +225,19 @@ Item {
         }
     }
     Loader {
+        anchors.fill: parent
+        active: over.summaryId !== ""
+        sourceComponent: SummaryPage {
+            summary: over.trainings.summary.result
+            insetLeft: over.insetLeft; insetRight: over.insetRight
+            insetTop: over.insetTop; insetBottom: over.insetBottom
+            onCloseRequested: over.leaveSummary()
+        }
+    }
+    Loader {
         id: recovery
         anchors.fill: parent
-        active: !over.running && over.editedId === "" && over.trainings !== null && over.trainings.recoverable.title !== undefined
+        active: !over.running && over.summaryId === "" && over.editedId === "" && over.trainings !== null && over.trainings.recoverable.title !== undefined
         sourceComponent: Question {
             readonly property var training: over.trainings.recoverable
             title: "Training wiederherstellen?"
