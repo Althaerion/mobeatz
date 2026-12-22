@@ -3416,6 +3416,7 @@ ApplicationWindow {
         onStartPauseRequested: stackView.get(0).start_clicked()
         onStopRequested: stackView.get(0).inner_stop()
         firstStart: mobeatz.functions.firstStart
+        Component.onCompleted: Qt.callLater(appOpened) // the stack has its first page then
         onSettingRequested: window.openSetting(key)
     }
     // The copy above holds what was read at the start and would write it back

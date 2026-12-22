@@ -1,12 +1,13 @@
 import QtQuick 2.15
 import "."
 
-// The page of the heart rate zones: what the person enters and the five zones with their movable limits
+// The page of the heart rate zones: what the person enters, also weight and height, and the five zones with their movable limits
 Rectangle {
     id: page
     objectName: "heartZonesPage"
     property QtObject app // MobeatzApp
     property QtObject zones: app ? app.zones : null // HeartZoneEditor
+    property QtObject body: app ? app.body : null // BodyData
     property real insetLeft: 0
     property real insetRight: 0
     property real insetTop: 0
@@ -17,11 +18,15 @@ Rectangle {
     color: Style.ground
 
     function save() {
+        Qt.inputMethod.commit() // what is still being typed
         errorText.text = zones.save(ageField.text, restingField.text, maximumField.text)
-        if (errorText.text === "") {
+        bodyError.text = body ? bodyFields.save() : ""
+        if (errorText.text === "" && bodyError.text === "") {
             Qt.inputMethod.hide()
             return true
         }
+        var wrong = errorText.text !== "" ? pulseColumn : bodyColumn
+        scroll.contentY = Math.max(0, Math.min(wrong.mapToItem(content, 0, 0).y, scroll.contentHeight - scroll.height))
         return false
     }
     function typed(value) { return value > 0 ? String(value) : "" }
@@ -37,40 +42,14 @@ Rectangle {
         wrapMode: Text.WordWrap
         font { family: Style.textFont; pixelSize: 15 }
     }
-    component Field: Item {
-        property alias text: input.text
-        property string label
-        property string hint
-        property Item box: input
-        height: 48
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 108
-            Text { text: label; color: Style.text; font { family: Style.boldFont; bold: true; pixelSize: 17 } }
-            Note { text: hint; width: parent.width; font.pixelSize: 13 }
-        }
-        Rectangle {
-            anchors.right: parent.right
-            width: 96; height: 48
-            radius: 12
-            color: Style.card
-            border { width: input.activeFocus ? 2 : 0; color: Style.accent }
-            TextInput {
-                id: input
-                anchors.fill: parent
-                horizontalAlignment: TextInput.AlignHCenter
-                verticalAlignment: TextInput.AlignVCenter
-                inputMethodHints: Qt.ImhDigitsOnly
-                maximumLength: 3
-                selectByMouse: true
-                color: Style.text
-                font { family: Style.numberFont; pixelSize: 22 }
-                Accessible.role: Accessible.EditableText
-                Accessible.name: label
-                onActiveFocusChanged: if (activeFocus) selectAll()
-                onAccepted: page.save()
-            }
-        }
+    component ErrorText: Text {
+        width: parent.width
+        visible: text !== ""
+        color: "#ff9a8a"
+        wrapMode: Text.WordWrap
+        font { family: Style.boldFont; bold: true; pixelSize: 15 }
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: text
     }
 
     Item {
@@ -82,7 +61,7 @@ Rectangle {
 
         Heading {
             anchors.verticalCenter: doneButton.verticalCenter
-            text: "Pulszonen"
+            text: "Pulszonen und Körper"
         }
         FrameButton {
             id: doneButton
@@ -94,6 +73,7 @@ Rectangle {
         }
 
         Flickable {
+            id: scroll
             anchors { fill: parent; topMargin: doneButton.height + 8 }
             contentHeight: content.height
             boundsBehavior: Flickable.StopAtBounds
@@ -108,43 +88,37 @@ Rectangle {
                 readonly property real columnWidth: page.landscape ? (width - columnSpacing) / 2 : width
 
                 Column {
+                    id: pulseColumn
                     width: content.columnWidth
                     spacing: 8
-                    Field {
+                    NumberField {
                         id: ageField
                         objectName: "ageField"
                         width: parent.width
                         label: "Alter"
                         hint: "in Jahren"
                         text: page.zones ? page.typed(page.zones.age) : ""
+                        onAccepted: page.save()
                     }
-                    Field {
+                    NumberField {
                         id: restingField
                         objectName: "restingField"
                         width: parent.width
                         label: "Ruhepuls"
                         hint: "bpm, leer wenn unbekannt"
                         text: page.zones ? page.typed(page.zones.restingHeartRate) : ""
+                        onAccepted: page.save()
                     }
-                    Field {
+                    NumberField {
                         id: maximumField
                         objectName: "maximumField"
                         width: parent.width
                         label: "Maximalpuls"
                         hint: "bpm, leer wird geschätzt"
                         text: page.zones ? page.typed(page.zones.maximumHeartRate) : ""
+                        onAccepted: page.save()
                     }
-                    Text {
-                        id: errorText
-                        objectName: "errorText"
-                        width: parent.width
-                        visible: text !== ""
-                        color: "#ff9a8a"
-                        wrapMode: Text.WordWrap
-                        font { family: Style.boldFont; bold: true; pixelSize: 15 }
-                        Accessible.role: Accessible.AlertMessage
-                        Accessible.name: text
-                    }
+                    ErrorText { id: errorText; objectName: "errorText" }
                     FrameButton {
                         objectName: "saveButton"
                         width: parent.width
@@ -222,6 +196,44 @@ Rectangle {
                                                  + (page.zones.estimated ? ", geschätzt aus dem Alter" : "")
                     }
                     Note { width: parent.width; text: "Was unter Zone 1 liegt, zählt als Zone 1." }
+                }
+
+                // Below age and resting heart rate, in portrait below the zones
+                Column {
+                    id: bodyColumn
+                    parent: page.landscape ? pulseColumn : content
+                    width: content.columnWidth
+                    visible: page.body !== null
+                    topPadding: 8
+                    spacing: 8
+                    Heading { text: "Körper" }
+                    Note { width: parent.width; text: "Damit rechnet Mobeatz deine Kalorien." }
+                    ErrorText { id: bodyError; objectName: "bodyError" }
+                    BodyFields {
+                        id: bodyFields
+                        width: parent.width
+                        body: page.body
+                        onAccepted: page.save()
+                    }
+                    Note {
+                        width: parent.width
+                        topPadding: 8
+                        text: "Nach dem Gewicht fragen, wenn du es so lange nicht geprüft hast"
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: 8
+                        Repeater {
+                            model: [{ days: 14, text: "2 Wochen" }, { days: 30, text: "1 Monat" }, { days: 60, text: "2 Monate" },
+                                    { days: 90, text: "3 Monate" }, { days: 0, text: "Aus" }]
+                            Choice {
+                                objectName: "interval" + modelData.days
+                                text: modelData.text
+                                selected: page.body !== null && page.body.reminderDays === modelData.days
+                                onClicked: page.body.reminderDays = modelData.days
+                            }
+                        }
+                    }
                 }
             }
         }

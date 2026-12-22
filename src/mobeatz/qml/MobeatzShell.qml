@@ -34,9 +34,21 @@ Item {
         ended = false
         menuOpen = false
         devicesOpen = false
+        reminderOpen = false
         // The choice in the wizard is not lost because somebody pedals
         openPages = openPages.indexOf("WizardPage.qml") >= 0 ? ["WizardPage.qml"] : []
         trainingsLayer.closePages()
+    }
+
+    // The question for the weight, only when the app is opened and nothing else is open or running
+    property bool reminderOpen: false
+    function appOpened() {
+        if (visible && !canGoBack && !running && (live === null || live.seconds === 0 || ended) && app.body.reminderDue())
+            reminderOpen = true
+    }
+    Connections {
+        target: shell.app
+        function onReturned() { shell.appOpened() }
     }
 
     // The menu is not kept below its pages
@@ -50,11 +62,14 @@ Item {
             openPages = openPages.concat(source)
     }
     function closePage() {
-        if (openPages[openPages.length - 1] === "WizardPage.qml" && app.functions.firstStart)
-            app.functions.skip()
+        if (openPages[openPages.length - 1] === "WizardPage.qml") {
+            app.body.postponeReminder() // it was asked for there
+            if (app.functions.firstStart)
+                app.functions.skip()
+        }
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
+    readonly property bool canGoBack: classic || reminderOpen || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
     // A bright view reaches below the status bar, everything else is dark there
     readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active
                                       && !trainingsLayer.canGoBack && frameLoader.item !== null && Style.luminance(frameLoader.item.topColor) > 0.18
@@ -63,7 +78,10 @@ Item {
     function goBack() {
         if (classic)
             classic = false
-        else if (pulseControlPage.active)
+        else if (reminderOpen) {
+            app.body.postponeReminder()
+            reminderOpen = false
+        } else if (pulseControlPage.active)
             pulseControlOpen = false
         else if (trainingsLayer.canGoBack)
             trainingsLayer.goBack()
@@ -325,6 +343,17 @@ Item {
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
             onCloseRequested: shell.pulseControlOpen = false
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: shell.reminderOpen
+        sourceComponent: WeightReminder {
+            app: shell.app
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onCloseRequested: shell.reminderOpen = false
         }
     }
 

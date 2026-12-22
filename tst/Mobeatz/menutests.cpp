@@ -143,6 +143,7 @@ TEST_F(MobeatzMenuTest, WizardAppliesTheChoiceAtTheEnd) {
     shell.click("nextButton");
     shell.click("function_strava");
     shell.click("nextButton");
+    shell.click("nextButton");
     EXPECT_FALSE(AppFunctions::isOn("bike")); // nothing before the end
     shell.click("nextButton");
     EXPECT_TRUE(gone(shell, "wizardPage"));
@@ -191,6 +192,7 @@ TEST_F(MobeatzMenuTest, WizardSaysWhatNeedsARestart) {
     shell.click("nextButton");
     shell.click("nextButton");
     shell.click("function_virtualDevice");
+    shell.click("nextButton");
     shell.click("nextButton");
     shell.click("nextButton");
     ASSERT_TRUE(shell["wizardPage"]);

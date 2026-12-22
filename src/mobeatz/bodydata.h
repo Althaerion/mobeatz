@@ -16,7 +16,7 @@ class BodyData : public QObject {
     /** "Male", "Female" or empty, QZ knows only these. */
     Q_PROPERTY(QString sex READ sex NOTIFY changed)
     /** After how many days without a check it asks for the weight: 14, 30, 60 or 90, 0 is never. */
-    Q_PROPERTY(int reminderDays READ reminderDays WRITE setReminderDays NOTIFY changed)
+    Q_PROPERTY(int reminderDays READ reminderDays WRITE setReminderDays NOTIFY reminderDaysChanged)
 
   public:
     using Clock = std::function<qint64()>;
@@ -36,8 +36,6 @@ class BodyData : public QObject {
 
     /** Takes what was typed, all of it may be empty. Returns why it is refused, else an empty text. */
     Q_INVOKABLE QString save(const QString &weight, const QString &height, const QString &sex);
-    /** Why save() would refuse it. */
-    Q_INVOKABLE QString check(const QString &weight, const QString &height) const;
 
     /** The weight is missing or was not checked for too long. */
     Q_INVOKABLE bool reminderDue() const;
@@ -54,8 +52,11 @@ class BodyData : public QObject {
 
   signals:
     void changed();
+    /** Apart from changed(), which resets the fields that somebody is typing in. */
+    void reminderDaysChanged();
 
   private:
+    QString check(const QString &weight, const QString &height) const;
     void write(const QString &key, const QString &text);
     bool isWithin(qint64 time, int days) const;
 

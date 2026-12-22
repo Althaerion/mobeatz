@@ -76,7 +76,7 @@ int BodyData::reminderDays() const { return QSettings().value(interval, standard
 
 void BodyData::setReminderDays(int days) {
     QSettings().setValue(interval, days);
-    emit changed();
+    emit reminderDaysChanged();
 }
 
 QString BodyData::check(const QString &weight, const QString &height) const {
