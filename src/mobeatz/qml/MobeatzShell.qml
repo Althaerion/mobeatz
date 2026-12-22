@@ -78,6 +78,8 @@ Item {
         return true
     }
 
+    // The plan and the template are the same earlier training
+    readonly property bool replaying: app !== null && app.replay.id !== "" && live.plan.active
     // An earlier training can run along as long as there is a history
     readonly property bool templates: {
         app && app.functions.list // again when it changes
@@ -173,8 +175,8 @@ Item {
                         text: shell.live === null ? "" : (!shell.connected ? "Mobeatz verbindet sich wieder mit " + (shell.live.trainerName || "dem Trainer") + "."
                               : (shell.live.simulated ? "Simulierter Trainer"
                                  : (shell.live.trainerName || "Trainer") + " · " + (shell.live.pulseSource ? "Puls: " + shell.live.pulseSource : "Kein Puls"))
-                                + (shell.live.plan.active ? "\nVorgabe: " + shell.live.plan.name : ""))
-                              + (shell.live.templateTraining.active ? "\nVorlage: " + shell.live.templateTraining.title : "")
+                                + (shell.live.plan.active ? "\n" + (shell.replaying ? "" : "Vorgabe: ") + shell.live.plan.name : ""))
+                              + (shell.live.templateTraining.active && !(shell.replaying && shell.connected) ? "\nVorlage: " + shell.live.templateTraining.title : "")
                         color: Style.dimText
                         wrapMode: Text.WordWrap
                         font { family: Style.textFont; pixelSize: 17 }
@@ -303,6 +305,7 @@ Item {
             return shell.app !== null && shell.app.functions.isMenuVisible("history")
         }
         running: shell.running
+        begun: shell.live !== null && shell.live.seconds > 0 && !shell.ended
         insetLeft: shell.insetLeft; insetRight: shell.insetRight
         insetTop: shell.insetTop; insetBottom: shell.insetBottom
     }

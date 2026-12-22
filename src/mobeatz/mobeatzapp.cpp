@@ -28,6 +28,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_settings, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_plans, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_replay, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_standardTests, QQmlEngine::CppOwnership);
 
     m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
@@ -108,6 +109,7 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
         // For one training: the next one has none until it is chosen again
         if (m_live.templateTraining()->used()) {
             const QString templateId = m_live.templateTraining()->id();
+            m_replay.finish(); // its plan ends with the training, homeform is just stopping it
             m_live.templateTraining()->clear();
             m_trainings->set(id, {{QStringLiteral("template"), templateId}});
         }
@@ -160,8 +162,10 @@ void MobeatzApp::stopSimulation() {
     m_live.clear();
 }
 
-bool MobeatzApp::loadPlan(const QString &id) {
-    const bool loaded = m_live.plan()->load(m_plans.plan(id));
+bool MobeatzApp::loadPlan(const QString &id) { return loadPlan(m_plans.plan(id)); }
+
+bool MobeatzApp::loadPlan(const TrainingPlan &plan) {
+    const bool loaded = m_live.plan()->load(plan);
     followProgram();
     return loaded;
 }
