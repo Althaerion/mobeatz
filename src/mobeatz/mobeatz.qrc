@@ -44,7 +44,9 @@
         <file>qml/PulseControlPage.qml</file>
         <file>qml/Question.qml</file>
         <file>qml/SettingsPage.qml</file>
+        <file>qml/StandardTestPage.qml</file>
         <file>qml/Style.qml</file>
+        <file>qml/TestResult.qml</file>
         <file>qml/TrainingChart.qml</file>
         <file>qml/TrainingForm.qml</file>
         <file>qml/TrainingPage.qml</file>

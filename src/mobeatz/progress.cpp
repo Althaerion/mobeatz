@@ -1,5 +1,7 @@
 #include "progress.h"
 
+#include "standardtest.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -22,6 +24,10 @@ bool Progress::comparable(const Entry &a, const Entry &b) {
         return false;
     if (qMin(a.info.seconds, b.info.seconds) * 4 < qMax(a.info.seconds, b.info.seconds) * 3)
         return false;
+    const StandardTest::Run testA = StandardTest::Run::fromString(a.info.plan),
+                            testB = StandardTest::Run::fromString(b.info.plan);
+    if (testA.level > 0 || testB.level > 0)
+        return testA.complete() && testB.complete() && StandardTest::difference(a.info, b.info).isEmpty();
     return (!a.info.plan.isEmpty() && a.info.plan == b.info.plan) ||
            qAbs(a.figures.averageZone() - b.figures.averageZone()) <= 0.5; // false for NaN
 }
