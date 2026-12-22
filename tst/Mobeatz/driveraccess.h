@@ -33,6 +33,13 @@ class TreadmillHeartRateTestAccess {
     static void feedResistanceRange(ypooelliptical &device, const QByteArray &value) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2AD6), value);
     }
+    // An indication of the Fitness Machine Control Point.
+    static void answer(ypooelliptical &device, const char *bytes) {
+        device.processCharacteristic(QBluetoothUuid((quint16)0x2AD9), QByteArray::fromHex(bytes));
+    }
+    static void loseConnection(ypooelliptical &device) {
+        device.controllerStateChanged(QLowEnergyController::UnconnectedState);
+    }
     static void feed(ypooelliptical &device, const QByteArray &packet) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2ACE), packet);
     }

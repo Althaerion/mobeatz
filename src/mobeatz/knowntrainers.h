@@ -24,7 +24,7 @@ bool contains(const QString &address);
 void remember(const QString &address, const QString &name, const QDateTime &lastUsed);
 QVariant value(const QString &address, const QString &item, const QVariant &fallback = QVariant());
 void setValue(const QString &address, const QString &item, const QVariant &value);
-/** Deletes everything stored for this trainer, also its evaluation mode (Evaluation::settingsKey()). */
+/** Deletes everything stored for this trainer, also its evaluation modes (Evaluation::settingsFolder()). */
 void forget(const QString &address);
 } // namespace KnownTrainers
 

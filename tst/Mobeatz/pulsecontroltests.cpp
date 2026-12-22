@@ -402,7 +402,12 @@ TEST_F(MobeatzPulseControlTest, SaysWhyItCannotBeSwitchedOn) {
 
     horizontreadmill treadmill(false, false); // connected() is false, so it could not be used anyway
     tick(&treadmill);
-    refused("");
+    refused("Training");
+
+    treadmill.rawRecorder.setReplaying(); // counts as connected
+    tick(&treadmill);
+    refused("Laufband");
+    refused("Treiber");
 }
 
 TEST_F(MobeatzPulseControlTest, RefusesATrainerThatReportsNoLevel) {

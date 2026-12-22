@@ -54,8 +54,9 @@ class Evaluation {
     static QString id(Mode mode);
     /** Automatic for an unknown name. */
     static Mode fromId(const QString &id);
-    /** Where the mode of a trainer is remembered. No entry: automatic. */
-    static QString settingsKey(const QBluetoothAddress &trainer);
+    /** Where the modes of a trainer are remembered, one for each driver that decoded it: a mode that corrects the
+        values of one driver would falsify those of another one. No entry: automatic. */
+    static QString settingsFolder(const QBluetoothAddress &trainer);
 
     Value power() const { return m_power; }
     Value cadence() const { return m_cadence; }
@@ -71,6 +72,9 @@ class Evaluation {
     double calculatedCadence(double rpm);
     double sentResistance(double raw);
     void resistanceEstimated() { m_resistance.source = Calculated; }
+    void crossTrainerDataReceived() { m_crossTrainerData = true; }
+    /** A treadmill driver got Cross Trainer Data (0x2ACE): the trainer is probably an elliptical. */
+    bool hasCrossTrainerData() const { return m_crossTrainerData; }
     void powerFromSensor() { m_power.source = Sensor; }
     void cadenceFromSensor() { m_cadence.source = Sensor; }
 
@@ -85,8 +89,11 @@ class Evaluation {
     double cadenceFactor() const { return halvesCadence() && m_cadence.source != Sensor ? 0.5 : 1; }
 
   private:
+    QString settingsKey() const;
+
     bluetoothdevice *m_device;
     bool m_enabled = false;
+    bool m_crossTrainerData = false;
     Mode m_mode = Automatic;
     QVector<Change> m_changes{{0, Automatic}};
     Value m_power;

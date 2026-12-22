@@ -3,6 +3,7 @@
 #include "devices/ypooelliptical/ypooelliptical.h"
 #include "driverdatetime.h"
 #include "qzsettings.h"
+#include "trainerdriver.h"
 
 #include <QBluetoothAddress>
 #include <QJsonDocument>
@@ -22,6 +23,7 @@ RawReplay::RawReplay(const RawRecording &recording, Settings settings, QObject *
     if (driver == QLatin1String("ypooelliptical")) {
         auto device = new ypooelliptical();
         m_device.reset(device);
+        device->setProperty(TrainerDriver::chosenProperty, recording.header[QStringLiteral("driverChosen")].toBool());
         device->rawRecorder.setReplaying();
         device->refresh->stop(); // the recording has the ticks
         device->initDone = true; // no commands to start the trainer

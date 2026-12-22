@@ -158,6 +158,27 @@ TEST_F(MobeatzRawRecordingTest, KeepsCommandsToTheEllipticalAsSent) {
     EXPECT_EQ("04 78", commands.at(0).data.left(2).toHex(' '));
 }
 
+TEST_F(MobeatzRawRecordingTest, ShowsTheFallbackOfTheResistanceToOneByte) {
+    ControlPoint trainer;
+    ASSERT_TRUE(trainer.service);
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("Trainer"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        TreadmillHeartRateTestAccess::setControlPoint(device, trainer.service.data());
+        TreadmillHeartRateTestAccess::feed(device, packet);
+        TreadmillHeartRateTestAccess::forceResistance(device, 12);
+        TreadmillHeartRateTestAccess::answer(device, "80 04 03");
+        TreadmillHeartRateTestAccess::forceResistance(device, 12);
+    }
+
+    QStringList controlled;
+    for (const RawEvent &event : read().testData().events)
+        if (event.characteristic == controlPoint)
+            controlled << QString::fromLatin1((event.type == RawEvent::Command ? "> " : "< ") + event.data.toHex(' '));
+    EXPECT_EQ("> 04 78 00, < 80 04 03, > 04 78", controlled.join(QStringLiteral(", ")).toStdString());
+}
+
 TEST_F(MobeatzRawRecordingTest, KeepsPacketsAndCommandsOfAnEllipticalConnectedAsATreadmill) {
     ControlPoint trainer;
     ASSERT_TRUE(trainer.service);

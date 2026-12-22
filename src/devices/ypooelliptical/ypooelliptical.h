@@ -85,6 +85,14 @@ class ypooelliptical : public elliptical {
     // MX_AS: the levels the trainer accepts, as far as it reports them
     resistance_t mxMinResistance = 1;
     resistance_t mxMaxResistance = max_resistance;
+    // MX_AS: the format of the resistance command on this connection. Some trainers may refuse 16 bit and take the
+    // one byte of the other devices, which ends at level 25
+    static constexpr resistance_t mxOneByteMaxResistance = 25;
+    bool mxOneByte = false;
+    bool mxFormatSettled = false;        // accepted once, or both refused
+    resistance_t mxAwaitingAnswer = -1;  // the level sent last, -1 once it was answered
+    resistance_t mxRepeatResistance = -1; // refused, to be sent again in one byte
+    void resistanceAnswered(bool accepted);
 
     bool initDone = false;
     bool initRequest = false;

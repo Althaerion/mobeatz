@@ -2375,6 +2375,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
             // todo
         }
     } else if (uuid == QBluetoothUuid((quint16)0x2ACE)) {
+        evaluation.crossTrainerDataReceived();
         union flags {
             struct {
                 uint32_t moreData : 1;
