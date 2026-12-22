@@ -17,7 +17,11 @@
         <file>qml/MetricField.qml</file>
         <file>qml/MetricPicker.qml</file>
         <file>qml/MobeatzShell.qml</file>
+        <file>qml/PlanBars.qml</file>
+        <file>qml/PlanEditor.qml</file>
         <file>qml/PlanPanel.qml</file>
+        <file>qml/PlansPage.qml</file>
+        <file>qml/PlanStepper.qml</file>
         <file>qml/Question.qml</file>
         <file>qml/Style.qml</file>
         <file>qml/TrainingChart.qml</file>
