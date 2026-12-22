@@ -9,6 +9,7 @@ Item {
     objectName: "trainingsLayer"
     property QtObject trainings // TrainingStore
     property QtObject health // HealthConnect, null without
+    property QtObject standardTests // StandardTests, null without
     property bool running: false // a training runs
     property bool asksForEntries: true // after a training
     property real insetLeft: 0
@@ -53,7 +54,10 @@ Item {
     Connections {
         target: over.trainings
         function onChanged() { over.revision++ }
-        function onFinished(id) { if (over.asksForEntries) { over.editedIsNew = true; over.editedId = id } }
+        function onFinished(id) {
+            if (over.standardTests && over.standardTests.isTest(id)) over.shownId = id // the result, below the form
+            if (over.asksForEntries) { over.editedIsNew = true; over.editedId = id }
+        }
     }
 
     Loader {
@@ -88,6 +92,8 @@ Item {
         active: over.shownId !== ""
         sourceComponent: TrainingPage {
             training: over.detailsOf(over.shownId)
+            test: over.revision >= 0 && over.standardTests ? over.standardTests.result(over.shownId) : ({})
+            onTestRequested: over.shownId = id
             insetLeft: over.insetLeft; insetRight: over.insetRight
             insetTop: over.insetTop; insetBottom: over.insetBottom
             onCloseRequested: over.shownId = ""

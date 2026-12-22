@@ -2,6 +2,7 @@
 
 #include "appfunctions.h"
 #include "livestate.h"
+#include "standardtest.h"
 
 #include <QSettings>
 
@@ -76,6 +77,8 @@ void PulseControl::setInterval(int seconds) {
 }
 
 QString PulseControl::refusal() const {
+    if (m_testing)
+        return QStringLiteral("Während des Standardtests bleibt die Pulsregelung aus.");
     if (!m_running)
         return QStringLiteral("Starte zuerst das Training.");
     if (!m_control || !m_control->controllable())
@@ -159,6 +162,7 @@ void PulseControl::update(const LiveState &live, bluetoothdevice *device, qint64
     m_now = now;
     m_running = live.running();
     m_second = live.seconds();
+    m_testing = live.plan().active() && StandardTest::levelOf(live.plan().id()) > 0;
     m_maximumPulse = HeartZones::current().maximum();
     const bool offered = AppFunctions::isOn(function);
     if (offered != m_offered) {
@@ -174,9 +178,11 @@ void PulseControl::update(const LiveState &live, bluetoothdevice *device, qint64
     if (m_state == Active) {
         if (!offered)
             end(Off, PulseEvent::SwitchedOff);
+        else if (m_testing)
+            end(Off, PulseEvent::Replaced);
         else if (other || !live.connected())
             end(Off, PulseEvent::Disconnected);
-    } else if (m_state == Paused && (!offered || other || !live.connected())) {
+    } else if (m_state == Paused && (!offered || m_testing || other || !live.connected())) {
         m_state = Off;
         emit changed();
     }

@@ -1,5 +1,7 @@
 #include "planstore.h"
 
+#include "standardtest.h"
+
 #include <QDir>
 #include <QStandardPaths>
 #include <QUuid>
@@ -41,7 +43,8 @@ TrainingPlan PlanStore::plan(const QString &id) const {
         if (plan.id == id)
             return plan;
     }
-    return TrainingPlan();
+    const int level = StandardTest::levelOf(id);
+    return level > 0 ? StandardTest::plan(level) : TrainingPlan();
 }
 
 void PlanStore::refresh() {

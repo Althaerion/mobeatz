@@ -28,6 +28,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_settings, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_plans, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_standardTests, QQmlEngine::CppOwnership);
 
     m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
         homeform *home = homeform::singleton();
@@ -55,6 +56,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         followProgram();
         m_live.update(device, m_manager->heartRateDevice());
         m_live.pulseControl()->update(m_live, device, now);
+        m_standardTests.update(m_live, device, now);
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>());
@@ -100,6 +102,7 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
         if (!plan.isEmpty())
             m_trainings->set(id, {{QStringLiteral("plan"), plan}});
     });
+    m_standardTests.setStore(trainings); // after the plan was noted, it adds to that
 }
 
 void MobeatzApp::setHealth(HealthConnect *health) {

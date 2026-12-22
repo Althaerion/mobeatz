@@ -85,6 +85,39 @@ MobeatzPage {
                 }
             }
 
+            Rectangle {
+                width: parent.width
+                height: testColumn.height + 24
+                radius: 18
+                color: Style.card
+                border { width: page.active && page.app.standardTests.levelOf(page.plan.id) > 0 ? 3 : 0; color: Style.accent }
+                Column {
+                    id: testColumn
+                    x: 14; y: 12
+                    width: parent.width - 28
+                    spacing: 6
+                    Text {
+                        width: parent.width
+                        text: "Standardtest"
+                        color: Style.text
+                        font { family: Style.boldFont; bold: true; pixelSize: 18 }
+                    }
+                    Text {
+                        width: parent.width
+                        text: "30 Minuten, davon 20 bei einer festen Stufe. Zeigt, wie du im Vergleich zu früheren Tests stehst."
+                        color: Style.dimText
+                        wrapMode: Text.WordWrap
+                        font { family: Style.textFont; pixelSize: 15 }
+                    }
+                    FrameButton {
+                        objectName: "standardTestButton"
+                        text: "Stufe und Ergebnisse"
+                        fill: Style.accent; ink: Style.ink
+                        onClicked: page.pageRequested("StandardTestPage.qml")
+                    }
+                }
+            }
+
             Grid {
                 id: list
                 width: parent.width

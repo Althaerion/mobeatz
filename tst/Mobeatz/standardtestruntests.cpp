@@ -239,6 +239,33 @@ TEST_F(MobeatzStandardTestRunTest, KnowsWhetherATrainingHasBegun) {
     EXPECT_FALSE(tests.trainingBegun());
 }
 
+TEST_F(MobeatzStandardTestRunTest, ThePulseControlStaysOffDuringTheTest) {
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
+    PulseControl &pulse = *live.pulseControl();
+    pulse.connectTo(&control);
+    pulse.setMaximumLevel(20);
+    const auto tick = [&] {
+        train(1);
+        pulse.update(live, trainer, now);
+    };
+    load({{1, {section(60, PlanSection::Zone, 2)}}});
+    beginTraining();
+    for (int i = 0; i < 5; i++)
+        tick();
+    ASSERT_TRUE(pulse.start()) << qPrintable(pulse.refusal());
+
+    choose(12); // in the running training, without the permission for the app
+    tick();
+    EXPECT_EQ(PulseControl::Off, pulse.state());
+    EXPECT_EQ(ResistanceControl::Nobody, control.owner());
+    EXPECT_EQ("Während des Standardtests bleibt die Pulsregelung aus.", pulse.refusal().toStdString());
+    EXPECT_FALSE(pulse.start());
+
+    plan.abort();
+    tick();
+    EXPECT_EQ("", pulse.refusal().toStdString());
+}
+
 // The connection breaks: the driver counts from 0 when it is back
 TEST(MobeatzStandardTestConnectionTest, ABrokenConnectionIsNoted) {
     TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzStandardTestConnection"));

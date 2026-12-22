@@ -310,3 +310,54 @@ TEST(MobeatzAppTest, APlanSetsTheResistanceAndIsStoredWithTheTraining) {
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
 }
+
+TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("AStoppedStandardtestShowsWhyItDoesNotCount");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppStandardTest"));
+    settings.qsettings.clear();
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
+    QTest::qWait(500);
+    const auto press = [&](const char *name) {
+        QQuickItem *button = findItem(window->contentItem(), QLatin1String(name));
+        ASSERT_TRUE(button) << name;
+        QMetaObject::invokeMethod(button, "clicked");
+    };
+
+    ASSERT_TRUE(app.loadPlan(app.standardTests()->planId(12)));
+    press("simulationButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.standardTests()->run().level == 12; }, 10000));
+    app.live()->plan()->skip();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.standardTests()->run().from >= 0; }, 10000));
+    QTest::qWait(1500);
+    press("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
+    EXPECT_EQ(QStringLiteral("test"), trainings.all().at(0).kind);
+    EXPECT_EQ(12, app.standardTests()->lastLevel(true));
+    QTest::qWait(300);
+    press("cancelButton"); // of the entries, the result is below
+    QTest::qWait(300);
+    QQuickItem *statement = findItem(window->contentItem(), QStringLiteral("testStatement"));
+    ASSERT_TRUE(statement && statement->isVisible());
+    EXPECT_EQ(QStringLiteral("Nicht gewertet"), statement->property("text").toString());
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}

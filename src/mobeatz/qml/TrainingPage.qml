@@ -13,6 +13,8 @@ Rectangle {
     property real insetRight: 0
     property real insetTop: 0
     property real insetBottom: 0
+    property var test: ({}) // StandardTests.result(), empty if it was none
+    signal testRequested(string id) // another test
     signal closeRequested()
     signal editRequested()
     signal deleteRequested()
@@ -91,6 +93,12 @@ Rectangle {
                                Texts.kindName(page.shown.kind || ""),
                                page.shown.effort > 0 ? "Anstrengung " + page.shown.effort + " von 10" : "",
                                (page.shown.tags || []).join(", ")].filter(function (part) { return part !== "" }).join(" · ")
+                    }
+                    TestResult {
+                        width: parent.width
+                        visible: page.test.level !== undefined
+                        test: page.test
+                        onOpened: page.testRequested(id)
                     }
                     Note {
                         objectName: "correctedNote"

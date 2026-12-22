@@ -34,6 +34,8 @@ class StandardTests : public QObject {
 
     /** The id of the Vorgabe for MobeatzApp::loadPlan(). */
     Q_INVOKABLE QString planId(int level) const { return StandardTest::plan(level).id; }
+    /** Of a Vorgabe, 0 if it is no Standardtest. */
+    Q_INVOKABLE int levelOf(const QString &plan) const { return StandardTest::levelOf(plan); }
     /** The level of the last test, 0 before the first one. simulated: of the simulator. */
     Q_INVOKABLE int lastLevel(bool simulated) const;
     /** What a test at this level would be compared with, one or two sentences. */

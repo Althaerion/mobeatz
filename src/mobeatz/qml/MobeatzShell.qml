@@ -260,6 +260,7 @@ Item {
         anchors.fill: parent
         visible: !shell.classic
         trainings: shell.app ? shell.app.trainings : null
+        standardTests: shell.app ? shell.app.standardTests : null
         health: {
             shell.app && shell.app.functions.list
             return shell.app !== null && shell.app.functions.isMenuVisible("healthConnect") ? shell.app.health : null
