@@ -76,7 +76,7 @@ TEST_F(MobeatzPlanViewTest, EveryOtherViewShowsTheRemainingTimeAndTheTargets) {
     loadIntervals();
     begin();
     run(400);
-    for (const char *id : {"orbit", "ladder"}) {
+    for (const char *id : {"orbit", "ladder", "poster", "core"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(id));
         settings.qsettings.sync();
         for (const QSize &size : {landscape, portrait}) {
@@ -101,6 +101,25 @@ TEST_F(MobeatzPlanViewTest, EveryOtherViewShowsTheRemainingTimeAndTheTargets) {
         if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
             Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")), QStringLiteral("vorgabe-") + QLatin1String(id), properties());
     }
+}
+
+// The color of the part of the section that is over grows from the left. The texts stay readable on it
+TEST_F(MobeatzPlanViewTest, ThePosterDarkensWithTheSection) {
+    loadIntervals();
+    begin();
+    run(75); // a quarter of 5 minutes
+    settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QStringLiteral("poster"));
+    settings.qsettings.sync();
+    for (const QSize &size : {landscape, portrait}) {
+        Page page("LiveFrame.qml", properties(), size);
+        QTest::qWait(50);
+        ASSERT_TRUE(page["sectionProgress"]);
+        EXPECT_TRUE(page["sectionProgress"]->isVisible());
+        EXPECT_NEAR(size.width() * 0.25, page["sectionProgress"]->width(), size.width() * 0.01);
+    }
+    plan.abort();
+    Page page("LiveFrame.qml", properties(), landscape);
+    EXPECT_FALSE(page["sectionProgress"]->isVisible());
 }
 
 TEST_F(MobeatzPlanViewTest, Screenshots) {

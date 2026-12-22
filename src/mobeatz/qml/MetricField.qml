@@ -21,6 +21,7 @@ Item {
     property real size: 40 // of the digits
     property real labelSize: 15
     property string standardText // instead of the name of the standard metric
+    property string family: Style.numberFont
     property bool standardLabel: true // false: the standard metric needs no name here, all others show it
     property color ink: "#ffffff"
     property color labelInk: ink
@@ -53,7 +54,7 @@ Item {
         text: field.text
         color: field.ink
         opacity: field.available ? 1 : 0.7
-        font { family: Style.numberFont; pixelSize: field.size }
+        font { family: field.family; pixelSize: field.size }
         fontSizeMode: Text.HorizontalFit
         minimumPixelSize: 8
     }
