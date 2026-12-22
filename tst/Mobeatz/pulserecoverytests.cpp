@@ -36,7 +36,7 @@ class MobeatzPulseRecoveryTest : public testing::Test {
             if (pulse(i) > 0)
                 trainer.setHeart(pulse(i));
             for (int part = 0; part < 5; part++)
-                recovery.update(&trainer, ant, now += 200);
+                recovery.update(&trainer, ant, paused, now += 200);
         }
     }
     void pass(int seconds, double pulse) {
@@ -46,14 +46,28 @@ class MobeatzPulseRecoveryTest : public testing::Test {
     static std::function<double(int)> falling(double from, double to) {
         return [=](int second) { return std::round(from + (to - from) * qMin(1.0, second / 50.0)) + second % 2 * 2 - 1; };
     }
-    QString finish(int day = 0) { return storeTraining(*store, evening.addDays(day)); }
+    void train(int seconds, double pulse) {
+        paused = false;
+        pass(seconds, pulse);
+    }
+    /** As homeform: stores first and pauses then. */
+    QString finish(int day = 0) {
+        const QString id = storeTraining(*store, evening.addDays(day));
+        paused = true;
+        return id;
+    }
+    void pause() {
+        paused = true;
+        recovery.update(&trainer, 0, true, now);
+    }
+    bool paused = false;
     double stored(const QString &id) { return store->info(id).heartRecovery; }
 };
 
 } // namespace
 
 TEST_F(MobeatzPulseRecoveryTest, IsThePulseAtTheEndMinusThatAfterAMinute) {
-    pass(10, 150);
+    train(10, 150);
     const QString id = finish();
     EXPECT_EQ("measuring", recovery.state().toStdString());
     EXPECT_EQ(id, recovery.trainingId());
@@ -71,8 +85,8 @@ TEST_F(MobeatzPulseRecoveryTest, IsThePulseAtTheEndMinusThatAfterAMinute) {
 }
 
 TEST_F(MobeatzPulseRecoveryTest, OneWrongValueDecidesNothing) {
-    pass(9, 150);
-    pass(1, 170);
+    train(9, 150);
+    train(1, 170);
     finish();
     EXPECT_EQ(154, recovery.before()); // the mean of five seconds
     pass(59, falling(150, 118));
@@ -83,21 +97,21 @@ TEST_F(MobeatzPulseRecoveryTest, OneWrongValueDecidesNothing) {
 TEST_F(MobeatzPulseRecoveryTest, IsOfferedOnlyWithAFreshPulseInZone2) {
     finish(); // never a pulse
     EXPECT_EQ("", recovery.state().toStdString());
-    pass(10, 107);
+    train(10, 107);
     finish(1);
     EXPECT_EQ("", recovery.state().toStdString());
-    pass(10, 108);
+    train(10, 108);
     finish(2);
     EXPECT_EQ("measuring", recovery.state().toStdString());
     recovery.cancel();
-    pass(10, 150);
+    train(10, 150);
     pass(6, 0.0); // the trainer has sent the last one six seconds ago
     finish(3);
     EXPECT_EQ("", recovery.state().toStdString());
 }
 
 TEST_F(MobeatzPulseRecoveryTest, HasNoValueWithoutAPulseAtTheEnd) {
-    pass(10, 150);
+    train(10, 150);
     const QString id = finish();
     pass(40, falling(150, 118));
     EXPECT_GT(recovery.pulse(), 0);
@@ -112,7 +126,7 @@ TEST_F(MobeatzPulseRecoveryTest, HasNoValueWithoutAPulseAtTheEnd) {
 }
 
 TEST_F(MobeatzPulseRecoveryTest, OutlastsAGapBeforeTheEnd) {
-    pass(10, 150);
+    train(10, 150);
     finish();
     pass(20, falling(150, 118));
     pass(20, 0.0);
@@ -121,7 +135,7 @@ TEST_F(MobeatzPulseRecoveryTest, OutlastsAGapBeforeTheEnd) {
 }
 
 TEST_F(MobeatzPulseRecoveryTest, TakesNoPulseThatStandsStill) {
-    pass(10, 150);
+    train(10, 150);
     const QString id = finish();
     pass(30, falling(150, 130));
     pass(30, 130); // sent again and again
@@ -130,7 +144,7 @@ TEST_F(MobeatzPulseRecoveryTest, TakesNoPulseThatStandsStill) {
 }
 
 TEST_F(MobeatzPulseRecoveryTest, SaysHonestlyThatThePulseHasNotFallen) {
-    pass(10, 120);
+    train(10, 120);
     const QString id = finish();
     pass(60, falling(120, 131));
     EXPECT_EQ("measured", recovery.state().toStdString());
@@ -140,7 +154,7 @@ TEST_F(MobeatzPulseRecoveryTest, SaysHonestlyThatThePulseHasNotFallen) {
 }
 
 TEST_F(MobeatzPulseRecoveryTest, GoesByTheClockAndNotByTheNumberOfLooks) {
-    pass(10, 150);
+    train(10, 150);
     const QString id = finish();
     pass(20, falling(150, 118));
     now += 90000; // the phone was asleep
@@ -150,7 +164,7 @@ TEST_F(MobeatzPulseRecoveryTest, GoesByTheClockAndNotByTheNumberOfLooks) {
 }
 
 TEST_F(MobeatzPulseRecoveryTest, CanBeSkipped) {
-    pass(10, 150);
+    train(10, 150);
     const QString id = finish();
     pass(20, falling(150, 118));
     recovery.cancel();
@@ -161,24 +175,125 @@ TEST_F(MobeatzPulseRecoveryTest, CanBeSkipped) {
 }
 
 TEST_F(MobeatzPulseRecoveryTest, GoesOnWithoutTheTrainer) {
-    pass(10, 150);
+    train(10, 150);
     const QString id = finish();
     trainer.online = false; // the belt reports to the same object
     pass(60, falling(150, 118));
     EXPECT_EQ(32, stored(id));
 
     // ANT+ comes with the packets of the trainer, without them directly
-    pass(10, 150);
+    train(10, 150);
     const QString other = finish(1);
     for (int i = 0; i < 300; i++)
-        recovery.update(&trainer, 125 - i / 50, now += 200);
+        recovery.update(&trainer, 125 - i / 50, true, now += 200);
     EXPECT_EQ("measured", recovery.state().toStdString());
     EXPECT_NEAR(30, stored(other), 1);
 }
 
+TEST_F(MobeatzPulseRecoveryTest, CountsFromTheBeginningOfThePauseItEndedIn) {
+    train(10, 150);
+    pause();
+    pass(20, falling(150, 118));
+    EXPECT_EQ("", recovery.state().toStdString()); // nothing to see in a pause
+    const QString id = finish();
+    EXPECT_EQ("measuring", recovery.state().toStdString());
+    EXPECT_EQ(40, recovery.secondsLeft());
+    EXPECT_EQ(150, recovery.before());
+    pass(39, [](int second) { return falling(150, 118)(second + 20); });
+    EXPECT_EQ("measuring", recovery.state().toStdString());
+    pass(1, 118);
+    EXPECT_EQ("measured", recovery.state().toStdString());
+    EXPECT_EQ(32, stored(id));
+}
+
+TEST_F(MobeatzPulseRecoveryTest, HasTheValueAtOnceAfterALongPause) {
+    train(10, 150);
+    pause();
+    pass(60, falling(150, 118));
+    pass(120, 90); // goes on falling, or the belt is taken off
+    EXPECT_EQ("", recovery.state().toStdString());
+    const QString id = finish();
+    EXPECT_EQ("measured", recovery.state().toStdString());
+    EXPECT_EQ(118, recovery.after());
+    EXPECT_EQ(32, stored(id));
+
+    train(10, 150);
+    pause();
+    pass(30, falling(150, 118));
+    pass(60, 0.0);
+    pass(60, falling(110, 100)); // back too late
+    const QString other = finish(1);
+    EXPECT_EQ("failed", recovery.state().toStdString());
+    EXPECT_TRUE(std::isnan(stored(other)));
+}
+
+TEST_F(MobeatzPulseRecoveryTest, ForgetsAPauseWhenTheTrainingGoesOn) {
+    train(10, 170);
+    pause();
+    pass(80, falling(170, 118));
+    train(10, 140);
+    const QString id = finish();
+    EXPECT_EQ("measuring", recovery.state().toStdString());
+    EXPECT_EQ(60, recovery.secondsLeft());
+    EXPECT_EQ(140, recovery.before());
+    pass(60, falling(140, 118));
+    EXPECT_EQ(22, stored(id));
+}
+
+TEST_F(MobeatzPulseRecoveryTest, NeedsZone2WhenThePauseBegins) {
+    train(10, 100);
+    pause();
+    pass(10, 130); // later does not count
+    finish();
+    EXPECT_EQ("", recovery.state().toStdString());
+
+    train(10, 110);
+    pause();
+    pass(20, falling(110, 90)); // nor that it has left the zone since
+    finish(1);
+    EXPECT_EQ("measuring", recovery.state().toStdString());
+}
+
+TEST_F(MobeatzPulseRecoveryTest, HasNoValueForSomebodyWhoPedalsOn) {
+    const auto pedal = [&](int seconds, double cadence, int from) {
+        pass(seconds, [&, from](int second) {
+            trainer.setMotion(cadence > 0 ? 5 : 0, cadence);
+            return falling(150, 118)(from + second);
+        });
+    };
+    train(10, 150);
+    pause();
+    pedal(8, 40, 0); // the last strides and the flywheel
+    pedal(22, 0, 8);
+    finish();
+    EXPECT_EQ("measuring", recovery.state().toStdString());
+    pedal(30, 0, 30);
+    EXPECT_EQ("measured", recovery.state().toStdString());
+    pedal(30, 40, 60); // after the minute it does not matter
+    EXPECT_EQ("measured", recovery.state().toStdString());
+
+    train(10, 150);
+    pause();
+    pedal(40, 40, 0);
+    EXPECT_EQ("", recovery.state().toStdString());
+    const QString during = finish(1);
+    EXPECT_EQ("moved", recovery.state().toStdString());
+    pedal(30, 0, 40);
+    EXPECT_EQ("moved", recovery.state().toStdString());
+    EXPECT_TRUE(std::isnan(stored(during)));
+
+    train(10, 150);
+    const QString after = finish(2);
+    pedal(20, 0, 0);
+    EXPECT_EQ("measuring", recovery.state().toStdString());
+    pedal(10, 40, 20);
+    EXPECT_EQ("moved", recovery.state().toStdString());
+    EXPECT_TRUE(std::isnan(stored(after)));
+}
+
 TEST_F(MobeatzPulseRecoveryTest, NamesTheMeasurementBefore) {
     const auto measure = [&](int day, double after) {
-        pass(10, 150);
+        train(10, 150);
         const QString id = finish(day);
         pass(60, falling(150, after));
         return id;
@@ -197,15 +312,16 @@ TEST_F(MobeatzPulseRecoveryTest, NamesTheMeasurementBefore) {
 TEST_F(MobeatzPulseRecoveryTest, NeedsTheHistory) {
     AppFunctions functions;
     functions.select({"elliptical"});
-    pass(10, 150);
+    train(10, 150);
     finish();
     EXPECT_EQ("", recovery.state().toStdString());
 }
 
 TEST_F(MobeatzPulseRecoveryTest, StaysWithTheTrainingWhateverChangesIt) {
     const QList<SessionLine> lines = trainingLines(evening, 600);
-    pass(10, 150);
+    train(10, 150);
     const QString id = store->finish(writeTraining(folder.filePath("a.fit"), lines.mid(0, 500)));
+    pause();
     pass(60, falling(150, 118));
     ASSERT_EQ(32, stored(id));
     QSignalSpy extended(store.get(), &TrainingStore::extended);
@@ -225,7 +341,7 @@ TEST_F(MobeatzPulseRecoveryTest, CanBeTriedWithTheSimulator) {
     const auto second = [&] {
         simulated.advance(1);
         live.update(&simulated);
-        recovery.update(&simulated, 0, now += 1000);
+        recovery.update(&simulated, 0, live.paused(), now += 1000);
     };
     for (int i = 0; i < 10; i++)
         second();

@@ -62,9 +62,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_live.update(device, m_manager->heartRateDevice());
         m_live.pulseControl()->update(m_live, device, now);
         m_standardTests.update(m_live, device, now);
-        m_recovery.update(device, antHeartRate(), QDateTime::currentMSecsSinceEpoch());
-        if (m_live.running())
-            m_recovery.cancel(); // the next training
+        m_recovery.update(device, antHeartRate(), m_live.paused(), QDateTime::currentMSecsSinceEpoch());
         if (m_trainings)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>(),

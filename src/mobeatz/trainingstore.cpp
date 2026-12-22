@@ -175,7 +175,7 @@ QVector<QStringList> TrainingStore::schema() {
         QStringLiteral("ALTER TABLE running ADD COLUMN plan TEXT NOT NULL DEFAULT ''"),
         QStringLiteral("ALTER TABLE running ADD COLUMN template TEXT NOT NULL DEFAULT ''"),
     }, {
-        // Beats in the minute after it, see PulseRecovery. -1 is not measured, 0 is a pulse that has not fallen
+        // Beats in the minute after the exertion, see PulseRecovery. -1 is not measured, 0 is a pulse that has not fallen
         QStringLiteral("ALTER TABLE trainings ADD COLUMN heart_recovery INTEGER NOT NULL DEFAULT -1"),
     }};
 }

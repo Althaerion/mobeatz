@@ -135,7 +135,7 @@ Flickable {
                     trend: panel.found.heartRecovery || ({})
                     unit: "Schläge"; since: panel.since
                     aroundZero: true
-                    note: "Um so viele Schläge fällt dein Puls in den 60 s nach dem Beenden. Es zählen nur Trainings mit dieser Messung."
+                    note: "Um so viele Schläge fällt dein Puls in der ersten Minute nach dem Aufhören. Es zählen nur Trainings mit dieser Messung."
                 }
                 ZoneWeeks { width: parent.width; visible: !panel.landscape; weeks: panel.found.weeks || [] }
             }

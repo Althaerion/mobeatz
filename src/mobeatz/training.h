@@ -18,7 +18,7 @@ struct TrainingInfo {
     int seconds = 0; // without pauses
     double averagePower = std::numeric_limits<double>::quiet_NaN();
     double averageHeart = std::numeric_limits<double>::quiet_NaN();
-    /** Pulserholung: beats the pulse fell in the minute after it, 0 if it did not. NaN is not measured. */
+    /** Pulserholung: beats the pulse fell in the minute after the exertion, 0 if it did not. NaN is not measured. */
     double heartRecovery = std::numeric_limits<double>::quiet_NaN();
 
     QString name; // empty: the automatic one, see title()

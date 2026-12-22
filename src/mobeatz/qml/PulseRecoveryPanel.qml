@@ -1,7 +1,7 @@
 import QtQuick 2.15
 import "."
 
-// The Pulserholung on the summary: the countdown right after the training, then by how much the pulse has fallen
+// The Pulserholung on the summary: the countdown until a minute after the exertion, then by how much the pulse has fallen
 Rectangle {
     id: panel
     property QtObject recovery // PulseRecovery
@@ -63,8 +63,9 @@ Rectangle {
         Note {
             objectName: "recoveryText"
             text: panel.measuring ? (panel.recovery.pulse > 0 ? "Puls jetzt " + panel.recovery.pulse : "Gerade kein Puls")
-                                    + ", beim Beenden " + panel.recovery.before + " bpm."
+                                    + ", beim Aufhören " + panel.recovery.before + " bpm."
                   : panel.measured ? "Von " + panel.recovery.before + " auf " + panel.recovery.after + " bpm."
+                  : panel.shownState === "moved" ? "Du hast weitergetreten. Die Messung braucht eine Minute im Stehen."
                                    : "Am Ende der 60 Sekunden kam kein verlässlicher Puls an."
         }
         Note {

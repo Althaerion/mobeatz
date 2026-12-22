@@ -415,9 +415,15 @@ TEST(MobeatzAppTest, ANewTrainingEndsThePulserholungAndIsStoredWhole) {
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.recovery()->state().isEmpty(); }, 1000));
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && app.live()->seconds() >= 6; }, 15000));
     EXPECT_FALSE(item("summaryPage"));
+    press("pauseButton"); // from here on it counts, but nobody sees it
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !app.live()->running(); }, 2000));
     const int trained = app.live()->seconds();
+    QTest::qWait(3000);
+    EXPECT_EQ("", app.recovery()->state().toStdString());
     press("stopButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 2; }, 3000));
+    EXPECT_LE(app.recovery()->secondsLeft(), 57);
+    EXPECT_GT(app.recovery()->secondsLeft(), 45);
     const Training second = trainings.load(trainings.all().at(0).id);
     EXPECT_NE(first.id, second.info.id);
     EXPECT_NEAR(trained, second.info.seconds, 1);
