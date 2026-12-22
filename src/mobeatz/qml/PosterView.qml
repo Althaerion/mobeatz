@@ -17,6 +17,8 @@ LiveView {
     property color paper: Style.zoneColor(papers, live ? live.zone : 0, heart ? heart.value : 0, live ? live.zoneLimits : [])
     Behavior on paper { enabled: view.animated; ColorAnimation { duration: 800 } }
 
+    topColor: paper
+
     // Of the font, in parts of its size
     readonly property real digitHeight: 0.9
     readonly property real threeDigits: widest.advanceWidth / widest.font.pixelSize

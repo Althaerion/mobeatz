@@ -12,6 +12,8 @@ LiveView {
     readonly property var palette: ["#b9b9b9", "#cfe8ef", "#a9dfb0", "#ffe27a", "#ffac6b", "#ff7d7d"]
     readonly property color ink: "#141414"
     readonly property color dimInk: "#4c4c4c"
+    topColor: floorColor(5)
+    function floorColor(floor) { return floor === zone ? palette[floor] : Style.mix(palette[floor], "#ffffff", 0.62) }
 
     readonly property QtObject heart: live ? live.metric("heart") : null
     readonly property bool beating: heart !== null && heart.available
@@ -23,7 +25,7 @@ LiveView {
     readonly property var limits: live ? live.zoneLimits : [120, 132, 145, 157, 170, 182]
     readonly property real ladderWidth: landscape ? Math.min(width * 0.66, width - controlsWidth - 12 - 20 - 80) : width // room for the time
     readonly property real ladderHeight: landscape ? height : height * 0.7
-    readonly property real ladderTop: landscape ? 0 : controlsRoom + 4 // the highest floor also fills the room above
+    readonly property real ladderTop: landscape ? (frame ? frame.insetTop : 0) : controlsRoom + 4 // the highest floor also fills the room above
     // All floors are equally high, however close the limits are. The lowest one is higher, it also holds the warm-up
     readonly property real lowestPart: 1.6
     readonly property real floorHeight: (ladderHeight - ladderTop) / (4 + lowestPart)
@@ -117,7 +119,7 @@ LiveView {
                 y: zone === 5 ? 0 : view.floorY(zone) + 2
                 width: parent.width
                 height: (zone === 1 ? view.ladderHeight : view.floorY(zone - 1)) - y
-                color: current ? view.palette[zone] : Style.mix(view.palette[zone], "#ffffff", 0.62)
+                color: view.floorColor(zone)
                 Rectangle {
                     objectName: "bar" + floor.zone
                     width: parent.width / 2 * ladder.times[index] / ladder.longest
@@ -175,8 +177,10 @@ LiveView {
                 Column {
                     readonly property int zone: index + 1
                     readonly property real middle: ((zone === 5 ? view.ladderTop : view.floorY(zone))
-                                                    + (zone === 1 ? view.ladderHeight : view.floorY(zone - 1))) / 2
+                                                    + (zone === 1 ? view.ladderHeight - (view.landscape ? view.marginBottom : 0) : view.floorY(zone - 1))) / 2
                     y: middle - height / 2
+                    scale: Math.min(1, (view.floorHeight - 2) / height)
+                    transformOrigin: Item.Left
                     width: parent.width
                     Text {
                         objectName: "floorName" + parent.zone

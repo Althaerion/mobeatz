@@ -173,6 +173,9 @@ TEST_F(MobeatzTrainingsPageTest, SaysWhereSimulatedTrainingsAreWhenThereAreNoOth
     page.click("menu_history");
     ASSERT_TRUE(page.shows("nothingFound"));
     EXPECT_NE(std::string::npos, page.text("nothingFound").find("nur simulierte"));
+    QQuickItem *text = page["nothingFound"], *button = page["comparisonButton"];
+    ASSERT_TRUE(text && button);
+    EXPECT_GE(text->mapToScene(QPointF()).y(), button->mapToScene(QPointF(0, button->height())).y());
     page.click("simulatedFilter");
     EXPECT_FALSE(page.shows("nothingFound"));
 }

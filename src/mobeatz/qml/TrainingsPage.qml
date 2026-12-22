@@ -251,7 +251,7 @@ Rectangle {
         }
         Text {
             objectName: "nothingFound"
-            anchors { left: list.left; right: list.right; top: list.top; topMargin: 24 }
+            anchors { left: list.left; right: list.right; top: list.top; topMargin: 24 + (list.headerItem ? list.headerItem.height : 0) }
             visible: page.found.length === 0
             text: page.filtered ? "Kein Training passt zu diesen Filtern."
                 : page.onlySimulated ? "Es gibt nur simulierte Trainings. Sie erscheinen mit dem Filter „Simulierte zeigen“."

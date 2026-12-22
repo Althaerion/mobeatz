@@ -628,13 +628,17 @@ ApplicationWindow {
     function applySystemBars() {
         if ((Qt.platform.os !== "ios" && Qt.platform.os !== "android") || (!ui.modern && !mobeatzShown && !systemBarsColored))
             return
-        // Mobeatz is dark in either look
+        // Mobeatz has its own colors in either look
         AndroidStatusBar.setSystemBarsColor(mobeatzShown ? Mobeatz.Style.ground : ui.modern ? ui.bg : "black",
-                                            mobeatzShown || ui.dark, mobeatzShown || ui.modern)
+                                            mobeatzShown ? !mobeatzShell.brightTop : ui.dark, mobeatzShown || ui.modern)
         systemBarsColored = mobeatzShown || ui.modern
     }
     readonly property bool mobeatzShown: mobeatzShell.visible && !mobeatzShell.classic
     onMobeatzShownChanged: applySystemBars()
+    Connections {
+        target: mobeatzShell
+        function onBrightTopChanged() { window.applySystemBars() }
+    }
     Connections {
         target: window.ui
         function onBgChanged() { window.applySystemBars() }

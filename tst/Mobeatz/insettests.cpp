@@ -11,6 +11,7 @@ struct Room {
 };
 const QVector<Room> rooms{{"landscape", {952, 427}, 52, 52, 24},
                           {"landscape beside the pulse control", {736, 427}, 0, 52, 24},
+                          {"landscape with a low status bar", {952, 427}, 80, 28, 0},
                           {"portrait", {427, 952}, 0, 52, 24},
                           {"portrait above the pulse control", {427, 815}, 0, 52, 0}};
 
@@ -42,7 +43,8 @@ TEST_P(MobeatzInsetTest, NumbersStayReadableAndApart) {
         if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
             page.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS"))
                 .filePath(QStringLiteral("rand-%1-%2x%3.png").arg(QLatin1String(GetParam())).arg(room.size.width()).arg(room.size.height())));
-        const QVector<const char *> names{"badge", "pauseButton", "evaluationButton", "fieldTime", "field0", "field1", "field2", "field3"};
+        const QVector<const char *> names{"badge", "pauseButton", "evaluationButton", "fieldTime", "field0", "field1", "field2", "field3",
+                                         "floorName5", "floorName4", "floorName1", "floorLimits5", "floorLimits1"};
         const QRectF free(0, room.top, room.size.width(), room.size.height() - room.top - room.bottom);
         for (int i = 0; i < names.size(); i++) {
             QQuickItem *item = page[names.at(i)];

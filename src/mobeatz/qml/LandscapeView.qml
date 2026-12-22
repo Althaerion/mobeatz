@@ -23,7 +23,7 @@ LiveView {
     readonly property var limits: live ? live.zoneLimits : [0, 0, 0, 0, 0, 1]
 
     function pick(palette) { return Style.zoneColor(palette, live ? live.zone : 0, heart ? heart.value : 0, limits) }
-    property color topColor: pick(skyTop)
+    topColor: pick(skyTop)
     property color lowColor: pick(skyLow)
     property color mountainColor: pick(mountains)
     Behavior on topColor { enabled: view.animated; ColorAnimation { duration: 800 } }

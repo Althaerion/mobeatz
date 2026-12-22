@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import "."
 
 // Base of all views: what the frame hands over, and the time that glides along. A view reads values only from live
 Item {
@@ -10,6 +11,7 @@ Item {
     readonly property int timeWindow: frame ? frame.timeWindow : 300 // seconds, 0 for the whole training
     readonly property bool reducedMotion: frame ? frame.reducedMotion : false
     readonly property bool landscape: width > height
+    property color topColor: Style.ground // behind the status bar
 
     // Keep texts inside these margins (screen edges, camera, system bars), backgrounds fill the whole view
     readonly property real marginLeft: Math.max(landscape ? 40 : 20, frame ? frame.insetLeft + 12 : 0)

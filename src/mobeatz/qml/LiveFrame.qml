@@ -25,6 +25,7 @@ Item {
 
     property var views: ViewOrder.shown // in the order of wiping
     readonly property string currentView: pages.currentIndex >= 0 ? views[pages.currentIndex].id : ""
+    readonly property color topColor: pages.currentItem && pages.currentItem.view ? pages.currentItem.view.topColor : Style.ground
     readonly property alias timeWindow: stored.time_window // seconds, 0 for the whole training
 
     readonly property bool landscape: width > height
@@ -81,6 +82,7 @@ Item {
                 if (wanted) loader.setSource(frame.views[index].source, { frame: frame, viewId: frame.views[index].id })
                 else loader.source = ""
             }
+            readonly property alias view: loader.item
             Loader { id: loader; anchors.fill: parent }
         }
     }

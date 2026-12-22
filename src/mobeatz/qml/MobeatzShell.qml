@@ -55,6 +55,9 @@ Item {
         openPages = openPages.slice(0, -1)
     }
     readonly property bool canGoBack: classic || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
+    // A bright view reaches below the status bar, everything else is dark there
+    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active
+                                      && !trainingsLayer.canGoBack && frameLoader.item !== null && Style.luminance(frameLoader.item.topColor) > 0.18
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
     function goBack() {

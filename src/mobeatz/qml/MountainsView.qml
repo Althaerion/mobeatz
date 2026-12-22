@@ -12,6 +12,7 @@ LiveView {
     // Without a pulse, then the zones 1 to 5
     readonly property var palette: ["#a8a297", "#4fa8c9", "#57b56a", "#e0b92e", "#ea7430", "#dd3448"]
     readonly property color ground: "#efece6"
+    topColor: ground
     readonly property color ink: "#191919"
     readonly property color dimInk: "#55514a"
 
