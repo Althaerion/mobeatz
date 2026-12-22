@@ -106,6 +106,7 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
     ASSERT_TRUE(QTest::qWaitForWindowExposed(window));
     QTest::qWait(500);
     picture("app-start.png");
+    click("reminderLater"); // the weight was never entered
 
     click("simulationButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 2; }, 10000));
@@ -307,6 +308,7 @@ TEST(MobeatzAppTest, APlanSetsTheResistanceAndIsStoredWithTheTraining) {
     settings.qsettings.clear();
     settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
     settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
     settings.qsettings.sync();
     settings.activate();
     AndroidStatusBar::registerQmlType();
@@ -370,6 +372,7 @@ TEST(MobeatzAppTest, AnOldTrainingIsTrainedAgainWithItsLevels) {
     settings.qsettings.clear();
     settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
     settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
     settings.qsettings.sync();
     settings.activate();
     AndroidStatusBar::registerQmlType();
@@ -431,6 +434,7 @@ TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
     settings.qsettings.clear();
     settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
     settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
     settings.qsettings.sync();
     settings.activate();
     AndroidStatusBar::registerQmlType();
@@ -487,6 +491,7 @@ TEST(MobeatzAppTest, ASimulationAndTheTrainerAfterItAreTwoTrainings) {
     settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
     settings.qsettings.setValue(QZSettings::virtual_device_enabled, false);
     settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
     settings.qsettings.sync();
     settings.activate();
     AndroidStatusBar::registerQmlType();

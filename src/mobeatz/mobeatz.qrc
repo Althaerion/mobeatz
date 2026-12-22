@@ -7,6 +7,7 @@
         <file>fonts/Lexend-ExtraBold.ttf</file>
         <file>qml/BackgroundPage.qml</file>
         <file>qml/BackupPage.qml</file>
+        <file>qml/BodyFields.qml</file>
         <file>qml/Choice.qml</file>
         <file>qml/CompareChart.qml</file>
         <file>qml/ComparePanel.qml</file>
@@ -36,6 +37,7 @@
         <file>qml/MobeatzPage.qml</file>
         <file>qml/MobeatzShell.qml</file>
         <file>qml/MountainsView.qml</file>
+        <file>qml/NumberField.qml</file>
         <file>qml/OrbitView.qml</file>
         <file>qml/PlanBars.qml</file>
         <file>qml/PlanEditor.qml</file>
@@ -69,5 +71,6 @@
         <file>qml/qmldir</file>
         <file>qml/RawRecordings.qml</file>
         <file>qml/SeriesKey.qml</file>
+        <file>qml/WeightReminder.qml</file>
     </qresource>
 </RCC>
