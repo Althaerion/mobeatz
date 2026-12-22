@@ -168,9 +168,15 @@ void TrainingComparison::close() {
     compare({});
 }
 
+void TrainingComparison::setNeeded(bool needed) {
+    m_needed = needed;
+    if (needed)
+        update();
+}
+
 void TrainingComparison::storeChanged() {
     emit changed();
-    if (m_open)
+    if (m_open || m_needed)
         update();
     if (!m_ids.isEmpty())
         compare(m_ids);
@@ -184,7 +190,7 @@ void TrainingComparison::update() {
         QString path;
     };
     QVector<Job> jobs;
-    const QHash<QString, TrainingFigures> known = m_store->figures();
+    const auto known = m_store->storedFigures();
     for (TrainingInfo &info : m_store->all()) {
         if (!Progress::counts(info) || known.contains(info.id) || m_unreadable.contains(info.id))
             continue;
@@ -204,10 +210,12 @@ void TrainingComparison::update() {
             const bool valid = training.isValid();
             const TrainingFigures figures = valid ? TrainingFigures::of(training) : TrainingFigures();
             QMetaObject::invokeMethod(this, [this, valid, figures, id = job.info.id, seconds = job.info.seconds] {
-                if (valid)
+                if (valid) {
                     m_store->setFigures(id, seconds, figures);
-                else
+                    emit figured(id, figures);
+                } else {
                     m_unreadable.insert(id);
+                }
                 m_done++;
                 emit progressed();
             }, Qt::QueuedConnection);
@@ -217,7 +225,7 @@ void TrainingComparison::update() {
         m_figuring->deleteLater();
         m_figuring = nullptr;
         m_done = m_total = 0;
-        if (m_open)
+        if (m_open || m_needed)
             update(); // what has come in the meantime
         emit progressed();
         emit changed();

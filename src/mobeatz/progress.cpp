@@ -20,7 +20,12 @@ double rareSlope(int freedom) {
 bool Progress::counts(const TrainingInfo &info) { return !info.excluded && !info.simulated; }
 
 bool Progress::comparable(const Entry &a, const Entry &b) {
-    if (a.info.kind.isEmpty() || a.info.kind != b.info.kind || a.info.device != b.info.device)
+    return !a.info.kind.isEmpty() && a.info.kind == b.info.kind && similar(a, b);
+}
+
+bool Progress::similar(const Entry &a, const Entry &b) {
+    const bool otherKind = !a.info.kind.isEmpty() && !b.info.kind.isEmpty() && a.info.kind != b.info.kind;
+    if (otherKind || a.info.device != b.info.device)
         return false;
     if (qMin(a.info.seconds, b.info.seconds) * 4 < qMax(a.info.seconds, b.info.seconds) * 3)
         return false;

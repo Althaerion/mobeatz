@@ -41,6 +41,8 @@ class TrainingComparison : public QObject {
     Q_INVOKABLE void open();
     /** The page is closed. What is being computed is finished and stored. */
     Q_INVOKABLE void close();
+    /** Computes them also without the page, for TrainingSummary. */
+    void setNeeded(bool needed);
 
     /**
      * Trends of the last weeks. first: id of the training whose group to show, empty or unknown is the newest group
@@ -57,6 +59,8 @@ class TrainingComparison : public QObject {
     void comparedChanged();
     /** Trainings or figures have changed, trends() and candidates() say something else. */
     void changed();
+    /** Computed and stored, without the corrections. */
+    void figured(const QString &id, const TrainingFigures &figures);
 
   private:
     QVector<Progress::Entry> entries() const;
@@ -69,6 +73,7 @@ class TrainingComparison : public QObject {
     std::atomic<bool> m_stopping{false};
     QSet<QString> m_unreadable; // not tried again before the next start
     bool m_open = false;
+    bool m_needed = false;
     int m_done = 0;
     int m_total = 0;
     QStringList m_ids;
