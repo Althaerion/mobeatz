@@ -28,6 +28,10 @@ QtObject {
     // Zones 1 to 5 on pages without a view
     readonly property var zoneColors: ["#9fd0cf", "#7cc3a8", "#f3b25e", "#ea6f4c", "#b32650"]
 
+    // Up to four trainings in one chart, checked for color blindness. Always with the line style and the letters A to D
+    readonly property var seriesColors: ["#d08f14", "#4a7fe0", "#c0427a", "#38aa9c"]
+    readonly property var seriesDashes: [[1, 0], [5, 2], [1.5, 1.5], [6, 1.5, 1.5, 1.5]] // the first is drawn solid
+
     // k = 0: a, k = 1: b
     function mix(a, b, k) {
         a = Qt.lighter(a, 1); b = Qt.lighter(b, 1) // names and hex strings become colors

@@ -7,6 +7,10 @@
         <file>fonts/Lexend-ExtraBold.ttf</file>
         <file>qml/BackgroundPage.qml</file>
         <file>qml/Choice.qml</file>
+        <file>qml/CompareChart.qml</file>
+        <file>qml/ComparePanel.qml</file>
+        <file>qml/ComparisonPage.qml</file>
+        <file>qml/ComparisonRules.qml</file>
         <file>qml/CoreView.qml</file>
         <file>qml/CorrectionPage.qml</file>
         <file>qml/DeviceRow.qml</file>
@@ -46,11 +50,15 @@
         <file>qml/TrainingPage.qml</file>
         <file>qml/TrainingsLayer.qml</file>
         <file>qml/TrainingsPage.qml</file>
+        <file>qml/TrendChart.qml</file>
+        <file>qml/TrendsPanel.qml</file>
         <file>qml/WizardPage.qml</file>
+        <file>qml/ZoneWeeks.qml</file>
         <file>qml/trainingtext.js</file>
         <file>qml/ViewOrder.qml</file>
         <file>qml/ViewsPage.qml</file>
         <file>qml/qmldir</file>
         <file>qml/RawRecordings.qml</file>
+        <file>qml/SeriesKey.qml</file>
     </qresource>
 </RCC>

@@ -21,6 +21,7 @@ Rectangle {
     signal templateChosen(string id) // empty: none
     signal closeRequested()
     signal importRequested()
+    signal comparisonRequested()
 
     readonly property bool landscape: width > height
     readonly property bool filtered: days > 0 || kind !== "" || tag !== ""
@@ -175,7 +176,7 @@ Rectangle {
             model: page.found
             header: Item {
                 width: list.width
-                height: noTemplate.visible ? noTemplate.height + 8 : 0
+                height: comparisonButton.visible ? comparisonButton.height : noTemplate.visible ? noTemplate.height + 8 : 0
                 FrameButton {
                     id: noTemplate
                     objectName: "noTemplateButton"
@@ -183,6 +184,18 @@ Rectangle {
                     width: parent.width
                     text: "Ohne Vorlage trainieren"
                     onClicked: page.templateChosen("")
+                }
+                FrameButton {
+                    id: comparisonButton
+                    objectName: "comparisonButton"
+                    visible: !page.choosing
+                    width: parent.width
+                    height: 56
+                    bottomInset: 8
+                    bottomPadding: 8
+                    text: "Vergleich und Trends"
+                    fill: Style.card
+                    onClicked: page.comparisonRequested()
                 }
             }
             delegate: Rectangle {

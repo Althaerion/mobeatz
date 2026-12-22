@@ -240,6 +240,7 @@ TEST_F(MobeatzTemplateChoiceTest, IsChosenBeforeTheStartAndSwitchedOffAgain) {
         QTest::qWait(50);
         EXPECT_EQ(QStringLiteral("Vorlage wählen"), shell.text("trainingsTitle"));
         EXPECT_FALSE(shell["noTemplateButton"]->isVisible());
+        EXPECT_FALSE(shell["comparisonButton"]->isVisible());
         EXPECT_FALSE(shell[qPrintable(QString("training-" + excluded))]); // nothing to compare with
         shell.click(qPrintable("training-" + id));
         QTest::qWait(50);
