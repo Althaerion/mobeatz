@@ -145,8 +145,8 @@ public class Usbserial {
                 }
             };
             int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0;
-            PendingIntent permissionIntent = PendingIntent.getBroadcast(context, 0, new Intent("org.cagnulen.qdomyoszwift.USB_PERMISSION"), flags);
-            IntentFilter filter = new IntentFilter("org.cagnulen.qdomyoszwift.USB_PERMISSION");
+            PendingIntent permissionIntent = PendingIntent.getBroadcast(context, 0, new Intent("app.mobeatz.USB_PERMISSION"), flags);
+            IntentFilter filter = new IntentFilter("app.mobeatz.USB_PERMISSION");
             ContextCompat.registerReceiver(
                     context,
                     usbReceiver,

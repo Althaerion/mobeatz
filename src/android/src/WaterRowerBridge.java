@@ -232,7 +232,7 @@ public class WaterRowerBridge {
 
         final CountDownLatch latch = new CountDownLatch(1);
         final boolean[] granted = {false};
-        String action = "org.cagnulen.qdomyoszwift.WATERROWER_USB_PERMISSION";
+        String action = "app.mobeatz.WATERROWER_USB_PERMISSION";
         BroadcastReceiver usbReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context ctx, Intent intent) {
