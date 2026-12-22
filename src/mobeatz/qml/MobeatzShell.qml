@@ -81,7 +81,7 @@ Item {
         Loader {
             id: frameLoader
             anchors.fill: parent
-            active: shell.training && !shell.classic
+            active: shell.training && !shell.classic && shell.openPages.indexOf("ViewsPage.qml") < 0 // comes back with the new order
             sourceComponent: LiveFrame {
                 live: shell.live
                 evaluation: shell.app.evaluation
