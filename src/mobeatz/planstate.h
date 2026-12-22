@@ -90,16 +90,21 @@ class PlanState : public QObject {
   signals:
     void loaded();
     void changed();
+    /** By abort(), not by the end of the training. */
+    void aborted();
 
   private:
     void over();
+    /** True if a section has another level now. */
+    bool limitLevels();
     void ask();
 
     ResistanceControl *m_control = nullptr;
     Loader m_loader;
     QPointer<trainprogram> m_program;
     TrainingPlan m_plan;
-    QVector<PlanSection> m_sections;
+    QVector<PlanSection> m_sections; // of m_plan, no level above m_highest
+    int m_highest = 0; // level of the trainer, 0 while unknown
     bool m_active = false;
     bool m_started = false;
     bool m_finished = false;

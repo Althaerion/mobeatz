@@ -35,8 +35,16 @@ static void runAlone(const char *test) {
     process.setProcessChannelMode(QProcess::MergedChannels);
     process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--gtest_filter=MobeatzAppTest.") + test});
     ASSERT_TRUE(process.waitForFinished(60000));
+    // What failed comes first, it would drown in the log of QZ
+    const QList<QByteArray> lines = process.readAll().split('\n');
+    QByteArray failures;
+    for (int i = 0; i < lines.size(); i++) {
+        if (lines.at(i).endsWith(": Failure"))
+            failures += lines.mid(i, 8).join('\n').left(1500) + '\n';
+    }
     EXPECT_TRUE(process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0)
-        << process.readAll().right(6000).constData();
+        << failures.constData() << "exit code " << process.exitCode() << ", end of the log:\n"
+        << lines.join('\n').right(6000).constData();
 }
 
 static void load(QQmlApplicationEngine &engine, bluetooth &manager, MobeatzApp &app, FileSearcher &fileSearcher,
@@ -311,11 +319,82 @@ TEST(MobeatzAppTest, APlanSetsTheResistanceAndIsStoredWithTheTraining) {
     EXPECT_TRUE(levelBecomes(14));
     EXPECT_EQ(1, app.live()->plan()->index());
     EXPECT_EQ(ResistanceControl::Plan, app.resistance()->owner());
+    QTest::qWait(1500); // QZ notes a line per second
 
     press("stopButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
     EXPECT_EQ(QStringLiteral("intervall-5x2"), trainings.all().at(0).plan);
     EXPECT_TRUE(QTest::qWaitFor([&] { return app.resistance()->owner() == ResistanceControl::Nobody; }, 1000));
+
+    // The program QZ writes of every training has the levels too, not only the time
+    const QStringList programs = QDir(folder.filePath(QStringLiteral("workout"))).entryList({QStringLiteral("*_session.xml")});
+    ASSERT_EQ(1, programs.size());
+    QSet<int> levels;
+    for (const trainrow &row : trainprogram::loadXML(folder.filePath("workout/" + programs.at(0)), ELLIPTICAL))
+        levels.insert(row.resistance);
+    EXPECT_TRUE(levels.contains(6));
+    EXPECT_TRUE(levels.contains(14));
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}
+
+TEST(MobeatzAppTest, AnOldTrainingIsTrainedAgainWithItsLevels) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("AnOldTrainingIsTrainedAgainWithItsLevels");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppReplay"));
+    settings.qsettings.clear();
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
+    QTest::qWait(500);
+    const auto press = [&](const char *name) {
+        QQuickItem *button = findItem(window->contentItem(), QLatin1String(name));
+        ASSERT_TRUE(button) << name;
+        QMetaObject::invokeMethod(button, "clicked");
+    };
+    const auto levelBecomes = [&](int level) {
+        return QTest::qWaitFor([&] { return manager.device() && qRound(manager.device()->currentResistance().value()) == level; }, 10000);
+    };
+
+    const QString old = storeTraining(trainings, QDateTime::currentDateTime().addDays(-1), 60, [](int second) {
+        return TrainingSecond{100, 120, 62, second < 20 ? 9. : 12.};
+    });
+    ASSERT_TRUE(app.replay()->start(old, true));
+    press("simulationButton");
+    EXPECT_TRUE(levelBecomes(9));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 16; }, 25000));
+    EXPECT_EQ(9, qRound(manager.device()->currentResistance().value()));
+    EXPECT_EQ(QStringLiteral("Stufe 12"), app.live()->plan()->nextTarget());
+    EXPECT_TRUE(app.live()->metric(QStringLiteral("templateGap"))->available());
+    EXPECT_TRUE(levelBecomes(12));
+    // The program of QZ starts and counts by its own clock, 1 to 3 seconds behind the training
+    EXPECT_NEAR(20, app.live()->seconds(), 4);
+    QTest::qWait(1500);
+
+    press("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 2; }, 3000));
+    EXPECT_EQ(old, trainings.all().at(0).templateId);
+    EXPECT_EQ("nachfahren-" + old, trainings.all().at(0).plan);
+    EXPECT_TRUE(QTest::qWaitFor([&] { return !app.live()->plan()->active(); }, 1000));
+    EXPECT_FALSE(app.live()->templateTraining()->active());
+    EXPECT_EQ(QString(), app.replay()->id());
+    EXPECT_EQ(ResistanceControl::Nobody, app.resistance()->owner());
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);

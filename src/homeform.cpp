@@ -11679,6 +11679,11 @@ void homeform::saveSessionAsTrainingProgram() {
             if (sessionLine.target_inclination >= -50) {
                 row.inclination = sessionLine.target_inclination;
             }
+        } else if (dev->deviceType() == ELLIPTICAL) {
+            // The level that was trained, set by hand or by a program. 0: the trainer has not reported one
+            if (sessionLine.resistance > 0) {
+                row.resistance = sessionLine.resistance;
+            }
         }
         
         rows.append(row);
