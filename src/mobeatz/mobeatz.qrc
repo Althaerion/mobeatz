@@ -11,12 +11,14 @@
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
         <file>qml/HeartZonesPage.qml</file>
+        <file>qml/LadderView.qml</file>
         <file>qml/LandscapeView.qml</file>
         <file>qml/LiveFrame.qml</file>
         <file>qml/LiveView.qml</file>
         <file>qml/MetricField.qml</file>
         <file>qml/MetricPicker.qml</file>
         <file>qml/MobeatzShell.qml</file>
+        <file>qml/OrbitView.qml</file>
         <file>qml/Question.qml</file>
         <file>qml/Style.qml</file>
         <file>qml/TrainingChart.qml</file>

@@ -19,6 +19,7 @@ class StaticTrainer : public elliptical {
     bool online = true;
     bool connected() override { return online; }
     void setSeconds(int seconds) { elapsed.setValue(seconds); }
+    void setHeart(double heart) { Heart.setValue(heart); }
 };
 
 #endif // MOBEATZ_STATICTRAINER_H

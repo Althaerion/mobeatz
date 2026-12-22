@@ -16,7 +16,9 @@ Item {
 
     // All views in the order of wiping. id: fixed name for stored settings, never change it
     property var views: [
-        { id: "landscape", name: "Landschaft", source: "LandscapeView.qml" }
+        { id: "landscape", name: "Landschaft", source: "LandscapeView.qml" },
+        { id: "orbit", name: "Orbit", source: "OrbitView.qml" },
+        { id: "ladder", name: "Leiter", source: "LadderView.qml" }
     ]
     readonly property string currentView: pages.currentIndex >= 0 ? views[pages.currentIndex].id : ""
     readonly property alias timeWindow: stored.time_window // seconds, 0 for the whole training
