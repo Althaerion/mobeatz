@@ -1,0 +1,219 @@
+import QtQuick 2.15
+import "."
+import "trainingtext.js" as Texts
+
+// All stored trainings, newest first, and the filters for them
+Rectangle {
+    id: page
+    objectName: "trainingsPage"
+    property QtObject trainings // TrainingStore
+    property real insetLeft: 0
+    property real insetRight: 0
+    property real insetTop: 0
+    property real insetBottom: 0
+    property int days: 0 // the period back from today, 0 is without a limit
+    property string kind: ""
+    property string tag: ""
+    property bool simulated: false
+    signal opened(string id)
+    signal closeRequested()
+
+    readonly property bool landscape: width > height
+    readonly property bool filtered: days > 0 || kind !== "" || tag !== ""
+    property bool filtersOpen: false // in portrait, in landscape they are always there
+    property var found: []
+    color: Style.ground
+
+    function search() {
+        if (!trainings) return
+        var filter = { kind: kind, tag: tag, simulated: simulated }
+        if (days > 0) {
+            filter.from = new Date()
+            filter.from.setDate(filter.from.getDate() - days)
+        }
+        found = trainings.find(filter)
+    }
+    onDaysChanged: search()
+    onKindChanged: search()
+    onTagChanged: search()
+    onSimulatedChanged: search()
+    Component.onCompleted: search()
+    Connections {
+        target: page.trainings
+        function onChanged() {
+            if (page.tag !== "" && page.trainings.tags.indexOf(page.tag) < 0) page.tag = "" // its last training is gone
+            page.search()
+        }
+    }
+
+    MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: wheel.accepted = true } // nothing reaches the page below
+
+    component Heading: Text {
+        color: Style.dimText
+        topPadding: 6
+        font { family: Style.boldFont; bold: true; pixelSize: 14 }
+    }
+
+    Item {
+        anchors {
+            fill: parent
+            leftMargin: page.insetLeft + 16; rightMargin: page.insetRight + 16
+            topMargin: page.insetTop + 8; bottomMargin: page.insetBottom + 8
+        }
+        Text {
+            anchors.verticalCenter: closeButton.verticalCenter
+            text: "Trainings"
+            color: Style.text
+            font { family: Style.numberFont; pixelSize: 24 }
+        }
+        FrameButton {
+            anchors { right: closeButton.left; rightMargin: 8 }
+            objectName: "filterButton"
+            visible: !page.landscape
+            text: page.filtersOpen ? "Filter schließen" : page.filtered || page.simulated ? "Filter an" : "Filter"
+            onClicked: page.filtersOpen = !page.filtersOpen
+        }
+        FrameButton {
+            id: closeButton
+            objectName: "closeTrainingsButton"
+            anchors.right: parent.right
+            text: "Fertig"
+            fill: Style.accent; ink: Style.ink
+            onClicked: page.closeRequested()
+        }
+
+        Flickable {
+            id: filters
+            visible: page.landscape || page.filtersOpen
+            y: 56
+            width: page.landscape ? 300 : parent.width
+            height: page.landscape ? parent.height - y : Math.min(filterColumn.height, parent.height * 0.5)
+            contentHeight: filterColumn.height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            Column {
+                id: filterColumn
+                width: parent.width
+                spacing: 2
+                Heading { text: "Zeitraum" }
+                Flow {
+                    width: parent.width
+                    spacing: 6
+                    Repeater {
+                        model: [{ days: 0, name: "Alle" }, { days: 28, name: "4 Wochen" }, { days: 91, name: "3 Monate" }, { days: 365, name: "1 Jahr" }]
+                        Choice {
+                            objectName: "period-" + modelData.days
+                            text: modelData.name
+                            selected: page.days === modelData.days
+                            onClicked: page.days = modelData.days
+                        }
+                    }
+                }
+                Heading { text: "Trainingsart" }
+                Flow {
+                    width: parent.width
+                    spacing: 6
+                    Repeater {
+                        model: Texts.kinds
+                        Choice {
+                            objectName: "filterKind-" + modelData.id
+                            text: modelData.name
+                            selected: page.kind === modelData.id
+                            onClicked: page.kind = selected ? "" : modelData.id
+                        }
+                    }
+                }
+                Heading { text: "Schlagwort"; visible: tagChoices.count > 0 }
+                Flow {
+                    width: parent.width
+                    spacing: 6
+                    Repeater {
+                        id: tagChoices
+                        model: page.trainings ? page.trainings.tags : []
+                        Choice {
+                            objectName: "tag-" + modelData
+                            text: modelData
+                            selected: page.tag === modelData
+                            onClicked: page.tag = selected ? "" : modelData
+                        }
+                    }
+                }
+                Heading { text: "Simulator" }
+                Choice {
+                    objectName: "simulatedFilter"
+                    text: "Simulierte zeigen"
+                    selected: page.simulated
+                    onClicked: page.simulated = !page.simulated
+                }
+            }
+        }
+
+        ListView {
+            id: list
+            anchors {
+                left: page.landscape ? filters.right : parent.left; leftMargin: page.landscape ? 24 : 0
+                right: parent.right; top: parent.top; bottom: parent.bottom
+                topMargin: page.landscape || !page.filtersOpen ? 56 : 64 + filters.height
+            }
+            clip: true
+            spacing: 8
+            boundsBehavior: Flickable.StopAtBounds
+            model: page.found
+            delegate: Rectangle {
+                id: row
+                objectName: "training-" + modelData.id
+                readonly property string kindName: Texts.kindName(modelData.kind)
+                width: list.width
+                height: entry.height + 24
+                radius: 16
+                color: touch.pressed ? "#574560" : Style.card
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.title + ", " + facts.text
+                Accessible.onPressAction: page.opened(modelData.id)
+                Column {
+                    id: entry
+                    y: 12
+                    x: 16
+                    width: parent.width - 32
+                    spacing: 3
+                    Text {
+                        width: parent.width
+                        text: modelData.title
+                        elide: Text.ElideRight
+                        color: Style.text
+                        font { family: Style.boldFont; bold: true; pixelSize: 18 }
+                    }
+                    Text {
+                        width: parent.width
+                        visible: text !== ""
+                        text: [modelData.simulated ? "Simuliert" : "", modelData.name !== "" ? Qt.formatDateTime(modelData.start, "dd.MM.yyyy, HH:mm") : "",
+                               row.kindName, modelData.tags.join(", ")].filter(function (part) { return part !== "" }).join(" · ")
+                        elide: Text.ElideRight
+                        color: modelData.simulated ? Style.accent : Style.dimText
+                        font { family: Style.textFont; pixelSize: 15 }
+                    }
+                    Text {
+                        id: facts
+                        width: parent.width
+                        text: Texts.duration(modelData.seconds) + " · " + Texts.number(modelData.averagePower) + " W · "
+                              + Texts.number(modelData.averageHeart) + " bpm · " + Texts.number(modelData.efficiency, 2) + " W je bpm"
+                        elide: Text.ElideRight
+                        color: Style.text
+                        font { family: Style.textFont; pixelSize: 15 }
+                    }
+                }
+                MouseArea { id: touch; anchors.fill: parent; onClicked: page.opened(modelData.id) }
+            }
+        }
+        Text {
+            objectName: "nothingFound"
+            anchors { left: list.left; right: list.right; top: list.top; topMargin: 24 }
+            visible: page.found.length === 0
+            text: page.filtered ? "Kein Training passt zu diesen Filtern."
+                                : "Noch kein Training. Jedes Training erscheint hier, sobald du es beendest."
+            color: Style.dimText
+            wrapMode: Text.WordWrap
+            font { family: Style.textFont; pixelSize: 17 }
+        }
+    }
+}
