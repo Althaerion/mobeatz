@@ -12,7 +12,6 @@ import android.system.OsConstants;
 import android.util.Log;
 
 import java.io.File;
-import java.io.FileDescriptor;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -64,12 +63,13 @@ public class BackupDialog {
                 copy(in, out);
                 out.flush();
                 try {
-                    target.getFileDescriptor().sync();
-                } catch (IOException e) {
-                    if (!isPipe(target.getFileDescriptor())) {
+                    Os.fsync(target.getFileDescriptor());
+                } catch (ErrnoException e) {
+                    // Pipes and files that another app hands out itself know no fsync, that is no error
+                    if (e.errno != OsConstants.EINVAL && e.errno != OsConstants.ENOSYS) {
                         throw e; // it may not be on the disk
                     }
-                    Log.i(TAG, "a pipe, not a file"); // the app at its other end reports errors when closing
+                    Log.i(TAG, "the target knows no fsync");
                 }
                 if (target.canDetectErrors()) {
                     target.checkError();
@@ -131,11 +131,6 @@ public class BackupDialog {
         } catch (IllegalArgumentException | UnsupportedOperationException | FileNotFoundException e) {
             return resolver.openFileDescriptor(uri, "w");
         }
-    }
-
-    private static boolean isPipe(FileDescriptor file) throws ErrnoException {
-        int mode = Os.fstat(file).st_mode;
-        return OsConstants.S_ISFIFO(mode) || OsConstants.S_ISSOCK(mode);
     }
 
     private static void copy(InputStream in, OutputStream out) throws IOException {
