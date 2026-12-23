@@ -78,7 +78,7 @@ TEST_F(MobeatzAnnouncementsTest, ListFilesAndCodeKnowTheSameRecordings) {
         if (!line.isEmpty())
             listed.append(QString::fromUtf8(line.split(';').constFirst()));
     listed.sort();
-    EXPECT_EQ(140, listed.size());
+    EXPECT_EQ(166, listed.size());
 
     QStringList files;
     const QDir folder(QStringLiteral("../src/android/assets/mobeatz/ansagen"));
@@ -119,7 +119,7 @@ TEST_F(MobeatzAnnouncementsTest, WithoutARecordingForAPartThePhoneSaysTheWholeSe
     EXPECT_EQ(QStringLiteral("Jetzt 155 Watt! 3 Minuten lang."), sentence(180, Power, 155));
     EXPECT_EQ(QStringLiteral("Jetzt Stufe 35! Eine Minute lang."), sentence(60, Resistance, 35));
     EXPECT_EQ(QStringLiteral("Jetzt 78 Umdrehungen pro Minute! 45 Sekunden lang."), sentence(45, Cadence, 78));
-    EXPECT_EQ(QStringLiteral("Jetzt Zone 2! 7 Minuten und 30 Sekunden lang."), sentence(450, Zone, 2));
+    EXPECT_EQ(QStringLiteral("Jetzt Zone 2! 7 Minuten und 35 Sekunden lang."), sentence(455, Zone, 2));
     EXPECT_EQ(QStringLiteral("Jetzt Zone 2! Eine Minute und eine Sekunde lang."), sentence(61, Zone, 2));
     EXPECT_EQ(QStringLiteral("Jetzt Zone 2! Eine Stunde und 5 Minuten lang."), sentence(3900, Zone, 2));
     EXPECT_EQ(QStringLiteral("Jetzt Zone 2! 2 Stunden lang."), sentence(7200, Zone, 2));
@@ -163,7 +163,7 @@ TEST_F(MobeatzAnnouncementsTest, AShortSectionHasNoWarning) {
     train(50);
     EXPECT_EQ(lines({"1 (Jetzt Zone 1! 19 Sekunden lang.)", "20 zone-2+dauer-20s", "29 vorwarnung-1",
                            "40 (Jetzt Zone 3! 5 Sekunden lang.)",
-                           "45 (Jetzt Zone 1! 3 Minuten und 20 Sekunden lang. Letzter Abschnitt, zieh durch!)"}),
+                           "45 (Jetzt Zone 1! 3 Minuten und 20 Sekunden lang. Letzter Abschnitt, gleich hast du es geschafft!)"}),
               lines(take()));
 }
 
@@ -202,7 +202,7 @@ TEST_F(MobeatzAnnouncementsTest, SkippingTellsOnlyTheNewSection) {
     plan.skip();
     train(20);
     ASSERT_EQ(1, heard.size()) << qPrintable(heard.join(", "));
-    EXPECT_TRUE(take().first().contains("Zone 3")) << qPrintable(speaker->said.value(speaker->said.size() - 1));
+    EXPECT_TRUE(take().first().contains("zone-3")) << qPrintable(speaker->said.value(speaker->said.size() - 1));
 }
 
 TEST_F(MobeatzAnnouncementsTest, APauseEndsTheCurrentOneAndNothingIsRepeated) {
