@@ -4,6 +4,7 @@
 #include "driveraccess.h"
 #include "filesearcher.h"
 #include "finditem.h"
+#include "heartzones.h"
 #include "homeform.h"
 #include "mobeatzapp.h"
 #include "trainingfiles.h"
@@ -359,6 +360,88 @@ TEST(MobeatzAppTest, APlanSetsTheResistanceAndIsStoredWithTheTraining) {
         levels.insert(row.resistance);
     EXPECT_TRUE(levels.contains(6));
     EXPECT_TRUE(levels.contains(14));
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}
+
+TEST(MobeatzAppTest, ANewTrainingEndsThePulserholungAndIsStoredWhole) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("ANewTrainingEndsThePulserholungAndIsStoredWhole");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppRecovery"));
+    settings.qsettings.clear();
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
+    settings.qsettings.setValue(HeartZones::maximumKey, 130); // the pulse of the simulator begins in zone 2
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
+    QTest::qWait(500);
+    const auto item = [&](const char *name) { return findItem(window->contentItem(), QLatin1String(name)); };
+    const auto press = [&](const char *name) {
+        ASSERT_TRUE(item(name)) << name;
+        QMetaObject::invokeMethod(item(name), "clicked");
+    };
+    press("simulationButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 5; }, 15000));
+    press("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return item("recoveryPanel") && item("recoveryPanel")->isVisible(); }, 3000));
+    ASSERT_EQ(1, trainings.all().size());
+    const TrainingInfo first = trainings.all().at(0);
+
+    // The pulse goes on, the training does not
+    const int seconds = app.live()->seconds(), left = app.recovery()->secondsLeft(), pulse = app.recovery()->pulse();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.recovery()->pulse() < pulse; }, 6000));
+    EXPECT_LT(app.recovery()->secondsLeft(), left);
+    EXPECT_EQ("measuring", app.recovery()->state().toStdString());
+    EXPECT_EQ(seconds, app.live()->seconds());
+
+    // As the button at the trainer does it, below the page
+    ASSERT_TRUE(QMetaObject::invokeMethod(homeform::singleton(), "StartFromDevice"));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.recovery()->state().isEmpty(); }, 1000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && app.live()->seconds() >= 6; }, 15000));
+    EXPECT_FALSE(item("summaryPage"));
+    press("pauseButton"); // from here on it counts, but nobody sees it
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !app.live()->running(); }, 2000));
+    const int trained = app.live()->seconds();
+    QTest::qWait(3000);
+    EXPECT_EQ("", app.recovery()->state().toStdString());
+    press("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 2; }, 3000));
+    EXPECT_LE(app.recovery()->secondsLeft(), 58); // looks five times a second
+    EXPECT_GT(app.recovery()->secondsLeft(), 45);
+    const Training second = trainings.load(trainings.all().at(0).id);
+    EXPECT_NE(first.id, second.info.id);
+    EXPECT_NEAR(trained, second.info.seconds, 1);
+    EXPECT_GT(second.heart.value(0), 0);
+    EXPECT_EQ(first.seconds, trainings.info(first.id).seconds);
+    EXPECT_TRUE(std::isnan(trainings.info(first.id).heartRecovery));
+
+    // With the simulator goes what the pulse comes from
+    EXPECT_EQ("measuring", app.recovery()->state().toStdString());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return item("summaryPage") != nullptr; }, 1000));
+    press("continueButton");
+    QTest::qWait(100);
+    press("cancelButton");
+    press("startButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && app.live()->seconds() >= 5; }, 15000));
+    app.stopSimulation();
+    EXPECT_EQ(3, trainings.all().size());
+    EXPECT_EQ("", app.recovery()->state().toStdString());
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);

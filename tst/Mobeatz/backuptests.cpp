@@ -11,6 +11,7 @@
 #include <QSignalSpy>
 #include <QSqlQuery>
 #include <QTest>
+#include <cmath>
 #include <gtest/gtest.h>
 
 namespace {
@@ -177,7 +178,8 @@ class MobeatzBackupTest : public testing::Test {
 TEST_F(MobeatzBackupTest, BringsEverythingToAnEmptyPhone) {
     Phone old, fresh;
     const QString id = fill(old);
-    storeTraining(*old.store, evening.addDays(1), 700);
+    const QString other = storeTraining(*old.store, evening.addDays(1), 700);
+    old.store->set(id, {{"heart_recovery", 28}});
     old.save(file);
     EXPECT_EQ(2, old.number("trainings"));
     EXPECT_EQ(0, old.number("missing"));
@@ -200,6 +202,8 @@ TEST_F(MobeatzBackupTest, BringsEverythingToAnEmptyPhone) {
     EXPECT_EQ(there.info.zoneLimits, here.info.zoneLimits);
     EXPECT_EQ(7, here.info.effort);
     EXPECT_EQ(1, here.info.pauses.size());
+    EXPECT_EQ(28, here.info.heartRecovery);
+    EXPECT_TRUE(std::isnan(fresh.store->info(other).heartRecovery));
     EXPECT_EQ(0, finished.size()); // nobody has just trained
     EXPECT_EQ(1, changed.size());
 }
@@ -323,6 +327,7 @@ TEST_F(MobeatzBackupTest, ReadsAFileOfAnOlderDatabase) {
     fresh.restore(file);
     EXPECT_TRUE(fresh.store->load(id).isValid());
     EXPECT_EQ("crosstrainer", fresh.store->info(id).device.toStdString());
+    EXPECT_TRUE(std::isnan(fresh.store->info(id).heartRecovery));
 }
 
 // ---- files that are refused

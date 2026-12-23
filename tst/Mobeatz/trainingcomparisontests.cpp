@@ -163,15 +163,13 @@ TEST_F(MobeatzTrainingComparisonTest, ComputesWhatBuild41HasNotComputed) {
     store->edit(id, {{"kind", "grundlage"}, {"note", "gut"}});
     store->correct(id, 1.01, 1);
     store.reset();
+    ASSERT_NO_FATAL_FAILURE(leaveAsBuild41(folder.path()));
     {
-        // As build 41 leaves it: five steps, figures of version 1 without the new ones
+        // Figures of version 1 without the new ones
         QSqlDatabase old = QSqlDatabase::addDatabase("QSQLITE", "build41");
         old.setDatabaseName(folder.filePath("mobeatz.sqlite"));
         ASSERT_TRUE(old.open());
         QSqlQuery query(old);
-        ASSERT_TRUE(query.exec("PRAGMA user_version") && query.next());
-        ASSERT_EQ(5, query.value(0).toInt());
-        query.finish();
         ASSERT_TRUE(query.exec(QString("INSERT OR REPLACE INTO figures VALUES ('%1', 1, 2700, "
                                        "'{\"best20\":150,\"pulses\":[140,2400,360000],\"zones\":[0,0,2700,0,0]}')").arg(id)));
     }
@@ -184,6 +182,27 @@ TEST_F(MobeatzTrainingComparisonTest, ComputesWhatBuild41HasNotComputed) {
     ASSERT_TRUE(store->figures().contains(id));
     EXPECT_NEAR(140, store->figures()[id].pulseByPower.at(150), 0.01);
     EXPECT_NEAR(0, store->figures()[id].efficiencyDrop, 2);
+}
+
+TEST_F(MobeatzTrainingComparisonTest, FollowsThePulserholung) {
+    const auto measured = [&](int daysAgo, int beats) {
+        const QString id = add(daysAgo, 120);
+        store->set(id, {{"heart_recovery", beats}});
+        return id;
+    };
+    measured(31, 20);
+    measured(21, 22);
+    measured(11, 25);
+    const QString simulated = measured(9, 60), excluded = measured(8, 60);
+    store->set(simulated, {{"simulated", 1}});
+    store->exclude(excluded, true);
+    add(5, 120); // skipped
+    compute();
+    EXPECT_EQ("Pulserholung: noch zu wenige vergleichbare Trainings, 3 von mindestens 4", text(trends(), "heartRecovery"));
+    measured(1, 26);
+    compute();
+    EXPECT_EQ("Pulserholung +6 Schläge in 4 Wochen", text(trends(), "heartRecovery"));
+    EXPECT_EQ(4, trends()["heartRecovery"].toMap()["points"].toList().size());
 }
 
 TEST_F(MobeatzTrainingComparisonTest, HintsAtTooFewTrainings) {

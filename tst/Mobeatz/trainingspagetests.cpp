@@ -291,7 +291,7 @@ TEST_F(MobeatzTrainingsPageTest, IsPictured) {
                        {"note", "Letzter Block war zäh, danach ging es wieder."}});
     store->edit(easy, {{"kind", "locker"}, {"tags", "Morgen"}});
     store->set(simulated, {{"simulated", 1}});
-    store->set(hard, {{"modes", "0 automatik,312 watt-halbiert"}});
+    store->set(hard, {{"modes", "0 automatik,312 watt-halbiert"}, {"heart_recovery", 28}});
     withRecording(hard);
     Screenshot screenshot;
     const auto picture = [&](const char *name, QVariantMap properties) {

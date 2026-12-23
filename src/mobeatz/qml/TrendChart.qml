@@ -11,7 +11,7 @@ Rectangle {
     property string unit
     property int decimals: 0
     property string note // below the statement
-    property bool aroundZero: false // a percentage, 10 % of it would be nothing
+    property bool aroundZero: false // a percentage or a few beats, 10 % of it would be nothing
     property string since // the left end of the time axis
 
     readonly property var points: trend.points || []

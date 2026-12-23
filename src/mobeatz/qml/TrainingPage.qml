@@ -192,7 +192,8 @@ Rectangle {
                                 { name: "Effizienz", value: Texts.number(page.shown.efficiency, 2), unit: "W je bpm" },
                                 { name: "Widerstand", value: Texts.number(page.shown.averageResistance, 1), unit: "im Schnitt" },
                                 { name: "Tritte", value: Texts.number(page.shown.averageCadence), unit: "UPM im Schnitt" }
-                            ]
+                            ].concat(page.shown.heartRecovery >= 0
+                                     ? [{ name: "Pulserholung", value: Texts.number(page.shown.heartRecovery), unit: "Schläge in 60 s" }] : [])
                             Rectangle {
                                 width: (values.width - 2 * values.spacing) / 3
                                 height: 78
