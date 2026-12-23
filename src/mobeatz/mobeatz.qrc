@@ -1,10 +1,12 @@
 <RCC>
     <!-- One line per file, sorted by name: <file>qml/Name.qml</file> is qrc:/mobeatz/qml/Name.qml -->
     <qresource prefix="/mobeatz">
+        <file alias="ansagen/saetze.csv">../../tools/mobeatz/ansagen/saetze.csv</file>
         <file>fonts/Anton-Regular.ttf</file>
         <file>fonts/FamiljenGrotesk-Bold.ttf</file>
         <file>fonts/FamiljenGrotesk-Medium.ttf</file>
         <file>fonts/Lexend-ExtraBold.ttf</file>
+        <file>qml/AnnouncementsPage.qml</file>
         <file>qml/BackgroundPage.qml</file>
         <file>qml/BackupPage.qml</file>
         <file>qml/BodyFields.qml</file>

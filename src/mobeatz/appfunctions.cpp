@@ -159,6 +159,9 @@ const QVector<AppFunction> &AppFunctions::table() {
          {"Workout History Charts"},
          {},
          {}},
+        // Announcements asks isOn()
+        {"announcements", extras, "Ansagen", "Eine Stimme sagt Wechsel, Hälfte und Ende an, Musik wird kurz leiser",
+         false, false, {}, {}, {}, {}, {}},
         {"speech", extras, "Sprachansagen", "Werte im Training vorlesen lassen", false, false, {}, {},
          {"TTS (Text to Speech) Settings 🔊"},
          {"tts_*"},

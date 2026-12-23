@@ -1,0 +1,74 @@
+#ifndef MOBEATZ_ANNOUNCEMENTS_H
+#define MOBEATZ_ANNOUNCEMENTS_H
+
+#include "trainingplan.h"
+
+#include <QObject>
+#include <QScopedPointer>
+#include <QStringList>
+
+class LiveState;
+
+/** Something to be said: recordings one after the other, or the whole sentence by the voice of the phone. */
+struct Announcement {
+    QStringList files; ///< Names of tools/mobeatz/ansagen/saetze.csv. Empty if one of them does not exist
+    QString sentence;
+
+    /** Target and duration of a section. */
+    static Announcement of(const PlanSection &section);
+    /** Followed by another one. Without a recording for one of them there is none for both. */
+    Announcement operator+(const Announcement &next) const;
+};
+
+/** Where the announcements are heard. This base is silent (no Android). */
+class AnnouncementOutput {
+  public:
+    virtual ~AnnouncementOutput() = default;
+    /** Replaces what is still being said. */
+    virtual void play(const Announcement &announcement) { Q_UNUSED(announcement) }
+    virtual void stop() {}
+};
+
+/**
+ * What is said in the training and when (Ansagen). With a plan: ten seconds before a section ends, the next one with
+ * target and duration, the half and the end. With a Zielzeit its marks. Only what is true now is said, nothing is made
+ * up for later.
+ */
+class Announcements : public QObject {
+    Q_OBJECT
+
+  public:
+    explicit Announcements(LiveState &live, QObject *parent = nullptr);
+
+    /** Instead of the one of this system. Takes it. */
+    void setOutput(AnnouncementOutput *output) { m_output.reset(output); }
+
+    /** After each update of the live state. */
+    void update();
+    /** To listen to, one after the other. Also when the announcements are off. */
+    Q_INVOKABLE void playSample();
+
+    /** The second of the plan at which its half is said: not close to a change, 0 if there is no such second. */
+    static int halfOf(const QVector<PlanSection> &sections);
+
+  private:
+    void begin();
+    void say(const Announcement &announcement);
+    /** The next variant of this sentence, never the same twice in a row. */
+    static Announcement next(const QString &name);
+
+    LiveState &m_live;
+    QScopedPointer<AnnouncementOutput> m_output;
+    bool m_on = false;
+    bool m_running = false;
+    // Of the plan at the last update
+    bool m_finished = false;
+    int m_index = -1;
+    int m_remaining = 0;
+    int m_elapsed = 0;
+    int m_total = 0;
+    int m_half = 0; // 0 once it is over
+    int m_sample = 0;
+};
+
+#endif // MOBEATZ_ANNOUNCEMENTS_H
