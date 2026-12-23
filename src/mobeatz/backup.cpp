@@ -26,10 +26,15 @@
 
 namespace {
 
+#ifdef Q_OS_ANDROID
+const char *dialogs = "org/cagnulen/qdomyoszwift/BackupDialog";
+#endif
+
 const QString own = QStringLiteral("mobeatz/");
 const QString kept = QStringLiteral("mobeatz/kept/"); // values of QZ, see AppFunctions
 const QString neverSet = QStringLiteral("@never-set");
 const QString simulating = QStringLiteral("mobeatz/simulating");
+const QString unfinished = QStringLiteral(".neu"); // behind the name of a file that is being restored
 const QString savedKey = QStringLiteral("mobeatz/backup_saved");     // ids of the trainings, with commas
 const QString pendingKey = QStringLiteral("mobeatz/backup_pending"); // settings for the next start, JSON
 
@@ -43,6 +48,16 @@ const QString notSaved = QStringLiteral("Es wurde nicht gesichert: ");
 
 QString reason(BackupReader::Result result) {
     return result == BackupReader::Foreign ? foreign : result == BackupReader::Newer ? newer : damaged;
+}
+
+/** Stops copying from or to a cloud, which may take long. */
+void cancelTransfer(bool canceled) {
+#ifdef Q_OS_ANDROID
+    QAndroidJniObject::callStaticMethod<void>(dialogs, "setCanceled", "(Z)V", jboolean(canceled));
+    clearException();
+#else
+    Q_UNUSED(canceled)
+#endif
 }
 
 /** A database for one job, closed at its end. */
@@ -166,6 +181,8 @@ struct Saved {
     QStringList ids; // of the trainings that count
     int trainings = 0;
     int missing = 0;
+    int missingPlans = 0; // cannot be read
+    int missingRecordings = 0;
 };
 
 enum Copied { Whole, Unreadable, Failed };
@@ -221,14 +238,18 @@ Saved writeBackup(const QString &target, const Sources &sources, const std::atom
         saved.missing += copied == Unreadable;
         fine = copied != Failed;
     }
-    const auto addFolder = [&](const QString &folder, const QString &path, const QString &suffix) {
+    const auto addFolder = [&](const QString &folder, const QString &path, const QString &suffix, int &missing) {
         if (path.isEmpty())
             return;
         for (const QString &name : QDir(path).entryList({QLatin1Char('*') + suffix}, QDir::Files))
-            fine = fine && addFile(writer, folder + name, QDir(path).filePath(name), canceled) != Failed;
+            if (fine) {
+                const Copied copied = addFile(writer, folder + name, QDir(path).filePath(name), canceled);
+                missing += copied == Unreadable;
+                fine = copied != Failed;
+            }
     };
-    addFolder(BackupFile::plans, sources.plans, QStringLiteral(".xml"));
-    addFolder(BackupFile::recordings, sources.recordings, RawRecording::fileSuffix);
+    addFolder(BackupFile::plans, sources.plans, QStringLiteral(".xml"), saved.missingPlans);
+    addFolder(BackupFile::recordings, sources.recordings, RawRecording::fileSuffix, saved.missingRecordings);
     fine = fine && writer.finish() && file.flush();
     file.close();
     if (!fine || file.error() != QFile::NoError)
@@ -239,7 +260,8 @@ Saved writeBackup(const QString &target, const Sources &sources, const std::atom
 /**
  * Opens a new file for the name, another name if that is taken by a file that cannot be opened: after a reinstallation
  * the files of the installation before stay in the folder, but do not belong to the app. reuse: a file that is there and
- * can be read is the one, then out stays closed. Returns the name, empty if nothing can be written.
+ * can be read is the one, then out stays closed. Returns the name, empty if nothing can be written. out itself is called
+ * unfinished until all of it is there: when the app dies before, nothing looks like a whole file.
  */
 QString place(const QString &folder, const QString &name, bool reuse, QFile &out) {
     const int dot = name.lastIndexOf(QLatin1Char('.')); // every name has one, BackupFile::isSafe()
@@ -249,7 +271,11 @@ QString place(const QString &folder, const QString &name, bool reuse, QFile &out
         if (reuse && QFile(path).open(QIODevice::ReadOnly))
             return candidate;
         out.setFileName(path);
-        if (out.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+        if (!out.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+            continue;
+        out.remove(); // the name is free
+        out.setFileName(path + unfinished);
+        if (out.open(QIODevice::WriteOnly))
             return candidate;
     }
     return QString();
@@ -264,7 +290,7 @@ struct Backup::Found {
     QStringList deleted;          // ids
     QJsonObject settings;
 
-    void read(const QString &path);
+    void read(const QString &path, const std::atomic_bool &canceled);
 
   private:
     QString readDatabase(const QString &path);
@@ -273,6 +299,7 @@ struct Backup::Found {
 struct Backup::Restored {
     QString error;
     QStringList files;                        // written, with their paths
+    QHash<QString, qint64> completed;         // paths and sizes before
     QHash<QString, QString> trainings;        // names of the files by id
     QHash<QString, QString> recordings, plans; // the names here by those in the file
     int newRecordings = 0;
@@ -283,11 +310,16 @@ struct Backup::Restored {
     void takeBack() const {
         for (const QString &file : files)
             QFile::remove(file);
+        for (auto file = completed.begin(); file != completed.end(); ++file)
+            QFile::resize(file.key(), file.value());
     }
+
+  private:
+    bool complete(const QString &path, BackupReader &reader, const std::atomic_bool &canceled);
 };
 
 // Everything is checked before anything is used
-void Backup::Found::read(const QString &path) {
+void Backup::Found::read(const QString &path, const std::atomic_bool &canceled) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         error = notReadable;
@@ -299,7 +331,7 @@ void Backup::Found::read(const QString &path) {
     QSet<QString> entries;
     QByteArray about, stored;
     if (reader.begin()) {
-        while (reader.next()) {
+        while (!canceled && reader.next()) {
             const QString name = reader.name();
             if (!BackupFile::isSafe(name) || entries.contains(name)) {
                 error = damaged;
@@ -320,8 +352,15 @@ void Backup::Found::read(const QString &path) {
                     error = notRestored;
                     return;
                 }
+            } else {
+                while (!canceled && !reader.block().isEmpty()) {
+                }
             }
         }
+    }
+    if (canceled) {
+        error = notReadable;
+        return;
     }
     if (reader.result() != BackupReader::Complete)
         error = reason(reader.result());
@@ -362,6 +401,34 @@ QString Backup::Found::readDatabase(const QString &path) {
     return QString();
 }
 
+/**
+ * A recording that is here may be the beginning of the one in the file: it was saved while the training was running. Then
+ * the rest is added, half of that is no worse than before. Never the other way round, and no other content is touched.
+ * False if writing fails.
+ */
+bool Backup::Restored::complete(const QString &path, BackupReader &reader, const std::atomic_bool &canceled) {
+    QFile here(path), end(path);
+    if (!here.open(QIODevice::ReadOnly))
+        return true;
+    const qint64 size = here.size();
+    for (QByteArray part = reader.block(); !canceled && !part.isEmpty(); part = reader.block()) {
+        if (!end.isOpen()) {
+            const QByteArray known = here.read(part.size());
+            if (!part.startsWith(known))
+                return true;
+            if (known.size() == part.size())
+                continue;
+            part.remove(0, known.size());
+            if (!end.open(QIODevice::Append)) // not a file of this installation
+                return true;
+            completed.insert(path, size);
+        }
+        if (end.write(part) != part.size())
+            return false;
+    }
+    return !end.isOpen() || end.flush();
+}
+
 void Backup::Restored::read(const QString &path, const Sources &targets, const QSet<QString> &ids, const QSet<QString> &unwanted,
                             const std::atomic_bool &canceled) {
     QFile file(path);
@@ -389,15 +456,24 @@ void Backup::Restored::read(const QString &path, const Sources &targets, const Q
             trainings.insert(id, placed);
         else
             (isPlan ? plans : recordings).insert(name, placed);
-        if (!placed.isEmpty() && !out.isOpen())
-            continue; // it is here
+        const QString target = QDir(folder).filePath(placed);
+        if (!placed.isEmpty() && !out.isOpen()) { // it is here
+            if (!isPlan)
+                written = complete(target, reader, canceled);
+            newRecordings += completed.contains(target);
+            continue;
+        }
         written = out.isOpen();
         if (written)
             files.append(out.fileName());
-        for (QByteArray part = reader.block(); written && !part.isEmpty(); part = reader.block())
+        for (QByteArray part = reader.block(); written && !canceled && !part.isEmpty(); part = reader.block())
             written = out.write(part) == part.size();
-        written = written && out.flush();
+        written = written && !canceled && out.flush();
         out.close();
+        if (written) {
+            written = out.rename(target);
+            files.last() = out.fileName();
+        }
         newPlans += isPlan;
         newRecordings += !isPlan && !isTraining;
     }
@@ -417,7 +493,9 @@ Backup::Backup(TrainingStore *trainings, PlanStore *plans, QObject *parent)
 Backup::~Backup() {
     m_canceled = true;
     if (m_thread) {
+        cancelTransfer(true);
         m_thread->wait();
+        cancelTransfer(false);
         delete m_thread;
     }
     if (m_fetched)
@@ -427,6 +505,7 @@ Backup::~Backup() {
 // done runs on the thread of this object
 void Backup::work(const QString &state, const std::function<void()> &job, const std::function<void()> &done) {
     m_state = state;
+    m_saving = state == QStringLiteral("saving");
     m_error.clear();
     m_content.clear();
     m_thread = new WorkThread(job);
@@ -485,16 +564,19 @@ int Backup::unsaved() const {
     return count;
 }
 
-void Backup::save(const QString &file, const Delivery &deliver) {
+void Backup::save(const QString &file, const Delivery &deliver, const std::function<void()> &discard) {
     if (busy() || !m_trainings || !m_plans)
         return;
     close();
     const Sources sources{m_trainings->m_database.databaseName(), m_trainings->m_folder, m_plans->folder(),
                           RawRecorder::folder(), settingsToSave()};
     const auto saved = QSharedPointer<Saved>::create();
-    work(QStringLiteral("saving"), [this, file, deliver, sources, saved] {
+    work(QStringLiteral("saving"), [this, file, deliver, discard, sources, saved] {
         *saved = writeBackup(file, sources, m_canceled);
-        if (saved->error.isEmpty() && deliver && (m_canceled || !deliver(file)))
+        const bool delivers = saved->error.isEmpty() && !m_canceled;
+        if (!delivers && discard)
+            discard();
+        if (saved->error.isEmpty() && deliver && (!delivers || !deliver(file)))
             saved->error = notSaved + QStringLiteral("An diesem Ort ließ sich die Datei nicht vollständig schreiben. "
                                                      "Versuche es noch einmal oder wähle einen anderen Ort.");
         if (deliver || !saved->error.isEmpty())
@@ -505,7 +587,9 @@ void Backup::save(const QString &file, const Delivery &deliver) {
             return;
         }
         markSaved(saved->ids);
-        finish(QStringLiteral("saved"), {{QStringLiteral("trainings"), saved->trainings}, {QStringLiteral("missing"), saved->missing}});
+        finish(QStringLiteral("saved"), {{QStringLiteral("trainings"), saved->trainings}, {QStringLiteral("missing"), saved->missing},
+                                         {QStringLiteral("missingPlans"), saved->missingPlans},
+                                         {QStringLiteral("missingRecordings"), saved->missingRecordings}});
     });
 }
 
@@ -516,11 +600,11 @@ void Backup::open(const QString &file, const Delivery &fetch) {
     m_file = file;
     m_fetched = bool(fetch);
     const auto found = QSharedPointer<Found>::create();
-    work(QStringLiteral("checking"), [file, fetch, found] {
+    work(QStringLiteral("checking"), [this, file, fetch, found] {
         if (fetch && !fetch(file))
             found->error = notReadable;
         else
-            found->read(file);
+            found->read(file, m_canceled);
     }, [this, found] {
         if (!found->error.isEmpty()) {
             fail(found->error);
@@ -695,7 +779,6 @@ void Backup::applySettings() {
 #ifdef Q_OS_ANDROID
 namespace {
 constexpr int targetRequest = 4202, sourceRequest = 4203; // apart from TrainingImport and CustomQtActivity
-const char *dialogs = "org/cagnulen/qdomyoszwift/BackupDialog";
 
 bool transfer(const char *method, const QAndroidJniObject &data, const QString &file) {
     const jboolean done = QAndroidJniObject::callStaticMethod<jboolean>(
@@ -703,6 +786,12 @@ bool transfer(const char *method, const QAndroidJniObject &data, const QString &
         QtAndroid::androidContext().object(), data.object(), QAndroidJniObject::fromString(file).object<jstring>());
     clearException();
     return done;
+}
+
+void discard(const QAndroidJniObject &data) {
+    QAndroidJniObject::callStaticMethod<void>(dialogs, "discard", "(Landroid/content/Context;Landroid/content/Intent;)V",
+                                              QtAndroid::androidContext().object(), data.object());
+    clearException();
 }
 } // namespace
 
@@ -735,7 +824,8 @@ void Backup::handleActivityResult(int request, int result, const QAndroidJniObje
         return;
     QMetaObject::invokeMethod(this, [this, request, data] {
         if (request == targetRequest)
-            save(cacheFolder() + QStringLiteral("/sichern.mobeatz"), [data](const QString &file) { return transfer("write", data, file); });
+            save(cacheFolder() + QStringLiteral("/sichern.mobeatz"), [data](const QString &file) { return transfer("write", data, file); },
+                 [data] { discard(data); });
         else
             open(cacheFolder() + QStringLiteral("/wiederherstellen.mobeatz"), [data](const QString &file) { return transfer("read", data, file); });
     });
