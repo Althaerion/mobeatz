@@ -118,18 +118,23 @@ Rectangle {
                         text: "Vom Vergleich ausgeschlossen. Es zählt nicht in Vergleichen und Trends."
                         color: Style.accent
                     }
-                    Flow {
+                    Grid {
+                        id: actions
+                        readonly property real cell: (width - (columns - 1) * spacing) / columns
                         width: parent.width
+                        columns: width > 760 ? 4 : 2
                         spacing: 8
                         FrameButton {
                             objectName: "templateToggle"
+                            width: actions.cell
                             visible: !page.isReplayed && (page.isTemplate || page.templates && page.shown.valid === true && !page.shown.excluded)
-                            text: page.isTemplate ? "Vorlage ausschalten" : "Als Vorlage mitlaufen lassen"
+                            text: page.isTemplate ? "Vorlage ausschalten" : "Als Vorlage nutzen"
                             fill: Style.card
                             onClicked: page.templateToggled()
                         }
                         FrameButton {
                             objectName: "replayButton"
+                            width: actions.cell
                             visible: page.isReplayed || (page.replays && page.shown.valid === true)
                             text: page.isReplayed ? "Nachfahren beenden" : "Nachfahren"
                             fill: Style.card
@@ -137,6 +142,7 @@ Rectangle {
                         }
                         FrameButton {
                             objectName: "correctButton"
+                            width: actions.cell
                             visible: page.shown.valid === true
                             text: "Werte korrigieren"
                             fill: Style.card
@@ -144,7 +150,8 @@ Rectangle {
                         }
                         FrameButton {
                             objectName: "excludeButton"
-                            text: page.shown.excluded === true ? "Wieder vergleichen" : "Vom Vergleich ausschließen"
+                            width: actions.cell
+                            text: page.shown.excluded === true ? "Wieder vergleichen" : "Nicht vergleichen"
                             fill: Style.card
                             onClicked: page.excludeRequested(page.shown.excluded !== true)
                         }

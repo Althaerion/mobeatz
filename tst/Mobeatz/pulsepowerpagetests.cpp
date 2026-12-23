@@ -77,6 +77,27 @@ TEST_F(MobeatzPulsePowerPageTest, SwitchesBetweenBandAndLoops) {
     EXPECT_FALSE(page["curveChart"]->property("loops").toBool());
 }
 
+TEST_F(MobeatzPulsePowerPageTest, KeepsTheColorsOfTheTime) {
+    const QString id = add(1, 3600, 75);
+    const auto first = [](Page &page) {
+        QVariant color;
+        QMetaObject::invokeMethod(page["curveChart"], "colorAt", Q_RETURN_ARG(QVariant, color), Q_ARG(QVariant, 0));
+        return color.value<QColor>().name().toStdString();
+    };
+    {
+        Page page("TrainingsLayer.qml", properties({{"shownId", id}}), QSize(427, 2500));
+        EXPECT_EQ("#5b7cff", first(page));
+        EXPECT_TRUE(page.text("curveExplanation").contains("rote Punkte höher als blaue"));
+        page.click("curveGold");
+        EXPECT_EQ("#96602e", first(page));
+        EXPECT_TRUE(page.text("curveExplanation").contains("helle Punkte höher als dunkle"));
+    }
+    Page page("TrainingsLayer.qml", properties({{"shownId", id}}), QSize(427, 2500));
+    EXPECT_EQ("#96602e", first(page));
+    page.click("curveRainbow");
+    EXPECT_EQ("#5b7cff", first(page));
+}
+
 TEST_F(MobeatzPulsePowerPageTest, SaysWhyAValueIsMissing) {
     const auto shown = [&](const QString &id, const char *text) {
         Page page("TrainingsLayer.qml", properties({{"shownId", id}}), QSize(952, 2000));

@@ -14,7 +14,9 @@ Item {
     readonly property var points: (series || !curves.length ? null : loops ? curves[0].loops : curves[0].moved) || { watts: [], pulses: [] }
     readonly property bool drawable: loops ? points.watts.length > 0 : bands.some(function (band) { return band.length > 0 })
     readonly property var range: rangeOf(bands, points)
-    readonly property var steps: ["#96602e", "#f3b25e", "#fff0d6"] // start, middle, end: one hue, ever lighter
+    property bool rainbow: true // else one hue, ever lighter: also without seeing colors
+    // From the start to the end. Every one can be seen on the ground
+    readonly property var steps: rainbow ? ["#5b7cff", "#2fc7e8", "#4fd46a", "#f4e04d", "#ff9838", "#ff4b55"] : ["#96602e", "#f3b25e", "#fff0d6"]
 
     height: 270
     visible: drawable
@@ -38,7 +40,10 @@ Item {
         for (var value = Math.ceil(from / step) * step; value <= to; value += step) all.push(value)
         return all
     }
-    function colorAt(part) { return part < 0.5 ? Style.mix(steps[0], steps[1], part * 2) : Style.mix(steps[1], steps[2], part * 2 - 1) }
+    function colorAt(part) {
+        var step = Math.min(steps.length - 2, Math.floor(part * (steps.length - 1)))
+        return Style.mix(steps[step], steps[step + 1], part * (steps.length - 1) - step)
+    }
     // Steps of a band without a gap between them
     function pieces(band) {
         var all = []
@@ -82,7 +87,7 @@ Item {
             id: canvas
             anchors.fill: parent
             // Everything that is painted
-            readonly property var painted: [chart.curves, chart.loops, chart.range]
+            readonly property var painted: [chart.curves, chart.loops, chart.range, chart.steps]
             onPaintedChanged: requestPaint()
             onPaint: {
                 var g = getContext("2d")
@@ -169,7 +174,7 @@ Item {
                 x: chart.xOf(chart.points.watts[modelData.at]) - 6
                 y: chart.yOf(chart.points.pulses[modelData.at]) - 6
                 width: 12; height: 12; radius: 6
-                color: chart.steps[index * 2]
+                color: chart.steps[index * (chart.steps.length - 1)]
                 border { width: 2; color: Style.ground }
                 Rectangle {
                     x: Math.max(-parent.x, Math.min(plot.width - parent.x - width, 6 - width / 2))

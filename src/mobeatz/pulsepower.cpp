@@ -229,7 +229,8 @@ QVariantMap PulsePower::toVariant() const {
     if (m_doubt == NoValues)
         return {};
     const Pairs moved = pairs(m_delay, m_warm);
-    return {{QStringLiteral("delay"), delay()},
+    return {{QStringLiteral("seconds"), m_power.size()},
+            {QStringLiteral("delay"), delay()},
             {QStringLiteral("doubt"), int(m_doubt)},
             {QStringLiteral("usedDelay"), m_delay},
             {QStringLiteral("drop"), m_drop},

@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import Qt.labs.settings 1.0
 import "."
 import "trainingtext.js" as Texts
 
@@ -8,6 +9,12 @@ Column {
     property var curve: ({}) // of PulsePower::toVariant()
     property bool loops: false
     readonly property bool hasBand: (curve.band || []).length > 0
+
+    Settings {
+        id: stored
+        category: "mobeatz"
+        property bool curve_rainbow: true
+    }
 
     spacing: 8
     visible: curve.loops !== undefined
@@ -52,26 +59,45 @@ Column {
         Choice { objectName: "curveLoops"; text: "Wie gemessen"; selected: panel.loops; onClicked: panel.loops = true }
     }
     PulsePowerChart {
+        id: chart
         objectName: "curveChart"
+        rainbow: stored.curve_rainbow
         width: parent.width
         curves: panel.visible ? [panel.curve] : []
         loops: panel.loops
     }
-    Row {
+    // Which color was when
+    Item {
+        id: key
+        objectName: "curveKey"
         visible: panel.loops || panel.hasBand
-        spacing: 8
-        Note { width: implicitWidth; text: "Anfang"; font.pixelSize: 13 }
-        Rectangle {
-            width: 110; height: 8; radius: 4
-            anchors.verticalCenter: parent.verticalCenter
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#96602e" }
-                GradientStop { position: 0.5; color: "#f3b25e" }
-                GradientStop { position: 1; color: "#fff0d6" }
+        width: parent.width
+        height: 32
+        readonly property int parts: 60
+        Row {
+            anchors { left: parent.left; right: parent.right }
+            Repeater {
+                model: key.parts
+                Rectangle { width: key.width / key.parts; height: 8; color: chart.colorAt((index + 0.5) / key.parts) }
             }
         }
-        Note { width: implicitWidth; text: "Ende"; font.pixelSize: 13 }
+        Repeater {
+            model: 5
+            Note {
+                width: implicitWidth
+                x: (key.width - width) * index / 4
+                y: 12
+                font.pixelSize: 13
+                text: index === 0 ? "Anfang" : Math.round((panel.curve.seconds || 0) * index / 4 / 60) + " min"
+            }
+        }
+    }
+    Flow {
+        width: parent.width
+        spacing: 6
+        visible: key.visible
+        Choice { objectName: "curveRainbow"; text: "Regenbogen"; selected: stored.curve_rainbow; onClicked: stored.curve_rainbow = true }
+        Choice { objectName: "curveGold"; text: "Dunkel nach hell"; selected: !stored.curve_rainbow; onClicked: stored.curve_rainbow = false }
     }
     Note {
         objectName: "curveExplanation"
@@ -82,7 +108,7 @@ Column {
                 ? "Für das Band reicht dieses Training nicht. Es beginnt nach 5 Minuten Aufwärmen und braucht danach Puls und Leistung."
                 : "So viel Puls gehört bei dir zu so viel Leistung. Die App verschiebt den Puls um " + panel.curve.usedDelay
                   + " Sekunden nach vorn, damit er zur Leistung passt, die ihn ausgelöst hat. In der Fläche liegen 8 von 10 Sekunden, "
-                  + "die Linie ist die Mitte. Liegen helle Punkte höher als dunkle, brauchte dein Herz am Ende mehr Schläge für "
+                  + "die Linie ist die Mitte. Liegen " + (stored.curve_rainbow ? "rote Punkte höher als blaue" : "helle Punkte höher als dunkle") + ", brauchte dein Herz am Ende mehr Schläge für "
                   + "dieselbe Leistung. Die ersten 5 Minuten fehlen."
     }
     Value {

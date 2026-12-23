@@ -51,7 +51,7 @@ class PulsePower {
     const PulseByPower &byPower() const { return m_byPower; }
 
     /**
-     * For QML. "delay", "doubt" (0 is none), "usedDelay", "drop", "pulseAtPower" (NaN is none), "band": watts, low,
+     * For QML. "seconds" of the training, "delay", "doubt" (0 is none), "usedDelay", "drop", "pulseAtPower" (NaN is none), "band": watts, low,
      * middle, high (8 of 10 seconds lie between low and high). "moved" (behind the band) and "loops" (as measured):
      * lists "watts" and "pulses", evenly spread over the training, NaN is a gap. Empty without power and pulse.
      */
