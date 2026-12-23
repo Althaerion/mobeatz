@@ -25,6 +25,7 @@ Item {
     property bool pulseControlOpen: false // its page
     property bool targetTimeOpen: false // the choice of the Zielzeit
     property bool ended: false
+    property int finishedAt: -1 // the second in which the training was stored while the trainer still ran, see below
     property bool menuOpen: false // asked for while the connection is broken
     property bool devicesOpen: false // asked for during a training
     readonly property bool choosing: !classic && (devicesOpen || !training)
@@ -34,12 +35,31 @@ Item {
     onFirstStartChanged: if (firstStart) openPage("WizardPage.qml")
     onRunningChanged: if (running) {
         ended = false
+        finishedAt = -1
         menuOpen = false
         devicesOpen = false
         reminderOpen = false
         // The choice in the wizard is not lost because somebody pedals
         openPages = openPages.indexOf("WizardPage.qml") >= 0 ? ["WizardPage.qml"] : []
         trainingsLayer.closePages()
+    } else if (finishedAt >= 0) {
+        if (live.seconds >= finishedAt && live.seconds <= finishedAt + 5) ended = true
+        finishedAt = -1
+    }
+    // The end without the button here: on the page of QZ, by the trainer or after a program. homeform stores first and
+    // pauses then. A training that goes on after it was stored is not over, and neither is the next one
+    function trainingStored() {
+        if (running) finishedAt = live.seconds
+        else ended = true
+    }
+    Connections {
+        target: shell.app ? shell.app.trainings : null
+        function onFinished() { shell.trainingStored() }
+        function onExtended() { shell.trainingStored() }
+    }
+    Connections {
+        target: shell.live
+        function onSecondsChanged() { if (shell.live.seconds === 0) shell.ended = false } // another trainer
     }
 
     // The question for the weight, only when the app is opened and nothing else is open or running
@@ -172,7 +192,7 @@ Item {
                 insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
                 onDevicesClicked: shell.devicesOpen = true
-                onTimeClicked: shell.targetTimeOpen = true
+                onTimeClicked: if (shell.live.targetTime.offered) shell.targetTimeOpen = true
                 templates: shell.templates
                 onTemplateClicked: trainingsLayer.openTemplates()
                 onPauseClicked: shell.running ? shell.startPauseRequested() : shell.menuOpen = true
@@ -376,8 +396,9 @@ Item {
     Loader {
         id: pulseControlPage
         anchors.fill: parent
-        active: shell.pulseControlOpen && pulseBar.visible
-        onActiveChanged: if (!active) shell.pulseControlOpen = false
+        readonly property bool possible: pulseBar.visible
+        onPossibleChanged: if (!possible) shell.pulseControlOpen = false
+        active: shell.pulseControlOpen && possible
         sourceComponent: PulseControlPage {
             control: shell.pulseControl
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
@@ -389,8 +410,9 @@ Item {
     Loader {
         id: targetTimeCard
         anchors.fill: parent
-        active: shell.targetTimeOpen && shell.training && !shell.classic && shell.live.targetTime.offered
-        onActiveChanged: if (!active) shell.targetTimeOpen = false
+        readonly property bool possible: shell.training && !shell.classic && shell.live.targetTime.offered
+        onPossibleChanged: if (!possible) shell.targetTimeOpen = false
+        active: shell.targetTimeOpen && possible
         sourceComponent: TargetTimeCard {
             target: shell.live.targetTime
             insetLeft: shell.insetLeft; insetRight: shell.insetRight

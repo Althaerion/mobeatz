@@ -58,6 +58,25 @@ TEST_F(MobeatzPulseControlViewTest, IsNowhereToBeSeenAsLongAsTheFunctionIsOff) {
     EXPECT_FALSE(app->live()->pulseControl()->start());
 }
 
+TEST_F(MobeatzPulseControlViewTest, ThePageClosesWithTheFunctionWithoutABindingLoop) {
+    train(true);
+    Shell shell(*app, landscape);
+    QStringList warnings;
+    QObject::connect(&shell.engine, &QQmlEngine::warnings, [&](const QList<QQmlError> &all) {
+        for (const QQmlError &one : all)
+            warnings.append(one.toString());
+    });
+    shell.item->setProperty("pulseControlOpen", true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "pulseControlPage"); }, 2000));
+    shell.item->setProperty("classic", true); // the bar is gone, and the page with it
+    QTest::qWait(100);
+    EXPECT_FALSE(shown(shell, "pulseControlPage"));
+    shell.item->setProperty("classic", false);
+    QTest::qWait(100);
+    EXPECT_FALSE(shown(shell, "pulseControlPage")) << "it does not come back by itself";
+    EXPECT_EQ("", warnings.join('\n').toStdString());
+}
+
 TEST_F(MobeatzPulseControlViewTest, TakesTwoTapsToSwitchOnAndOneToStop) {
     train(true);
     PulseControl &control = *app->live()->pulseControl();

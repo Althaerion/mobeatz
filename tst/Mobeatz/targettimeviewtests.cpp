@@ -217,6 +217,56 @@ TEST_F(MobeatzTargetTimeViewTest, IsNotOfferedWithAPlan) {
     shell.click("fieldTime");
     QTest::qWait(100);
     EXPECT_FALSE(shell["targetTimeCard"]);
+    live->plan()->abort(); // it is offered again, but nobody has asked now
+    QTest::qWait(100);
+    EXPECT_FALSE(shell["targetTimeCard"]);
+    shell.click("fieldTime");
+    EXPECT_TRUE(shows(shell, "targetTimeCard"));
+}
+
+TEST_F(MobeatzTargetTimeViewTest, DoesNotComeOverTheSummaryAfterAPlan) {
+    train(100);
+    std::unique_ptr<trainprogram> program;
+    live->plan()->connectTo(app->resistance(), [&](const QList<trainrow> &rows, const QString &) {
+        program = std::make_unique<trainprogram>(rows, &manager);
+        return program.get();
+    });
+    TrainingPlan plan;
+    plan.id = plan.name = QStringLiteral("Test");
+    plan.groups = {{1, {section(600, PlanSection::Zone, 2)}}};
+    ASSERT_TRUE(live->plan()->load(plan));
+    Shell shell(*app, landscape);
+    shell.click("fieldTime");
+    storeTraining(*store, QDateTime::currentDateTime());
+    manager.device()->setPaused(true);
+    program.reset(); // as homeform, the plan ends with the training
+    live->plan()->abort();
+    ASSERT_TRUE(shows(shell, "summaryPage"));
+    QTest::qWait(300);
+    EXPECT_FALSE(shell["targetTimeCard"]);
+}
+
+TEST_F(MobeatzTargetTimeViewTest, TheCardClosesWithoutABindingLoop) {
+    connectTrainer();
+    std::unique_ptr<trainprogram> program;
+    live->plan()->connectTo(app->resistance(), [&](const QList<trainrow> &rows, const QString &) {
+        program = std::make_unique<trainprogram>(rows, &manager);
+        return program.get();
+    });
+    Shell shell(*app, landscape);
+    QStringList warnings;
+    QObject::connect(&shell.engine, &QQmlEngine::warnings, [&](const QList<QQmlError> &all) {
+        for (const QQmlError &one : all)
+            warnings.append(one.toString());
+    });
+    shell.click("targetTimeButton");
+    ASSERT_TRUE(shows(shell, "targetTimeCard"));
+    TrainingPlan plan;
+    plan.id = plan.name = QStringLiteral("Test");
+    plan.groups = {{1, {section(600, PlanSection::Zone, 2)}}};
+    ASSERT_TRUE(live->plan()->load(plan));
+    EXPECT_TRUE(gone(shell, "targetTimeCard"));
+    EXPECT_EQ("", warnings.join('\n').toStdString());
     live->plan()->abort();
 }
 
