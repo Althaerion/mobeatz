@@ -9,6 +9,7 @@
 #include "statictrainer.h"
 #include "trainingfiles.h"
 
+#include <cmath>
 #include <memory>
 
 namespace {
@@ -45,6 +46,32 @@ class MobeatzSummaryPageTest : public testing::Test {
                                   person->resistance()};
         });
     }
+    /** So many seconds with a pulse, up to so many seconds ago. The timer of the app goes on from there. */
+    void beat(int from, int to, const std::function<double(int)> &pulse) {
+        if (!belt)
+            belt = std::make_unique<StaticTrainer>(100, qQNaN(), 60, 6);
+        for (int second = from; second > to; second--) {
+            if (pulse(from - second) > 0)
+                belt->setHeart(pulse(from - second));
+            app->recovery()->update(belt.get(), 0, paused, base - second * 1000);
+        }
+    }
+    /** Ends a training so many seconds ago, with a pulse of 150 bpm, which then falls to this one. 0: it is lost. */
+    QString endWithPulse(int daysAgo, int secondsAgo, double after) {
+        base = QDateTime::currentMSecsSinceEpoch();
+        paused = false;
+        beat(secondsAgo + 10, secondsAgo, [](int second) { return 150 + second % 2; });
+        app->recovery()->update(belt.get(), 0, false, base - secondsAgo * 1000);
+        const QString id = add(daysAgo, 60);
+        paused = true;
+        beat(secondsAgo - 1, 0, [=](int second) {
+            return after > 0 ? after + (150 - after) * qMax(0, 50 - second) / 50.0 + second % 2 : 0;
+        });
+        return id;
+    }
+    std::unique_ptr<StaticTrainer> belt;
+    qint64 base = 0;
+    bool paused = false;
     static bool shows(const Shell &shell, const char *name) { return shell[name] && shell[name]->isVisible(); }
     bool filled() {
         return QTest::qWaitFor([&] {
@@ -175,6 +202,88 @@ TEST_F(MobeatzSummaryPageTest, LeadsToTheResultOfAStandardtest) {
     EXPECT_NE(-1, shell.text("testStatement").indexOf(QStringLiteral("erste gewertete Test"))) << shell.text("testStatement").toStdString() << shell.text("testReasons").toStdString();
 }
 
+TEST_F(MobeatzSummaryPageTest, CountsDownForThePulserholungUntilItIsSkipped) {
+    for (const QSize &size : {landscape, portrait}) {
+        Shell shell(*app, size);
+        const QString id = endWithPulse(size == portrait, 20, 118);
+        QTest::qWait(100);
+        ASSERT_TRUE(shows(shell, "summaryPage"));
+        ASSERT_TRUE(shows(shell, "recoveryPanel"));
+        EXPECT_NEAR(40, shell.text("recoverySeconds").toInt(), 2);
+        EXPECT_TRUE(shell.text("recoveryText").endsWith(QStringLiteral("beim Aufhören 150 bpm.")) ||
+                    shell.text("recoveryText").endsWith(QStringLiteral("beim Aufhören 151 bpm.")))
+            << shell.text("recoveryText").toStdString();
+        EXPECT_EQ("Bei Schwindel locker weitertreten und überspringen.", shell.text("recoveryHint").toStdString());
+        shell.click("skipRecovery");
+        QTest::qWait(50);
+        EXPECT_FALSE(shows(shell, "recoveryPanel"));
+        EXPECT_TRUE(shows(shell, "summaryPage"));
+        EXPECT_TRUE(std::isnan(store->info(id).heartRecovery));
+    }
+}
+
+TEST_F(MobeatzSummaryPageTest, ShowsThePulserholungAndKeepsItWithTheTraining) {
+    store->set(add(8, 60), {{"heart_recovery", 1}});
+    Shell shell(*app, portrait);
+    const QString id = endWithPulse(0, 60, 118);
+    app->recovery()->update(belt.get(), 0, true, base);
+    QTest::qWait(100);
+    ASSERT_TRUE(shows(shell, "recoveryPanel"));
+    const int beats = int(store->info(id).heartRecovery);
+    EXPECT_NEAR(32, beats, 1);
+    EXPECT_EQ(QStringLiteral("Pulserholung: %1 Schläge in 60 s").arg(beats), shell.text("recoveryTitle"));
+    EXPECT_EQ("Bei der Messung davor, am 12.12.2026: 1 Schlag.", shell.text("recoveryHint").toStdString());
+    EXPECT_FALSE(shows(shell, "skipRecovery"));
+    shell.click("continueButton");
+    QTest::qWait(50);
+    EXPECT_EQ("", app->recovery()->state().toStdString());
+    shell.click("cancelButton");
+    QTest::qWait(50);
+    shell["trainingsLayer"]->setProperty("shownId", id);
+    QTest::qWait(50);
+    EXPECT_EQ(QString::number(beats), shell.text("value-Pulserholung"));
+    shell["trainingsLayer"]->setProperty("shownId", add(-1, 60));
+    QTest::qWait(100);
+    EXPECT_FALSE(shell["value-Pulserholung"]); // not measured is not 0
+}
+
+TEST_F(MobeatzSummaryPageTest, SaysThatThePulserholungHasNoValue) {
+    Shell shell(*app, portrait);
+    endWithPulse(0, 60, 0);
+    app->recovery()->update(belt.get(), 0, true, base);
+    QTest::qWait(100);
+    ASSERT_TRUE(shows(shell, "recoveryPanel"));
+    EXPECT_EQ("Pulserholung: kein Wert", shell.text("recoveryTitle").toStdString());
+}
+
+TEST_F(MobeatzSummaryPageTest, SaysWhyPedalingOnGivesNoPulserholung) {
+    Shell shell(*app, portrait);
+    base = QDateTime::currentMSecsSinceEpoch();
+    paused = false;
+    beat(40, 30, [](int second) { return 150 + second % 2; });
+    paused = true;
+    beat(30, 0, [&](int second) {
+        belt->setMotion(5, 40);
+        return 150 - second / 2;
+    });
+    add(-1, 60);
+    QTest::qWait(100);
+    ASSERT_TRUE(shows(shell, "recoveryPanel"));
+    EXPECT_EQ("Pulserholung: kein Wert", shell.text("recoveryTitle").toStdString());
+    EXPECT_EQ("Du hast weitergetreten. Die Messung braucht eine Minute im Stehen.", shell.text("recoveryText").toStdString());
+    EXPECT_FALSE(shows(shell, "skipRecovery"));
+}
+
+TEST_F(MobeatzSummaryPageTest, EndsTheMeasurementWithThePage) {
+    Shell shell(*app, landscape);
+    endWithPulse(0, 20, 118);
+    QTest::qWait(100);
+    ASSERT_EQ("measuring", app->recovery()->state().toStdString());
+    shell.click("continueButton"); // pedals on, or goes for a drink
+    QTest::qWait(50);
+    EXPECT_EQ("", app->recovery()->state().toStdString());
+}
+
 TEST_F(MobeatzSummaryPageTest, IsPictured) {
     add(30, 58);
     add(12, 64, 2500);
@@ -197,6 +306,34 @@ TEST_F(MobeatzSummaryPageTest, IsPictured) {
     picture("zusammenfassung-kurz", brief);
     picture("zusammenfassung-simuliert", simulated);
     picture("zusammenfassung-test", test);
+    const auto pictureOfRecovery = [&](const char *name, int secondsAgo, double after, int daysAgo) {
+        const QString id = endWithPulse(daysAgo, secondsAgo, after);
+        if (secondsAgo == 60)
+            app->recovery()->update(belt.get(), 0, true, base);
+        store->summary()->show(id);
+        ASSERT_TRUE(filled());
+        for (const QSize &size : {landscape, portrait}) {
+            belt->setHeart(131);
+            app->recovery()->update(belt.get(), 0, true, QDateTime::currentMSecsSinceEpoch());
+            Page page("TrainingsLayer.qml", {{"app", QVariant::fromValue(app.get())},
+                                             {"trainings", QVariant::fromValue(store.get())}, {"summaryId", id}}, size);
+            QTest::qWait(300);
+            EXPECT_EQ(secondsAgo < 60, page["skipRecovery"]->isVisible());
+            const QString shots = qEnvironmentVariable("MOBEATZ_SHOTS");
+            if (!shots.isEmpty()) {
+                EXPECT_TRUE(page.window.grabWindow().save(QStringLiteral("%1/%2-%3.png").arg(shots, QLatin1String(name),
+                    size == landscape ? QStringLiteral("quer") : QStringLiteral("hochkant"))));
+            }
+            // Its page goes, the measurement would end with it
+            page.item->setProperty("app", QVariant::fromValue<QObject *>(nullptr));
+        }
+        app->recovery()->cancel();
+    };
+    pictureOfRecovery("erholung-laeuft", 13, 118, 0);
+    pictureOfRecovery("erholung-gemessen", 60, 118, -1);
+    pictureOfRecovery("erholung-nochmal", 60, 114, -2);
+    pictureOfRecovery("erholung-nicht-gefallen", 60, 155, -3);
+    pictureOfRecovery("erholung-kein-wert", 60, 0, -4);
     app.reset();
     store = std::make_unique<TrainingStore>(folder.filePath("leer"));
     picture("zusammenfassung-erstes", add(0, 60));

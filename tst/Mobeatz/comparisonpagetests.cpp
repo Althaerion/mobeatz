@@ -124,6 +124,8 @@ TEST_F(MobeatzComparisonPageTest, IsPictured) {
     add(12, 146, 141, 1800, "intervall");
     add(8, 100, 105, 1200, "");
     store->edit(ids[0], {{"name", "Sonntag mit Musik"}});
+    for (int i = 0; i < 6; i++) // the second one was skipped
+        store->set(ids[i + (i > 0)], {{"heart_recovery", 31 - i - i % 2}});
     compute();
     Screenshot screenshot;
     const QUrl url(QStringLiteral("qrc:/mobeatz/qml/ComparisonPage.qml"));

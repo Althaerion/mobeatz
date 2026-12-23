@@ -75,7 +75,7 @@ Die Zeit, um die der Puls einer Änderung der Leistung nachläuft.
 _Avoid_: Trägheit, Lag
 
 **Pulserholung**:
-Um wie viele Schläge der Puls in der ersten Minute nach dem Beenden im Stehen fällt. Ein höherer Wert ist besser.
+Um wie viele Schläge der Puls in der ersten Minute nach dem Aufhören im Stehen fällt. Aufhören heißt: Beginn der Pause, in der das Training beendet wird. Ein höherer Wert ist besser.
 _Avoid_: Ruhepuls, Erholungspuls
 
 **Pulszone**:

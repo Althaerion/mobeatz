@@ -577,6 +577,42 @@ TEST_F(MobeatzTrainingStoreTest, ExtendsAnOlderDatabaseWithoutLoss) {
     EXPECT_NE(QString(), storeTraining(store, evening.addDays(1)));
 }
 
+TEST_F(MobeatzTrainingStoreTest, TakesOverWhatBuild41HasStored) {
+    settings.qsettings.setValue("mobeatz/time_window", 900);
+    QString id;
+    TrainingInfo before;
+    {
+        TrainingStore store(folder.path());
+        id = storeTraining(store, evening);
+        store.edit(id, {{"name", "Hügel"}, {"kind", "intervall"}, {"tags", "Musik"}, {"note", "gut"}, {"effort", 7}});
+        store.correct(id, 0.5, 1);
+        store.set(id, {{"transfer_state", "sent"}, {"pauses", "312 45"}, {"plan", "p"}});
+        store.remove(storeTraining(store, evening.addDays(1)), false);
+        before = store.info(id);
+    }
+    ASSERT_NO_FATAL_FAILURE(leaveAsBuild41(folder.path()));
+
+    TrainingStore store(folder.path());
+    ASSERT_EQ(1, store.all().size());
+    const TrainingInfo info = store.info(id);
+    EXPECT_TRUE(std::isnan(info.heartRecovery)); // not 0, nobody has measured it
+    EXPECT_EQ(before.name, info.name);
+    EXPECT_EQ(before.kind, info.kind);
+    EXPECT_EQ(before.tags, info.tags);
+    EXPECT_EQ(before.note, info.note);
+    EXPECT_EQ(7, info.effort);
+    EXPECT_EQ(50, info.averagePower);
+    EXPECT_EQ("sent", info.transferState.toStdString());
+    EXPECT_EQ(1, info.pauses.size());
+    EXPECT_EQ(before.zoneLimits, info.zoneLimits);
+    EXPECT_TRUE(store.load(id).isValid());
+    EXPECT_EQ(QString(), storeTraining(store, evening.addDays(1))); // deleted stays deleted
+    EXPECT_EQ(900, settings.qsettings.value("mobeatz/time_window").toInt());
+    EXPECT_TRUE(store.set(id, {{"heart_recovery", 0}}));
+    EXPECT_EQ(0, store.info(id).heartRecovery);
+    EXPECT_NE(QString(), storeTraining(store, evening.addDays(2)));
+}
+
 // The database of QZ from before workout_name and the later columns, in the same folder
 TEST_F(MobeatzTrainingStoreTest, LeavesTheHistoryOfQzUsable) {
     const QString path = folder.filePath("ddb.sqlite");

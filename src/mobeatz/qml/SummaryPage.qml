@@ -57,6 +57,13 @@ MobeatzPage {
                 text: page.summary.id === undefined ? "" : "Gespeichert: " + page.summary.title + (page.summary.simulated ? " (simuliert)" : "")
             }
 
+            PulseRecoveryPanel {
+                width: parent.width
+                recovery: page.app ? page.app.recovery : null
+                trainingId: page.summary.id || ""
+                landscape: page.landscape
+            }
+
             Grid {
                 id: columns
                 width: parent.width

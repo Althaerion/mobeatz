@@ -319,6 +319,9 @@ QVariantMap TrainingComparison::trends(const QString &first, int weeks) const {
              trendOf(QStringLiteral("Effizienzabfall"), members, from, now,
                      [](const Entry &entry) { return entry.figures.efficiencyDrop; },
                      {true, QStringLiteral("Prozentpunkte")})},
+            {QStringLiteral("heartRecovery"),
+             trendOf(QStringLiteral("Pulserholung"), members, from, now,
+                     [](const Entry &entry) { return entry.info.heartRecovery; }, {false, QStringLiteral("Schläge")})},
             {QStringLiteral("weeks"), weeksOf(recent, from.date(), now.date())},
             {QStringLiteral("bests"), bests}};
 }
