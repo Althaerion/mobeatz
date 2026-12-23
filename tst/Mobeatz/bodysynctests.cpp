@@ -168,6 +168,32 @@ TEST_F(MobeatzBodySyncTest, AValueWithoutTimeIsOlderThanEveryEntryAndStaysHere) 
     EXPECT_EQ(0, written());
 }
 
+TEST_F(MobeatzBodySyncTest, AConfirmedWeightGivesWayOnlyToANewerEntry) {
+    body.save("82", "", "");
+    answer();
+    now += 10 * day;
+    body.confirmWeight();
+    weights += {80, now - 2 * day}; // after the change, before "Stimmt noch"
+    open();
+    EXPECT_EQ("82", body.weight());
+    now += 2 * day;
+    weights += {79, now - day};
+    open();
+    EXPECT_EQ("79", body.weight());
+    EXPECT_EQ(now - day, body.weightChanged());
+    EXPECT_EQ(1, written());
+}
+
+TEST_F(MobeatzBodySyncTest, AConfirmedWeightNeedsNoTimeOfItsChange) {
+    stored.setValue(QZSettings::weight, 91.3); // from QZ
+    body.update();
+    body.confirmWeight();
+    weights += {88, now - day};
+    open();
+    EXPECT_EQ("91,3", body.weight());
+    EXPECT_EQ(0, written());
+}
+
 TEST_F(MobeatzBodySyncTest, WhatIsMissingHereComesFromThere) {
     weights += {75, now - day}; // the default of QZ, but somebody entered it
     open();

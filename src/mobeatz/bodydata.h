@@ -52,6 +52,8 @@ class BodyData : public QObject {
     /** What is entered, in kilograms or centimeters. NaN if it is missing. */
     static double number(const QString &key);
     static qint64 changedTime(const QString &key);
+    /** Of the weight, 0 for the height: nobody asks for that. */
+    static qint64 confirmedTime(const QString &key);
     static bool isPlausible(const QString &key, double number);
     /** Apart from what gets lost when an app rounds. */
     static bool isSame(const QString &key, double a, double b);

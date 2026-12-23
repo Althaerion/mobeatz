@@ -152,6 +152,8 @@ QString BodyData::answerReminder(const QString &weight) {
     return QString();
 }
 
+qint64 BodyData::confirmedTime(const QString &key) { return time(confirmedAt(key)); }
+
 void BodyData::confirmWeight() {
     QSettings().setValue(confirmedAt(QZSettings::weight), m_clock());
     emit changed();
