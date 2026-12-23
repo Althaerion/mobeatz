@@ -1,5 +1,7 @@
 #include "announcements.h"
 #include "plantraining.h"
+#include "screenshot.h"
+#include "shell.h"
 #include "standardtest.h"
 #include "statictrainer.h"
 
@@ -332,4 +334,76 @@ TEST_F(MobeatzAnnouncementsTest, ASampleIsHeardAlsoWithoutTheFunctionAndATrainin
     announcements.playSample();
     announcements.playSample();
     EXPECT_EQ(lines({"stufe-12+dauer-180s", "vorwarnung-1", "geschafft-1", "stufe-12+dauer-180s"}), lines(speaker->said));
+}
+
+// ---- The page
+
+class MobeatzAnnouncementsPageTest : public testing::Test {
+  protected:
+    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzAnnouncementsPage")};
+    bluetooth manager{false, QString(), true, true, 200, true, false, 4, 1.0, false};
+    QScopedPointer<MobeatzApp> app;
+    Speaker *speaker = new Speaker;
+
+    MobeatzAnnouncementsPageTest() {
+        settings.qsettings.clear();
+        settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+        settings.qsettings.sync();
+        settings.activate();
+        manager.homeformLoaded = true;
+    }
+    void open() {
+        app.reset(new MobeatzApp(&manager));
+        app->announcements()->setOutput(speaker);
+    }
+};
+
+TEST_F(MobeatzAnnouncementsPageTest, SettingsLeadToTheSwitchAndTheSample) {
+    open();
+    Shell shell(*app, QSize(427, 952));
+    EXPECT_FALSE(shell["announcementsPage"]);
+    shell.click("menuButton");
+    shell.click("menu_settings");
+    shell.click("announcementsButton");
+    ASSERT_TRUE(shell["announcementsPage"]);
+    EXPECT_FALSE(shell["voiceReplacedCard"]->isVisible());
+    shell.click("sampleButton");
+    EXPECT_EQ("stufe-12+dauer-180s", lines(speaker->said));
+    shell.click("announcementsSwitch");
+    EXPECT_TRUE(AppFunctions::isOn("announcements"));
+    EXPECT_TRUE(AppFunctions::isOn("history")) << "the others stay";
+    EXPECT_TRUE(shell["announcementsSwitch"]->property("checked").toBool());
+    shell.click("announcementsSwitch");
+    EXPECT_FALSE(AppFunctions::isOn("announcements"));
+    EXPECT_TRUE(AppFunctions::isOn("history"));
+}
+
+TEST_F(MobeatzAnnouncementsPageTest, WhoUsedTheVoiceOfQzSeesOnceWhatReplacesIt) {
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/speech"), true);
+    settings.qsettings.setValue(QZSettings::tts_enabled, true);
+    open();
+    {
+        Shell shell(*app, QSize(427, 952));
+        ASSERT_TRUE(QTest::qWaitFor([&] { return shell["announcementsPage"] != nullptr; }, 1000));
+        EXPECT_TRUE(shell["voiceReplacedCard"]->isVisible());
+        EXPECT_FALSE(shell["announcementsSwitch"]->property("checked").toBool());
+        shell.click("closeButton");
+        EXPECT_FALSE(app->functions()->voiceReplaced());
+    }
+    Shell shell(*app, QSize(427, 952));
+    EXPECT_FALSE(shell["announcementsPage"]);
+}
+
+TEST_F(MobeatzAnnouncementsPageTest, IsPictured) {
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/speech"), true);
+    open();
+    Screenshot screenshot;
+    const QVariantMap properties{{"app", QVariant::fromValue(app.data())}};
+    EXPECT_TRUE(screenshot.save(QUrl("qrc:/mobeatz/qml/AnnouncementsPage.qml"), "ansagen-neu", properties));
+    app->functions()->voiceReplacementSeen();
+    app->functions()->switchOn("announcements");
+    EXPECT_TRUE(screenshot.save(QUrl("qrc:/mobeatz/qml/AnnouncementsPage.qml"), "ansagen", properties));
+    EXPECT_TRUE(screenshot.save(QUrl("qrc:/mobeatz/qml/SettingsPage.qml"), "einstellungen-ansagen", properties));
+    EXPECT_TRUE(screenshot.save(QUrl("qrc:/mobeatz/qml/WizardPage.qml"), "wizard-ansagen",
+                                {{"app", QVariant::fromValue(app.data())}, {"step", 3}}));
 }

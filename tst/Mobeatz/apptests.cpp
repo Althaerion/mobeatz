@@ -490,6 +490,7 @@ TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
     settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
     settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
     settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/announcements"), true);
     settings.qsettings.sync();
     settings.activate();
     AndroidStatusBar::registerQmlType();
@@ -501,6 +502,13 @@ TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
     QDir::setCurrent(folder.path()); // where homeform writes on Linux
     TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
     MobeatzApp app(&manager);
+    struct Speaker : AnnouncementOutput {
+        QStringList said;
+        void play(const Announcement &announcement) override { said.append(announcement.files.join('+')); }
+        void stop() override { said.append("stop"); }
+    };
+    Speaker *speaker = new Speaker;
+    app.announcements()->setOutput(speaker);
     QQmlApplicationEngine engine;
     ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
     QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
@@ -523,6 +531,7 @@ TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
     EXPECT_EQ(QStringLiteral("test"), trainings.all().at(0).kind);
     EXPECT_EQ(12, app.standardTests()->lastLevel(true));
     QTest::qWait(300);
+    EXPECT_EQ("stufe-7+dauer-300s stufe-12+dauer-1200s stop", speaker->said.join(' ').toStdString());
     press("continueButton"); // of the summary
     QTest::qWait(100);
     press("saveButton"); // the entries know the Trainingsart, the result is below

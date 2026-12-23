@@ -8,6 +8,7 @@ namespace {
 const QString stateKey = QStringLiteral("mobeatz/functions/");
 const QString keptKey = QStringLiteral("mobeatz/kept/"); // the values of the person while a function is off
 const QString wizardDone = QStringLiteral("mobeatz/wizard_done");
+const QString voiceTold = QStringLiteral("mobeatz/voice_replaced"); // present until it was told
 const QString neverSet = QStringLiteral("@never-set"); // kept for a setting that QZ had not stored
 
 const QString disabled = QStringLiteral("Disabled");
@@ -162,7 +163,8 @@ const QVector<AppFunction> &AppFunctions::table() {
         // Announcements asks isOn()
         {"announcements", extras, "Ansagen", "Eine Stimme sagt Wechsel, Hälfte und Ende an, Musik wird kurz leiser",
          false, false, {}, {}, {}, {}, {}},
-        {"speech", extras, "Sprachansagen", "Werte im Training vorlesen lassen", false, false, {}, {},
+        // QZ reads out values. Retired: with the announcements two voices would talk
+        {"speech", {}, "Sprachansagen", {}, false, false, {}, {},
          {"TTS (Text to Speech) Settings 🔊"},
          {"tts_*"},
          {{Q::tts_enabled, false}}},
@@ -190,16 +192,26 @@ const QVector<AppFunction> &AppFunctions::table() {
 bool AppFunctions::isOn(const QString &id) {
     for (const AppFunction &function : table())
         if (function.id == id)
-            return QSettings().value(stateKey + id, function.onAtFirst).toBool();
+            return !function.retired() && QSettings().value(stateKey + id, function.onAtFirst).toBool();
     return true;
 }
 
 QVariantList AppFunctions::list() const {
     QVariantList list;
-    for (const AppFunction &function : table())
+    for (const AppFunction &function : table()) {
+        if (function.retired())
+            continue;
         list << QVariantMap{{"id", function.id},     {"group", function.group}, {"name", function.name},
                             {"text", function.text}, {"on", isOn(function.id)}};
+    }
     return list;
+}
+
+bool AppFunctions::voiceReplaced() const { return QSettings().contains(voiceTold); }
+
+void AppFunctions::voiceReplacementSeen() {
+    QSettings().remove(voiceTold);
+    emit changed();
 }
 
 bool AppFunctions::firstStart() const { return !QSettings().value(wizardDone).toBool(); }
@@ -208,7 +220,7 @@ QStringList AppFunctions::select(const QStringList &ids) {
     QStringList restart;
     QSettings settings;
     for (const AppFunction &function : table()) {
-        const bool on = ids.contains(function.id);
+        const bool on = !function.retired() && ids.contains(function.id);
         settings.setValue(stateKey + function.id, on);
         if ((on ? restore(function) : quiet(function)) && function.restart)
             restart << function.name;
@@ -224,6 +236,14 @@ QStringList AppFunctions::switchOn(const QString &id) {
         if (isOn(function.id))
             ids << function.id;
     return select(ids);
+}
+
+void AppFunctions::switchOff(const QString &id) {
+    QStringList ids;
+    for (const AppFunction &function : table())
+        if (function.id != id && isOn(function.id))
+            ids << function.id;
+    select(ids);
 }
 
 void AppFunctions::skip() {
@@ -246,6 +266,13 @@ bool AppFunctions::isMenuVisible(const QString &id) const {
 }
 
 void AppFunctions::enforce() {
+    // Until build 41, or in a backup or profile from then
+    const QString voice = stateKey + QStringLiteral("speech");
+    if (QSettings().value(voice).toBool()) {
+        QSettings().setValue(voice, false);
+        QSettings().setValue(voiceTold, true);
+        emit changed();
+    }
     for (const AppFunction &function : table())
         if (!isOn(function.id))
             quiet(function);

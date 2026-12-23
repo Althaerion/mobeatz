@@ -125,6 +125,13 @@ MobeatzPage {
             fill: Style.card; ink: Style.text
             onClicked: page.pageRequested("BackgroundPage.qml")
         }
+        FrameButton {
+            objectName: "announcementsButton"
+            width: top.cellWidth
+            text: "Ansagen"
+            fill: Style.card; ink: Style.text
+            onClicked: page.pageRequested("AnnouncementsPage.qml")
+        }
     }
 
     Text {
