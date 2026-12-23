@@ -11,8 +11,14 @@
 #include <QSignalSpy>
 #include <QSqlQuery>
 #include <QTest>
+#include <atomic>
 #include <cmath>
+#include <csignal>
+#include <fcntl.h>
 #include <gtest/gtest.h>
+#include <sys/stat.h>
+#include <thread>
+#include <unistd.h>
 
 namespace {
 
@@ -27,6 +33,40 @@ void write(const QString &path, const QByteArray &data) {
     QFile file(path);
     ASSERT_TRUE(file.open(QIODevice::WriteOnly) && file.write(data) == data.size());
 }
+
+/** A file that comes only as fast as it is read, so that a test can look in between. */
+class Pipe {
+  public:
+    explicit Pipe(const QString &path) {
+        std::signal(SIGPIPE, SIG_IGN);
+        QFile::remove(path);
+        EXPECT_EQ(0, mkfifo(QFile::encodeName(path).constData(), 0600));
+        m_path = QFile::encodeName(path);
+    }
+    /** Waits until somebody opens it to read. Returns how much was taken. */
+    qint64 feed(const QByteArray &data) {
+        if (m_file < 0)
+            m_file = ::open(m_path.constData(), O_WRONLY);
+        qint64 done = 0;
+        while (done < data.size()) {
+            const ssize_t now = ::write(m_file, data.constData() + done, size_t(data.size() - done));
+            if (now <= 0)
+                break;
+            done += now;
+        }
+        return done;
+    }
+    void end() {
+        if (m_file >= 0)
+            ::close(m_file);
+        m_file = -1;
+    }
+    ~Pipe() { end(); }
+
+  private:
+    QByteArray m_path;
+    int m_file = -1;
+};
 
 /** One phone with its folders. */
 struct Phone {
@@ -330,6 +370,94 @@ TEST_F(MobeatzBackupTest, ReadsAFileOfAnOlderDatabase) {
     EXPECT_TRUE(std::isnan(fresh.store->info(id).heartRecovery));
 }
 
+// When the app dies in between, half a file must not look like a whole one: it would count as "is here" from then on
+TEST_F(MobeatzBackupTest, GivesAFileItsNameOnlyWhenItIsWhole) {
+    Phone old, fresh;
+    const QString id = fill(old);
+    old.save(file);
+    const QByteArray whole = bytes(file);
+    ASSERT_EQ("ready", fresh.open(file).toStdString());
+    Pipe pipe(file);
+    const QDir recordings(fresh.folder.filePath("Rohdaten"));
+    bool begun = false;
+    QStringList halfWay;
+    std::thread feeder([&] {
+        pipe.feed(whole.left(whole.size() - 200000)); // the recording is the last entry
+        begun = !recordings.entryList(QDir::Files).isEmpty();
+        halfWay = recordings.entryList({"*.mobraw"}, QDir::Files);
+        pipe.feed(whole.right(200000));
+        pipe.end();
+    });
+    fresh.backup->restore(false, false);
+    EXPECT_EQ("restored", fresh.wait().toStdString()) << fresh.backup->error().toStdString();
+    feeder.join();
+    EXPECT_TRUE(begun);
+    EXPECT_EQ(QStringList(), halfWay);
+    EXPECT_EQ(QStringList{id + ".mobraw"}, recordings.entryList(QDir::Files));
+    EXPECT_EQ(old.everything(), fresh.everything());
+}
+
+TEST_F(MobeatzBackupTest, CompletesARecordingThatWasSavedDuringTheTraining) {
+    Phone old, fresh;
+    const QString id = fill(old);
+    const QString recording = "Rohdaten/" + id + ".mobraw", early = files.filePath("early.mobeatz");
+    const QByteArray whole = bytes(old.folder.filePath(recording));
+    ASSERT_TRUE(QFile::resize(old.folder.filePath(recording), 1500000));
+    old.save(early);
+    write(old.folder.filePath(recording), whole);
+    old.save(file);
+
+    fresh.restore(early);
+    fresh.restore(file);
+    EXPECT_EQ(1, fresh.number("recordings"));
+    EXPECT_TRUE(whole == bytes(fresh.folder.filePath(recording)));
+    fresh.restore(early); // never the other way round
+    EXPECT_EQ(0, fresh.number("recordings"));
+    EXPECT_TRUE(whole == bytes(fresh.folder.filePath(recording)));
+    EXPECT_EQ(1, QDir(fresh.folder.filePath("Rohdaten")).entryList(QDir::Files).size());
+}
+
+TEST_F(MobeatzBackupTest, SaysWhichPlansAndRecordingsAreNotInIt) {
+    Phone phone;
+    fill(phone);
+    phone.save(file);
+    EXPECT_EQ(0, phone.number("missingPlans"));
+    EXPECT_EQ(0, phone.number("missingRecordings"));
+    write(phone.folder.filePath("Vorgaben/a:b.xml"), "x"); // a name that no Datensicherung takes
+    write(phone.folder.filePath("Rohdaten/a:b.mobraw"), "x");
+    write(phone.folder.filePath("Rohdaten/c:d.mobraw"), "x");
+    phone.save(file);
+    EXPECT_EQ(1, phone.number("missingPlans"));
+    EXPECT_EQ(2, phone.number("missingRecordings"));
+}
+
+TEST_F(MobeatzBackupTest, DoesNotReadToTheEndWhenTheAppCloses) {
+    Phone phone;
+    phone.use();
+    QBuffer start;
+    start.open(QIODevice::WriteOnly);
+    BackupWriter writer(&start);
+    writer.begin();
+    writer.entry("Rohdaten/x.mobraw");
+    const int header = start.data().size();
+    writer.block(QByteArray(BackupFile::blockSize, 'x'));
+    const QByteArray block = start.data().mid(header);
+    constexpr int all = 200;
+    std::atomic_int taken{0};
+    Pipe pipe(file);
+    std::thread feeder([&] {
+        pipe.feed(start.data().left(header));
+        while (taken < all && pipe.feed(block) == block.size())
+            taken++;
+        pipe.end();
+    });
+    phone.backup->open(file);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return taken > 2; }, 20000));
+    phone.backup.reset();
+    feeder.join();
+    EXPECT_LT(taken, all);
+}
+
 // ---- files that are refused
 
 TEST_F(MobeatzBackupTest, RefusesAForeignFile) {
@@ -566,6 +694,25 @@ TEST_F(MobeatzBackupTest, CountsAsSavedOnlyWhatHasArrived) {
 
     phone.backup->save(files.filePath("no folder/x.mobeatz"));
     EXPECT_EQ("failed", phone.wait().toStdString());
+}
+
+// The dialog of Android has created the file already, before anything is written
+TEST_F(MobeatzBackupTest, DiscardsTheChosenPlaceWhenNothingWasWrittenToIt) {
+    Phone phone;
+    storeTraining(*phone.store, evening);
+    std::atomic_int delivered{0}, discarded{0};
+    const auto deliver = [&](const QString &) { return ++delivered > 1; };
+    const auto discard = [&] { discarded++; };
+    phone.backup->save(files.filePath("no folder/x.mobeatz"), deliver, discard);
+    EXPECT_EQ("failed", phone.wait().toStdString());
+    EXPECT_EQ(0, delivered);
+    EXPECT_EQ(1, discarded);
+    phone.backup->save(file, deliver, discard); // half a file: the delivery takes care of that itself
+    EXPECT_EQ("failed", phone.wait().toStdString());
+    phone.backup->save(file, deliver, discard);
+    EXPECT_EQ("saved", phone.wait().toStdString());
+    EXPECT_EQ(2, delivered);
+    EXPECT_EQ(1, discarded);
 }
 
 TEST_F(MobeatzBackupTest, FetchesTheChosenFileAndRemovesTheCopy) {

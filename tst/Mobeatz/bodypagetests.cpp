@@ -5,7 +5,7 @@
 #include "screenshot.h"
 #include "shell.h"
 #include "testhealthconnect.h"
-#include "trainingstore.h"
+#include "trainingfiles.h"
 
 #include <QDir>
 #include <QGuiApplication>
@@ -302,6 +302,49 @@ TEST_F(MobeatzBodySyncPageTest, NothingChangesDuringATraining) {
     EXPECT_EQ(reads + 1, health.bodyReads);
     answer(80, yesterday() + day / 2);
     EXPECT_EQ("80", app->body()->weight());
+}
+
+// By the page of QZ, by the trainer or at the end of a program: homeform stores the training and pauses then
+TEST_F(MobeatzBodySyncPageTest, ATrainingThatEndsWithoutTheButtonOfMobeatzIsOverToo) {
+    app->setTrainings(&store);
+    enterWeight("82", 1);
+    Shell shell(*app, QSize(952, 427));
+    open(shell);
+    app->startSimulation();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->live()->seconds() >= 1; }, 5000));
+    const int reads = health.bodyReads;
+    comeBack();
+    ASSERT_EQ(reads, health.bodyReads);
+    storeTraining(store, QDateTime::currentDateTime());
+    manager.device()->setPaused(true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !app->live()->running(); }, 2000));
+    QTest::qWait(50);
+    EXPECT_TRUE(shows(shell, "summaryPage"));
+    EXPECT_EQ("Training beendet", shell.text("cardTitle"));
+    EXPECT_EQ(reads + 1, health.bodyReads);
+
+    // The next one begins as always
+    dynamic_cast<fakeelliptical *>(manager.device())->clearStats();
+    manager.device()->setPaused(false);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->live()->running() && app->live()->seconds() >= 1; }, 5000));
+    EXPECT_FALSE(shell["summaryPage"]);
+    manager.device()->setPaused(true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !app->live()->running(); }, 2000));
+    EXPECT_EQ("Pause", shell.text("cardTitle"));
+}
+
+TEST_F(MobeatzBodySyncPageTest, ATrainingThatIsStoredAndGoesOnIsNotOver) {
+    app->setTrainings(&store);
+    Shell shell(*app, QSize(952, 427));
+    app->startSimulation();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->live()->seconds() >= 1; }, 5000));
+    storeTraining(store, QDateTime::currentDateTime()); // the page of QZ can do that at any time
+    dynamic_cast<fakeelliptical *>(manager.device())->advance(60);
+    const int seconds = app->live()->seconds();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->live()->seconds() >= seconds + 60; }, 2000));
+    manager.device()->setPaused(true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !app->live()->running(); }, 2000));
+    EXPECT_EQ("Pause", shell.text("cardTitle"));
 }
 
 TEST_F(MobeatzBodySyncPageTest, WhatIsBeingTypedStays) {

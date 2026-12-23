@@ -77,6 +77,7 @@ MobeatzPage {
                     visible: page.status === "ready" || page.status === "missing"
                     text: "Der neueste Eintrag gilt, egal ob du ihn hier oder in einer anderen App machst."
                           + (lost.length > 0 ? " Dafür fehlt die Erlaubnis: " + lost.join(", ") + ". Deine Trainings werden auch so übertragen." : "")
+                          + " Aus anderen Apps sieht Mobeatz nur, was höchstens 30 Tage vor deiner ersten Erlaubnis eingetragen wurde."
                 }
                 FrameButton {
                     objectName: "grantBodyButton"

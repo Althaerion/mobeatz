@@ -27,11 +27,14 @@ class Backup : public QObject
     /** Empty, saving, saved, checking, ready (the chosen file is fine, see content), restoring, restored or failed. */
     Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    /** The last work was to save, else to restore. What failed belongs to that. */
+    Q_PROPERTY(bool saving READ saving NOTIFY changed)
     /** What went wrong, in German. */
     Q_PROPERTY(QString error READ error NOTIFY changed)
     /**
      * ready: created (date), trainings (in the file), added (missing here), deleted (missing, deleted here on purpose),
-     * hasSettings. saved: trainings, missing (without their FIT file). restored: added, plans, recordings, settings.
+     * hasSettings. saved: trainings, missing (without their FIT file), missingPlans and missingRecordings (could not be
+     * read). restored: added, plans, recordings, settings.
      */
     Q_PROPERTY(QVariantMap content READ content NOTIFY changed)
     /** Trainings that are in no Datensicherung, without the simulated ones. */
@@ -46,12 +49,16 @@ class Backup : public QObject
 
     QString state() const { return m_state; }
     bool busy() const { return m_thread != nullptr; }
+    bool saving() const { return m_saving; }
     QString error() const { return m_error; }
     QVariantMap content() const { return m_content; }
     int unsaved() const;
 
-    /** With a delivery the file is only there until it was delivered. */
-    void save(const QString &file, const Delivery &deliver = {});
+    /**
+     * With a delivery the file is only there until it was delivered. discard: gives the place of the delivery up, called
+     * on the thread of the work when there is nothing to deliver.
+     */
+    void save(const QString &file, const Delivery &deliver = {}, const std::function<void()> &discard = {});
     /** Checks a file. It is only read. fetch: brings it there before, then it is removed by close(). */
     void open(const QString &file, const Delivery &fetch = {});
     /** Brings back what is missing. settings: also the settings, from the next start on (applySettings()). */
@@ -91,6 +98,7 @@ class Backup : public QObject
     QString m_state;
     QString m_error;
     QVariantMap m_content;
+    bool m_saving = false;
     QThread *m_thread = nullptr;
     std::atomic_bool m_canceled{false};
     QString m_file;

@@ -110,11 +110,12 @@ void BodySync::compare(const QString &key, const QJsonObject &known) {
     const bool pending = isPending(key);
     // Changed in the future, with a wrong clock: just now if it is news, else nobody knows when
     const qint64 since = changed <= now ? changed : pending ? now : 0;
+    const qint64 confirmed = BodyData::confirmedTime(key); // still right then, whatever another app had before
     const qint64 before = stored(readKey(key)) <= now ? stored(readKey(key)) : 0;
     if (incoming.time > before)
         settings.setValue(readKey(key), double(incoming.time));
 
-    if (incoming.time > qMax(since, before)) {
+    if (incoming.time > qMax(qMax(since, confirmed <= now ? confirmed : 0), before)) {
         const bool same = BodyData::isSame(key, number, incoming.value);
         settings.setValue(sentKey(key), double(same && changed > 0 ? changed : incoming.time));
         if (!same || changed == 0) { // repeated by another app it is no change

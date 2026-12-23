@@ -143,6 +143,24 @@ TEST_F(MobeatzPulseRecoveryTest, TakesNoPulseThatStandsStill) {
     EXPECT_TRUE(std::isnan(stored(id)));
 }
 
+TEST_F(MobeatzPulseRecoveryTest, TakesNoPulseThatStoodStillAtTheEndOfTheTraining) {
+    train(40, 150); // stuck
+    const QString id = finish();
+    pass(5, 150);
+    pass(55, falling(120, 100)); // the belt is back
+    EXPECT_EQ("failed", recovery.state().toStdString());
+    EXPECT_TRUE(std::isnan(stored(id)));
+}
+
+TEST_F(MobeatzPulseRecoveryTest, TakesASteadyPulse) {
+    train(60, 150); // the same load for a long time
+    const QString id = finish();
+    pass(4, 150);
+    pass(56, falling(149, 118));
+    EXPECT_EQ("measured", recovery.state().toStdString());
+    EXPECT_EQ(32, stored(id));
+}
+
 TEST_F(MobeatzPulseRecoveryTest, SaysHonestlyThatThePulseHasNotFallen) {
     train(10, 120);
     const QString id = finish();

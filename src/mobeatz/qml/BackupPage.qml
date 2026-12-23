@@ -11,24 +11,31 @@ MobeatzPage {
     readonly property var found: backup ? backup.content : ({})
     readonly property bool busy: backup !== null && backup.busy
     // What failed is shown where it was started
-    property bool saving: false
+    readonly property bool saving: backup !== null && backup.saving
     onPhaseChanged: {
-        if (phase === "saving") saving = true
-        else if (phase === "checking") saving = false
         if (phase === "ready") {
             settingsRow.checked = false
             deletedRow.checked = false
         }
     }
-    Component.onCompleted: saving = phase === "saving" || (backup !== null && backup.error.indexOf("nicht gesichert") >= 0)
     Component.onDestruction: if (backup && !backup.busy) backup.close()
 
     function count(number, one, many) { return number + " " + (number === 1 ? one : many) }
     function trainings(number) { return count(number, "Training", "Trainings") }
+    function plans(number) { return count(number, "Vorgabe", "Vorgaben") }
+    function recordings(number) { return count(number, "Rohdaten-Aufzeichnung", "Rohdaten-Aufzeichnungen") }
+    function savedText() {
+        var lines = ["Gesichert: " + trainings(found.trainings) + "."], unread = []
+        if (found.missing > 0) lines.push("Bei " + trainings(found.missing) + " fehlt die Datei mit den Messwerten schon hier.")
+        if (found.missingPlans > 0) unread.push(plans(found.missingPlans))
+        if (found.missingRecordings > 0) unread.push(recordings(found.missingRecordings))
+        if (unread.length > 0) lines.push("Nicht lesbar und deshalb nicht in der Datei: " + unread.join(" und ") + ".")
+        return lines.join("\n")
+    }
     function restoredText() {
         var lines = [found.added > 0 ? trainings(found.added) + " ergänzt." : "Kein Training hat gefehlt."]
-        if (found.plans > 0) lines.push(count(found.plans, "Vorgabe", "Vorgaben") + " ergänzt.")
-        if (found.recordings > 0) lines.push(count(found.recordings, "Rohdaten-Aufzeichnung", "Rohdaten-Aufzeichnungen") + " ergänzt.")
+        if (found.plans > 0) lines.push(plans(found.plans) + " ergänzt.")
+        if (found.recordings > 0) lines.push(recordings(found.recordings) + " ergänzt.")
         if (found.settings) lines.push("Schließe die App und öffne sie neu, damit die Einstellungen gelten.")
         return lines.join("\n")
     }
@@ -77,8 +84,7 @@ MobeatzPage {
                     wrong: page.phase === "failed"
                     text: page.phase === "saving" ? "Wird gesichert …"
                           : page.phase === "failed" && page.saving ? page.backup.error
-                          : page.phase === "saved" ? "Gesichert: " + page.trainings(page.found.trainings) + "."
-                                                      + (page.found.missing > 0 ? "\nBei " + page.trainings(page.found.missing) + " fehlt die Datei mit den Messwerten schon hier." : "")
+                          : page.phase === "saved" ? page.savedText()
                           : ""
                 }
                 Note {

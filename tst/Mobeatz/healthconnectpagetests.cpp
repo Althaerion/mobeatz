@@ -63,6 +63,7 @@ TEST_F(MobeatzHealthConnectPageTest, AsksForWeightAndHeightApart) {
     health->onStatus("ready", {});
     EXPECT_FALSE(shows(page, "grantBodyButton"));
     EXPECT_TRUE(page.text("bodyText").contains("neueste Eintrag"));
+    EXPECT_TRUE(page.text("bodyText").contains("30 Tage")) << "older entries of other apps are never seen";
     health->onStatus("unavailable", {});
     EXPECT_FALSE(shows(page, "bodyText"));
 }

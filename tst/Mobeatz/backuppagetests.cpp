@@ -66,6 +66,7 @@ TEST_F(MobeatzBackupPageTest, TheMenuSaysWhenThreeTrainingsAreNotSaved) {
     shell.click("backupHint");
     ASSERT_TRUE(shell["backupPage"]);
     EXPECT_TRUE(shell.text("saveResult").contains("nicht gesichert"));
+    EXPECT_TRUE(backup()->property("saving").toBool()); // what failed, whatever the text says
 
     backup()->save(path("a.mobeatz"));
     wait();
@@ -117,6 +118,23 @@ TEST_F(MobeatzBackupPageTest, RestoresAfterShowingWhatIsNew) {
     EXPECT_FALSE(shell["withSettings"]->property("checked").toBool());
 }
 
+TEST_F(MobeatzBackupPageTest, NamesWhatCouldNotBeRead) {
+    storeTraining(*store, evening);
+    const QDir recordings(files.path());
+    RawRecorder::setFolder(recordings.path());
+    for (const char *name : {"a:b.mobraw", "c:d.mobraw"}) { // names that no Datensicherung takes
+        QFile file(recordings.filePath(name));
+        ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+    }
+    Shell shell(*app, QSize(427, 952));
+    openPage(shell);
+    backup()->save(path("a.mobeatz"));
+    wait();
+    RawRecorder::setFolder(QString());
+    EXPECT_TRUE(shell.text("saveResult").contains("2 Rohdaten-Aufzeichnungen")) << shell.text("saveResult").toStdString();
+    EXPECT_FALSE(shell.text("saveResult").contains("Vorgabe"));
+}
+
 TEST_F(MobeatzBackupPageTest, ShowsWhyAFileIsRefusedAndForgetsItWithThePage) {
     Shell shell(*app, QSize(952, 427));
     openPage(shell);
@@ -124,6 +142,8 @@ TEST_F(MobeatzBackupPageTest, ShowsWhyAFileIsRefusedAndForgetsItWithThePage) {
     wait();
     EXPECT_TRUE(shown(shell, "restoreResult"));
     EXPECT_TRUE(shell.text("restoreResult").contains("nicht lesen"));
+    EXPECT_FALSE(shown(shell, "saveResult"));
+    EXPECT_EQ(QVariant(false), backup()->property("saving"));
     EXPECT_TRUE(shown(shell, "chooseBackupButton"));
     shell.click("closeButton");
     EXPECT_EQ("", backup()->state().toStdString());

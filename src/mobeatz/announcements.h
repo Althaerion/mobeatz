@@ -15,7 +15,7 @@ struct Announcement {
     QString sentence;
 
     /** Target and duration of a section. */
-    static Announcement of(const PlanSection &section);
+    static Announcement of(const PlanSection &section, bool withDuration = true);
     /** Followed by another one. Without a recording for one of them there is none for both. */
     Announcement operator+(const Announcement &next) const;
 };
@@ -47,6 +47,8 @@ class Announcements : public QObject {
     void update();
     /** To listen to, one after the other. Also when the announcements are off. */
     Q_INVOKABLE void playSample();
+    /** The service of QZ is on. Without it Android may refuse the sound while another app is in front. */
+    Q_INVOKABLE static bool hasService();
 
     /** The second of the plan at which its half is said: not close to a change, 0 if there is no such second. */
     static int halfOf(const QVector<PlanSection> &sections);

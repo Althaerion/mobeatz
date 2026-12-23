@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 import android.util.Log;
 
 import java.io.File;
@@ -22,6 +25,12 @@ import java.io.OutputStream;
  */
 public class BackupDialog {
     private static final String TAG = "BackupDialog";
+    private static volatile boolean canceled = false;
+
+    /** The app closes: a copy that is under way fails. */
+    public static void setCanceled(boolean canceled) {
+        BackupDialog.canceled = canceled;
+    }
 
     public static Intent target(String name) {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -54,9 +63,13 @@ public class BackupDialog {
                 copy(in, out);
                 out.flush();
                 try {
-                    target.getFileDescriptor().sync();
-                } catch (IOException e) {
-                    Log.i(TAG, "a pipe, not a file"); // an error of the disk shows again when closing
+                    Os.fsync(target.getFileDescriptor());
+                } catch (ErrnoException e) {
+                    // Pipes and files that another app hands out itself know no fsync, that is no error
+                    if (e.errno != OsConstants.EINVAL && e.errno != OsConstants.ENOSYS) {
+                        throw e; // it may not be on the disk
+                    }
+                    Log.i(TAG, "the target knows no fsync");
                 }
                 if (target.canDetectErrors()) {
                     target.checkError();
@@ -71,6 +84,23 @@ public class BackupDialog {
                 Log.w(TAG, "the rest stays there");
             }
             return false;
+        }
+    }
+
+    /** Removes the file that the dialog has created, when nothing comes into it. One with a content stays. */
+    public static void discard(Context context, Intent data) {
+        ContentResolver resolver = context.getContentResolver();
+        Uri uri = data.getData();
+        try {
+            boolean empty;
+            try (InputStream in = resolver.openInputStream(uri)) {
+                empty = in != null && in.read() < 0;
+            }
+            if (empty) {
+                DocumentsContract.deleteDocument(resolver, uri);
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "the empty file stays there", e);
         }
     }
 
@@ -106,6 +136,9 @@ public class BackupDialog {
     private static void copy(InputStream in, OutputStream out) throws IOException {
         byte[] buffer = new byte[65536];
         for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+            if (canceled) {
+                throw new IOException("canceled");
+            }
             out.write(buffer, 0, read);
         }
     }

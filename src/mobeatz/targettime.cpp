@@ -3,10 +3,10 @@
 #include "livestate.h"
 
 #include <QSettings>
-#include <algorithm>
 
 namespace {
 const QString lastKey = QStringLiteral("mobeatz/target_time"); // minutes
+constexpr int late = 5; // so many seconds after its mark a sentence about the time left is no longer true
 } // namespace
 
 TargetTime::TargetTime(const PlanState &plan, QObject *parent) : QObject(parent), m_plan(plan) {
@@ -63,7 +63,6 @@ void TargetTime::update(const LiveState &live) {
 
 void TargetTime::trainingFinished() {
     m_minutes = m_elapsed = 0;
-    std::fill_n(m_announced, 3, false);
     emit changed();
 }
 
@@ -77,10 +76,8 @@ void TargetTime::announce(int before) {
     for (int i = 0; i < 3; i++) {
         if (before >= seconds[i] || m_elapsed < seconds[i])
             continue;
-        if (!m_announced[i]) {
-            m_announced[i] = true;
+        if (i == 0 || m_elapsed <= seconds[i] + late)
             emit (this->*marks[i])();
-        }
         return;
     }
 }

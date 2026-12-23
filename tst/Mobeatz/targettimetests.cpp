@@ -176,22 +176,41 @@ TEST_F(MobeatzTargetTimeTest, AChangeDoesNotMakeUpForWhatIsOver) {
     EXPECT_EQ((QStringList{"reached 1200"}), marks);
 }
 
-TEST_F(MobeatzTargetTimeTest, AChangeRepeatsNoMark) {
+TEST_F(MobeatzTargetTimeTest, ALongerOneHasMarksOfItsOwn) {
     target.choose(20);
-    train(700);
-    target.choose(60);
-    train(3000);
-    EXPECT_EQ((QStringList{"half 600", "five 3300", "reached 3600"}), marks);
+    train(1250);
+    marks.clear();
+    target.choose(30); // half and five minutes left: 900 and 1500
+    train(1000);
+    EXPECT_EQ((QStringList{"five 1500", "reached 1800"}), marks);
+    marks.clear();
+    target.choose(30); // not again by the same one
+    train(100);
+    EXPECT_EQ(QStringList(), marks);
 }
 
-// The app gets the values late: only the last one still is true
-TEST_F(MobeatzTargetTimeTest, AJumpTellsOnlyTheLastMark) {
+// The driver counts on while the connection is lost, the app sees it afterwards
+TEST_F(MobeatzTargetTimeTest, AfterAGapOnlyWhatIsStillTrueIsTold) {
+    const auto gap = [&](int seconds) {
+        trainer->online = false;
+        for (int i = 0; i < seconds; i++) {
+            trainer->setSeconds(++clock);
+            live.update(trainer.get());
+        }
+        trainer->online = true;
+        live.update(trainer.get());
+    };
     target.choose(20);
-    train(500);
-    trainer->setSeconds(clock = 1000);
-    live.update(trainer.get());
-    train(300);
-    EXPECT_EQ((QStringList{"five 1000", "reached 1200"}), marks);
+    train(590);
+    gap(30);
+    EXPECT_EQ(QStringList(), marks);
+    EXPECT_EQ(620, target.elapsed());
+    train(275);
+    gap(8); // from 895 to 903
+    EXPECT_EQ(QStringList{"five 903"}, marks);
+    train(200);
+    gap(200);
+    EXPECT_EQ((QStringList{"five 903", "reached 1303"}), marks) << "that stays true";
 }
 
 // ---- With a plan
