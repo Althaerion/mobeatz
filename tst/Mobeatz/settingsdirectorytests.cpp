@@ -77,6 +77,12 @@ TEST_F(MobeatzSettingsDirectoryTest, SearchFindsSettingsOfFunctionsThatAreOffAnd
     EXPECT_TRUE(directory.search("gibtesnicht").isEmpty());
 }
 
+TEST_F(MobeatzSettingsDirectoryTest, DoesNotOfferTheVoiceOfQz) {
+    EXPECT_TRUE(directory.search("tts_enabled").isEmpty());
+    EXPECT_FALSE(directory.showsSetting("tts_enabled"));
+    EXPECT_FALSE(directory.showsSection(QCoreApplication::translate("settings", "TTS (Text to Speech) Settings 🔊")));
+}
+
 TEST_F(MobeatzSettingsDirectoryTest, SearchPutsWhatIsOnFirst) {
     const QStringList on = values(directory.search("puls"), "on");
     ASSERT_GT(on.count("true"), 0);

@@ -33,6 +33,8 @@ Item {
     property bool firstStart: false // the wizard was not there yet
     property var openPages: []      // files, the last one is shown
     onFirstStartChanged: if (firstStart) openPage("WizardPage.qml")
+    readonly property bool voiceReplaced: app !== null && app.functions.voiceReplaced
+    onVoiceReplacedChanged: if (voiceReplaced) openPage("AnnouncementsPage.qml") // tells it
     onRunningChanged: if (running) {
         ended = false
         finishedAt = -1
@@ -113,6 +115,8 @@ Item {
             if (app.functions.firstStart)
                 app.functions.skip()
         }
+        if (openPages[openPages.length - 1] === "AnnouncementsPage.qml" && voiceReplaced)
+            app.functions.voiceReplacementSeen()
         openPages = openPages.slice(0, -1)
     }
     readonly property bool canGoBack: classic || reminderOpen || targetTimeCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack

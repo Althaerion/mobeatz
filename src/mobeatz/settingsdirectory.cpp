@@ -47,6 +47,14 @@ QString plain(QString title) {
     return title;
 }
 
+/** Nobody can switch it on again. */
+bool isRetired(const QString &functionId) {
+    for (const AppFunction &function : AppFunctions::table())
+        if (function.id == functionId)
+            return function.retired();
+    return false;
+}
+
 /** The function with the exact name or the longest beginning, see AppFunctions::table(). */
 QString functionOfKey(const QString &key) {
     QString found;
@@ -122,7 +130,7 @@ void SettingsDirectory::load() {
             place = isSetting ? parents[place] : outer.value(place);
         }
         m_functions[key] = function;
-        if (!listed || around.isEmpty())
+        if (!listed || around.isEmpty() || isRetired(function))
             return;
         for (const QString &section : qAsConst(around)) {
             if (!m_titles.contains(section))
