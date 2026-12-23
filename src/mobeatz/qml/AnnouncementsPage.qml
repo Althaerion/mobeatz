@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtQuick.Templates 2.15 as T
 import "."
 
 // The switch of the announcements, what they say, and a sample. Opens by itself once for those who had QZ read out values
@@ -70,6 +71,58 @@ MobeatzPage {
                 visible: page.app !== null && !page.app.announcements.hasService()
                 color: Style.accent
                 text: "In den Einstellungen von QZ ist „Benachrichtigung von Android“ ausgeschaltet. Solange eine andere App vorne ist, können die Ansagen deshalb ausbleiben."
+            }
+
+            Rectangle {
+                width: parent.width
+                height: loudness.height + 24
+                radius: 16
+                color: Style.card
+                Column {
+                    id: loudness
+                    x: 16; y: 12
+                    width: parent.width - 32
+                    Text {
+                        width: parent.width
+                        text: "Lautstärke der Stimme: " + volume.value + " %"
+                        color: Style.text
+                        wrapMode: Text.WordWrap
+                        font { family: Style.boldFont; bold: true; pixelSize: 17 }
+                    }
+                    T.Slider {
+                        id: volume
+                        objectName: "volumeSlider"
+                        width: parent.width
+                        height: 48
+                        from: 10; to: 100; stepSize: 10
+                        snapMode: T.Slider.SnapAlways
+                        value: page.app !== null ? page.app.announcements.volume : from
+                        // Heard at once, as nobody can tell from a number how loud it is
+                        function take() {
+                            if (pressed || value === page.app.announcements.volume) return
+                            page.app.announcements.volume = value
+                            page.app.announcements.playSample()
+                        }
+                        onPressedChanged: take()
+                        onMoved: take() // by keys
+                        Accessible.role: Accessible.Slider
+                        Accessible.name: "Lautstärke der Stimme"
+                        background: Rectangle {
+                            y: (volume.height - height) / 2
+                            width: volume.width; height: 6; radius: 3
+                            color: Style.ground
+                            Rectangle { width: volume.handle.x + volume.handle.width / 2; height: parent.height; radius: 3; color: Style.accent }
+                        }
+                        handle: Rectangle {
+                            x: volume.visualPosition * (volume.width - width)
+                            y: (volume.height - height) / 2
+                            width: 28; height: 28; radius: 14
+                            color: volume.pressed ? Qt.lighter(Style.accent, 1.2) : Style.accent
+                            border { width: volume.visualFocus ? 3 : 0; color: Style.text }
+                        }
+                    }
+                    Note { text: "Bei leiser Stimme wird auch die Musik während der Ansage deutlich leiser."; font.pixelSize: 14 }
+                }
             }
 
             FrameButton {

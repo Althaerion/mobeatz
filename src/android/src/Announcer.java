@@ -7,6 +7,7 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.speech.tts.TextToSpeech;
@@ -43,6 +44,9 @@ public class Announcer {
     private final List<MediaPlayer> players = new ArrayList<>();
     private AudioFocusRequest focusRequest; // from Android 8 on
     private boolean focused;
+    private boolean focusedLow; // with lowMusic
+    private float volume = 1; // of the voice, 0 to 1
+    private boolean lowMusic; // a quiet voice needs music that is much quieter
     private int current; // number of the announcement, callbacks of an older one do not count
 
     private TextToSpeech voice;
@@ -68,12 +72,18 @@ public class Announcer {
      *
      * @param files    names of recordings one after the other, a line each. Empty: there is none
      * @param sentence the same for the voice of Android
+     * @param volume   of the voice, 0 to 1
+     * @param lowMusic the music becomes much quieter than usual
      */
-    public static synchronized void play(Context context, String files, String sentence) {
+    public static synchronized void play(Context context, String files, String sentence, float volume, boolean lowMusic) {
         if (instance == null)
             instance = new Announcer(context);
         Announcer announcer = instance;
-        announcer.handler.post(() -> announcer.begin(files, sentence));
+        announcer.handler.post(() -> {
+            announcer.volume = volume;
+            announcer.lowMusic = lowMusic;
+            announcer.begin(files, sentence);
+        });
     }
 
     public static synchronized void stop() {
@@ -108,6 +118,7 @@ public class Announcer {
                     finish(number);
                     return true;
                 });
+                player.setVolume(volume, volume);
                 player.prepare();
             }
             // Android starts the next one itself, without a gap
@@ -128,8 +139,10 @@ public class Announcer {
         if (voiceReady) {
             if (!requestFocus())
                 return;
+            Bundle options = new Bundle();
+            options.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume);
             // The number tells its callbacks apart
-            if (voice.speak(sentence, TextToSpeech.QUEUE_FLUSH, null, String.valueOf(current)) != TextToSpeech.SUCCESS) {
+            if (voice.speak(sentence, TextToSpeech.QUEUE_FLUSH, options, String.valueOf(current)) != TextToSpeech.SUCCESS) {
                 QLog.e(TAG, "the voice of Android does not speak");
                 dropVoice(); // its service may be gone, the next sentence starts it again
                 finish();
@@ -230,21 +243,27 @@ public class Announcer {
 
     /** Without the focus nothing is said, this announcement is over then. */
     private boolean requestFocus() {
-        if (focused)
+        if (focused && focusedLow == lowMusic)
             return true;
+        abandonFocus(); // the volume has been changed meanwhile
         int result;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (focusRequest == null)
-                focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                        .setAudioAttributes(attributes)
-                        .setOnAudioFocusChangeListener(focusListener, handler)
-                        .build();
+            // An app cannot say how quiet the music becomes. Android knows two degrees: about -14 dB, and about -35 dB
+            // when an assistant speaks. The voice itself is played with the other attributes in both cases
+            AudioAttributes asking = !lowMusic ? attributes : new AudioAttributes.Builder(attributes)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .build();
+            focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(asking)
+                    .setOnAudioFocusChangeListener(focusListener, handler)
+                    .build();
             result = audio.requestAudioFocus(focusRequest);
         } else {
             result = audio.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC,
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
         }
         focused = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        focusedLow = lowMusic;
         if (!focused) {
             QLog.d(TAG, "no audio focus, nothing is said");
             finish();

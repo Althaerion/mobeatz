@@ -587,7 +587,7 @@ TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
     MobeatzApp app(&manager);
     struct Speaker : AnnouncementOutput {
         QStringList said;
-        void play(const Announcement &announcement) override { said.append(announcement.files.join('+')); }
+        void play(const Announcement &announcement, const Loudness &) override { said.append(announcement.files.join('+')); }
         void stop() override { said.append("stop"); }
     };
     Speaker *speaker = new Speaker;

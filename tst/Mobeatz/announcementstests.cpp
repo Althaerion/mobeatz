@@ -16,7 +16,9 @@ struct Speaker : AnnouncementOutput {
     QStringList said;
     int stops = 0;
     bool speaking = false; // until the end of the test, nothing ends by itself here
-    void play(const Announcement &announcement) override {
+    Loudness loudness;
+    void play(const Announcement &announcement, const Loudness &how) override {
+        loudness = how;
         said.append(announcement.files.isEmpty() ? QStringLiteral("(") + announcement.sentence + QStringLiteral(")")
                                                  : announcement.files.join(QLatin1Char('+')));
         speaking = true;
@@ -411,6 +413,44 @@ TEST_F(MobeatzAnnouncementsPageTest, SettingsLeadToTheSwitchAndTheSample) {
     shell.click("announcementsSwitch");
     EXPECT_FALSE(AppFunctions::isOn("announcements"));
     EXPECT_TRUE(AppFunctions::isOn("history"));
+}
+
+TEST_F(MobeatzAnnouncementsTest, AQuieterVoiceMakesTheMusicQuieterToo) {
+    EXPECT_EQ(70, Announcements::volume()) << "quieter than the recordings are";
+    double before = 0;
+    for (int volume = 10; volume <= 100; volume += 10) {
+        const Loudness loudness = Loudness::of(volume);
+        EXPECT_GT(loudness.voice, before);
+        EXPECT_EQ(volume <= 60, loudness.lowMusic) << volume;
+        before = loudness.voice;
+    }
+    EXPECT_EQ(1, before);
+    EXPECT_NEAR(0.5, Loudness::of(70).voice, 0.01);
+}
+
+TEST_F(MobeatzAnnouncementsPageTest, TheVolumeIsHeardWhenTheFingerLeavesAndStays) {
+    open();
+    Shell shell(*app, QSize(427, 952));
+    shell.click("menuButton");
+    shell.click("menu_settings");
+    shell.click("announcementsButton");
+    QQuickItem *slider = shell["volumeSlider"];
+    ASSERT_TRUE(slider);
+    EXPECT_EQ(70, slider->property("value").toInt());
+    shell.click("volumeSlider"); // in the middle
+    EXPECT_EQ(1, speaker->said.size());
+    const int volume = Announcements::volume();
+    EXPECT_TRUE(volume == 50 || volume == 60) << volume;
+    EXPECT_EQ(volume, slider->property("value").toInt());
+    EXPECT_TRUE(speaker->loudness.lowMusic);
+    EXPECT_DOUBLE_EQ(Loudness::of(volume).voice, speaker->loudness.voice);
+    shell.click("volumeSlider");
+    EXPECT_EQ(1, speaker->said.size()) << "nothing changed";
+    app->announcements()->setVolume(100);
+    EXPECT_EQ(100, slider->property("value").toInt());
+    app->announcements()->playSample();
+    EXPECT_FALSE(speaker->loudness.lowMusic);
+    EXPECT_EQ(1, speaker->loudness.voice);
 }
 
 TEST_F(MobeatzAnnouncementsPageTest, SaysThatWithoutTheServiceTheyMayBeMissingBehindOtherApps) {

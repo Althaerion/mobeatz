@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QSettings>
 #include <QtDebug>
+#include <cmath>
 
 namespace {
 
@@ -17,7 +18,10 @@ constexpr int late = 2;           // so many seconds later "noch zehn Sekunden" 
 constexpr int entering = 5;       // seconds, longer ago a section no longer lasts as long as it is
 constexpr int roomForHalf = 15;   // to a change
 constexpr int latestHalf = 60;    // later it is no half any more
+constexpr int usualVolume = 70;   // %, at 100 % the voice is clearly louder than music
+constexpr int lowMusicUpTo = 60;  // %
 
+const QString volumeKey = QStringLiteral("mobeatz/announcement_volume");
 const QString warningName = QStringLiteral("vorwarnung"), lastName = QStringLiteral("letzter"),
               halfName = QStringLiteral("haelfte"), fiveMinutesName = QStringLiteral("fuenf-minuten"),
               doneName = QStringLiteral("geschafft");
@@ -81,6 +85,22 @@ Announcement Announcement::of(const PlanSection &section, bool withDuration) {
 Announcement Announcement::operator+(const Announcement &next) const {
     return {files.isEmpty() || next.files.isEmpty() ? QStringList() : files + next.files,
             sentence + QLatin1Char(' ') + next.sentence};
+}
+
+// 2 dB for 10 %. The recordings are about as loud as music (-16 LUFS), which Android lowers by 14 dB: with 8 dB less the
+// voice is hardly above it any more
+Loudness Loudness::of(int volume) { return {std::pow(10., (volume - 100) / 100.), volume <= lowMusicUpTo}; }
+
+int Announcements::volume() {
+    return qBound(10, QSettings().value(volumeKey, usualVolume).toInt(), 100);
+}
+
+void Announcements::setVolume(int percent) {
+    percent = qBound(10, percent, 100);
+    if (percent == volume())
+        return;
+    QSettings().setValue(volumeKey, percent);
+    emit volumeChanged();
 }
 
 Announcements::Announcements(LiveState &live, QObject *parent)
@@ -169,7 +189,7 @@ void Announcements::say(const Announcement &announcement) {
     if (!AppFunctions::isOn(QStringLiteral("announcements")))
         return;
     qDebug() << "Mobeatz says" << announcement.sentence << announcement.files;
-    m_output->play(announcement);
+    m_output->play(announcement, Loudness::of(volume()));
 }
 
 Announcement Announcements::next(const QString &name) {
@@ -190,5 +210,6 @@ bool Announcements::hasService() {
 void Announcements::playSample() {
     static const QString samples[] = {QString(), warningName, doneName};
     const QString name = samples[m_sample++ % 3];
-    m_output->play(name.isEmpty() ? Announcement::of(PlanSection{180, PlanSection::Resistance, 12}) : next(name));
+    m_output->play(name.isEmpty() ? Announcement::of(PlanSection{180, PlanSection::Resistance, 12}) : next(name),
+                   Loudness::of(volume()));
 }

@@ -20,12 +20,21 @@ struct Announcement {
     Announcement operator+(const Announcement &next) const;
 };
 
+/** How loud an announcement is. */
+struct Loudness {
+    double voice = 1;      ///< Amplitude, up to 1
+    bool lowMusic = false; ///< The music becomes much quieter than it usually does: a quiet voice drowns in it
+
+    /** For 10 to 100 %, see Announcements::volume. */
+    static Loudness of(int volume);
+};
+
 /** Where the announcements are heard. This base is silent (no Android). */
 class AnnouncementOutput {
   public:
     virtual ~AnnouncementOutput() = default;
     /** Replaces what is still being said. */
-    virtual void play(const Announcement &announcement) { Q_UNUSED(announcement) }
+    virtual void play(const Announcement &announcement, const Loudness &loudness) { Q_UNUSED(announcement) Q_UNUSED(loudness) }
     virtual void stop() {}
 };
 
@@ -36,12 +45,17 @@ class AnnouncementOutput {
  */
 class Announcements : public QObject {
     Q_OBJECT
+    /** Of the voice against the music, in % from 10 to 100. The music is quieter with a quiet voice. */
+    Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY volumeChanged)
 
   public:
     explicit Announcements(LiveState &live, QObject *parent = nullptr);
 
     /** Instead of the one of this system. Takes it. */
     void setOutput(AnnouncementOutput *output) { m_output.reset(output); }
+
+    static int volume();
+    void setVolume(int percent);
 
     /** After each update of the live state. */
     void update();
@@ -52,6 +66,9 @@ class Announcements : public QObject {
 
     /** The second of the plan at which its half is said: not close to a change, 0 if there is no such second. */
     static int halfOf(const QVector<PlanSection> &sections);
+
+  signals:
+    void volumeChanged();
 
   private:
     void begin();

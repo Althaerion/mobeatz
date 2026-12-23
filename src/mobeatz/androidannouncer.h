@@ -10,7 +10,7 @@ class AndroidAnnouncer : public AnnouncementOutput {
     static AnnouncementOutput *create();
 #ifdef Q_OS_ANDROID
     ~AndroidAnnouncer() override;
-    void play(const Announcement &announcement) override;
+    void play(const Announcement &announcement, const Loudness &loudness) override;
     void stop() override;
 #endif
 };
