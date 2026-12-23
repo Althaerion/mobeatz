@@ -55,6 +55,7 @@
         <file>qml/StandardTestPage.qml</file>
         <file>qml/Style.qml</file>
         <file>qml/SummaryPage.qml</file>
+        <file>qml/TargetTimeCard.qml</file>
         <file>qml/TestResult.qml</file>
         <file>qml/TrainingChart.qml</file>
         <file>qml/TrainingForm.qml</file>
