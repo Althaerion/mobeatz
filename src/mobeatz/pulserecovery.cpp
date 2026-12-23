@@ -7,7 +7,11 @@
 #include "pulsecontrol.h"
 #include "trainingstore.h"
 
+#include <QDateTime>
 #include <cmath>
+#ifdef Q_OS_LINUX
+#include <time.h>
+#endif
 
 namespace {
 // The mean of five seconds. A belt sends once a second: one wrong value counts a fifth. The pulse falls by about half a
@@ -21,8 +25,21 @@ constexpr int neededSeconds = 5;
 constexpr double lowestCadence = 20; // rpm, as in PulseControl: below nobody trains
 constexpr double lowestPower = 20;   // W
 
+// The first change of a pulse that stood still before the end. That may be a steady one, which then begins to fall by
+// single beats. A stuck one jumps to where the pulse really is
+constexpr int largestStep = 5;
+
 const QString measuring = QStringLiteral("measuring");
 } // namespace
+
+qint64 PulseRecovery::clock() {
+#ifdef Q_OS_LINUX // and Android
+    timespec time;
+    if (clock_gettime(CLOCK_BOOTTIME, &time) == 0)
+        return qint64(time.tv_sec) * 1000 + time.tv_nsec / 1000000;
+#endif
+    return QDateTime::currentMSecsSinceEpoch();
+}
 
 void PulseRecovery::setStore(TrainingStore *store) {
     m_store = store;
@@ -42,6 +59,7 @@ void PulseRecovery::stop() {
     m_stopped = m_now;
     m_movedSeconds = 0;
     m_before = mean(m_now);
+    m_stoodStill = m_now - m_sameSince >= PulseControl::frozenTime;
     m_after = 0;
     m_state = HeartZones::current().zoneOf(m_before) >= 2 ? measuring : QString();
 }
@@ -115,6 +133,11 @@ void PulseRecovery::add(int value) {
         return;
     if (m_samples.isEmpty() || value != m_samples.constLast().value)
         m_sameSince = m_now;
+    if (m_state == measuring && m_stoodStill && value != m_before) {
+        m_stoodStill = false;
+        if (qAbs(value - m_before) > largestStep)
+            m_state = QStringLiteral("failed");
+    }
     if (!m_samples.isEmpty() && m_now / 1000 == m_samples.constLast().time / 1000)
         m_samples.last() = {m_now, value};
     else

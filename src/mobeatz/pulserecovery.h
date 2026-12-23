@@ -37,6 +37,9 @@ class PulseRecovery : public QObject {
 
     using QObject::QObject;
 
+    /** In ms. It goes on while the phone sleeps, and nobody can set it. */
+    static qint64 clock();
+
     QString state() const { return m_id.isEmpty() ? QString() : m_state; }
     QString trainingId() const { return m_id; }
     int secondsLeft() const;
@@ -49,8 +52,7 @@ class PulseRecovery : public QObject {
     void setStore(TrainingStore *store);
     /**
      * Called some times a second, also during the training. antHeartRate: the driver passes it on only while the trainer
-     * sends, so it is needed besides. paused: LiveState::paused(). now: ms since 1970, the clock goes on while the phone
-     * sleeps.
+     * sends, so it is needed besides. paused: LiveState::paused(). now: of clock().
      */
     void update(bluetoothdevice *device, int antHeartRate, bool paused, qint64 now);
     /** Skipped, or its page is closed. A value that is there already stays with the training. */
@@ -88,6 +90,7 @@ class PulseRecovery : public QObject {
     int m_movedSeconds = 0;   // with pedaling since then
     qint64 m_movedAt = 0;     // s, the last of them
     qint64 m_sameSince = 0; // the pulse has not changed
+    bool m_stoodStill = false; // before the end of the exertion, and not changed since
     QPointer<bluetoothdevice> m_device;
     quint32 m_sequence = 0; // of the pulse of the device
     quint32 m_cadenceSequence = 0;

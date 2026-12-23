@@ -58,7 +58,7 @@ class MobeatzSummaryPageTest : public testing::Test {
     }
     /** Ends a training so many seconds ago, with a pulse of 150 bpm, which then falls to this one. 0: it is lost. */
     QString endWithPulse(int daysAgo, int secondsAgo, double after) {
-        base = QDateTime::currentMSecsSinceEpoch();
+        base = PulseRecovery::clock();
         paused = false;
         beat(secondsAgo + 10, secondsAgo, [](int second) { return 150 + second % 2; });
         app->recovery()->update(belt.get(), 0, false, base - secondsAgo * 1000);
@@ -150,11 +150,13 @@ TEST_F(MobeatzSummaryPageTest, MakesRoomForANewTraining) {
     trainer.setSeconds(900);
     app->live()->update(&trainer); // it ends without the button, e.g. on the trainer
     add(0, 60);
+    trainer.setPaused(true); // as homeform does then
     QTest::qWait(100);
     ASSERT_TRUE(shows(shell, "summaryPage"));
     app->live()->update(&trainer);
     QTest::qWait(50);
     EXPECT_TRUE(shows(shell, "summaryPage")); // still the old one
+    trainer.setPaused(false);
     trainer.setSeconds(0);
     app->live()->update(&trainer);
     trainer.setSeconds(1);
@@ -258,7 +260,7 @@ TEST_F(MobeatzSummaryPageTest, SaysThatThePulserholungHasNoValue) {
 
 TEST_F(MobeatzSummaryPageTest, SaysWhyPedalingOnGivesNoPulserholung) {
     Shell shell(*app, portrait);
-    base = QDateTime::currentMSecsSinceEpoch();
+    base = PulseRecovery::clock();
     paused = false;
     beat(40, 30, [](int second) { return 150 + second % 2; });
     paused = true;
@@ -314,7 +316,7 @@ TEST_F(MobeatzSummaryPageTest, IsPictured) {
         ASSERT_TRUE(filled());
         for (const QSize &size : {landscape, portrait}) {
             belt->setHeart(131);
-            app->recovery()->update(belt.get(), 0, true, QDateTime::currentMSecsSinceEpoch());
+            app->recovery()->update(belt.get(), 0, true, PulseRecovery::clock());
             Page page("TrainingsLayer.qml", {{"app", QVariant::fromValue(app.get())},
                                              {"trainings", QVariant::fromValue(store.get())}, {"summaryId", id}}, size);
             QTest::qWait(300);
