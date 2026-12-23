@@ -166,7 +166,7 @@ LiveView {
     // ---- Display fields: the time above, the others in the corners
     readonly property real fieldSize: landscape ? height * 0.125 : 44
     readonly property real fieldWidth: landscape ? centerX - 1.45 * radius - marginLeft : (width - marginLeft - marginRight - 20) / 2
-    readonly property real upperY: landscape ? Math.max(height * 0.1, controlsRoom + 6) : time.y + time.size + 24
+    readonly property real upperY: landscape ? Math.max(height * 0.1, controlsRoom + 6) : time.y + Math.max(time.size + 24, time.height + 6)
     MetricField { // time left of the section, without a plan the time of the training
         id: time
         objectName: "fieldTime"

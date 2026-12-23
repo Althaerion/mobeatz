@@ -364,6 +364,61 @@ TEST(MobeatzAppTest, APlanSetsTheResistanceAndIsStoredWithTheTraining) {
     std::_Exit(HasFailure() ? 1 : 0);
 }
 
+// It ends nothing: the training goes on, is stored as a whole and like one without it
+TEST(MobeatzAppTest, ATrainingWithATargetTimeGoesOnAfterItAndIsStored) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("ATrainingWithATargetTimeGoesOnAfterItAndIsStored");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppTargetTime"));
+    settings.qsettings.clear();
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
+    settings.qsettings.setValue(QStringLiteral("mobeatz/simulation_speed"), 20);
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
+    QTest::qWait(500);
+    const auto press = [&](const char *name) {
+        QQuickItem *button = findItem(window->contentItem(), QLatin1String(name));
+        ASSERT_TRUE(button) << name;
+        QMetaObject::invokeMethod(button, "clicked");
+    };
+
+    TargetTime *target = app.live()->targetTime();
+    int reached = 0;
+    QObject::connect(target, &TargetTime::reached, [&] { reached++; });
+    press("simulationButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() > 0; }, 10000));
+    ASSERT_TRUE(target->choose(2));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 200; }, 30000));
+    EXPECT_EQ(1, reached);
+    EXPECT_TRUE(app.live()->running());
+    EXPECT_FALSE(app.programLoaded());
+
+    press("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
+    // QZ notes a line per second of the real time, a tenth of the training is 1 of them: 6 up to the target, 10 in all
+    EXPECT_GE(trainings.all().at(0).seconds, 9);
+    EXPECT_EQ(QString(), trainings.all().at(0).plan);
+    EXPECT_EQ(0, target->minutes()) << "the next training has none";
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}
+
 TEST(MobeatzAppTest, AnOldTrainingIsTrainedAgainWithItsLevels) {
     if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
         return runAlone("AnOldTrainingIsTrainedAgainWithItsLevels");

@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import "."
+import "trainingtext.js" as Texts
 
 // Display field: value and name of one metric. Every number in a view is such a field. The view gives it a name and
 // the standard metric, a long press opens the FieldEditor to assign another one. The view also sets width, size and
@@ -33,13 +34,18 @@ Item {
     readonly property bool available: metric !== null && metric.available
     readonly property string text: metric ? metric.text : "–"
 
+    // The time of the training says how much of the chosen duration is left (Zielzeit)
+    readonly property QtObject target: metricId === "elapsed" && live && live.targetTime && live.targetTime.minutes > 0 ? live.targetTime : null
+    readonly property string targetText: !target ? "" : target.remaining > 0 ? "noch " + Texts.duration(target.remaining)
+                                                                             : target.minutes + " min geschafft"
+
     readonly property real numberWidth: number.contentWidth
-    height: number.height + (label.visible ? labelGap + label.height : 0)
+    height: number.height + (label.visible ? labelGap + label.height : 0) + (target ? 8 : 0)
 
     visible: configuring || metric === null || metric.offered
 
     Accessible.role: Accessible.StaticText
-    Accessible.name: metric ? metric.name + ": " + (available ? text + " " + metric.unit : "nicht verfügbar") : ""
+    Accessible.name: metric ? metric.name + ": " + (available ? text + " " + metric.unit : "nicht verfügbar") + (target ? ", " + targetText : "") : ""
 
     Rectangle {
         anchors { fill: parent; leftMargin: -6; rightMargin: -6; topMargin: -3; bottomMargin: -3 }
@@ -65,16 +71,29 @@ Item {
     Text {
         id: label
         objectName: "label"
-        visible: field.standardLabel || field.standardText !== "" || field.metricId !== field.standard
+        visible: field.standardLabel || field.target !== null || field.standardText !== "" || field.metricId !== field.standard
         anchors { top: number.bottom; topMargin: field.labelGap }
         width: parent.width
         horizontalAlignment: field.alignment
-        text: field.metricId === field.standard && field.standardText !== "" ? field.standardText : field.metric ? field.metric.label : ""
+        text: field.target ? field.targetText : field.metricId === field.standard && field.standardText !== "" ? field.standardText : field.metric ? field.metric.label : ""
         color: field.labelInk
         fontSizeMode: Text.HorizontalFit
         minimumPixelSize: 11
         elide: Text.ElideRight
         font { family: Style.textFont; pixelSize: field.labelSize }
+    }
+
+    Rectangle {
+        visible: field.target !== null
+        width: Math.min(parent.width, 140); height: 4; radius: 2
+        x: field.alignment === Text.AlignRight ? parent.width - width : field.alignment === Text.AlignHCenter ? (parent.width - width) / 2 : 0
+        y: parent.height - height
+        color: Qt.rgba(field.labelInk.r, field.labelInk.g, field.labelInk.b, 0.3)
+        Rectangle {
+            objectName: "targetProgress"
+            width: parent.width * (field.target ? field.target.progress : 0); height: 4; radius: 2
+            color: field.labelInk
+        }
     }
 
     MouseArea {

@@ -119,7 +119,7 @@ LiveView {
         MetricField {
             objectName: "field" + index
             host: view; name: "value" + (index + 1); standard: modelData
-            readonly property real firstRow: view.landscape ? Math.max(time.y + 40 + 24, view.controlsRoom + 4) : zoneName.y + zoneName.height + 36
+            readonly property real firstRow: view.landscape ? Math.max(time.y + Math.max(40 + 24, time.height + 6), view.controlsRoom + 4) : zoneName.y + zoneName.height + 36
             readonly property real rowSpace: (view.height - view.marginBottom - firstRow + 14) / 2 // of a row with the gap below
             readonly property real step: Math.min(rowSpace, size + 32 + view.height * 0.045)
             x: view.columnX + index % 2 * (view.columnWidth + 14) / 2

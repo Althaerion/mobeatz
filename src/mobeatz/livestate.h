@@ -7,6 +7,7 @@
 #include "livemetric.h"
 #include "planstate.h"
 #include "pulsecontrol.h"
+#include "targettime.h"
 #include "templatestate.h"
 
 #include <QObject>
@@ -37,6 +38,8 @@ class LiveState : public QObject {
     Q_PROPERTY(QVariantList zoneLimits READ zoneLimits NOTIFY zoneLimitsChanged)
     /** The plan with its sections, see PlanState. Always there, look at plan.active. */
     Q_PROPERTY(PlanState *plan READ plan CONSTANT)
+    /** The chosen duration of a training without a plan. Always there, look at targetTime.minutes. */
+    Q_PROPERTY(TargetTime *targetTime READ targetTime CONSTANT)
     /** The earlier training that runs along, see TemplateState. Always there, look at active. */
     Q_PROPERTY(TemplateState *templateTraining READ templateTraining CONSTANT)
     /** The last trainings behind the current one, see EarlierTrainings. Always there, call open() to have them read. */
@@ -75,6 +78,7 @@ class LiveState : public QObject {
     QList<QObject *> metrics() const { return m_metrics; }
     PlanState *plan() { return &m_plan; }
     const PlanState &plan() const { return m_plan; }
+    TargetTime *targetTime() { return &m_targetTime; }
     TemplateState *templateTraining() { return &m_template; }
     const TemplateState &templateTraining() const { return m_template; }
     EarlierTrainings *earlier() { return &m_earlier; }
@@ -109,6 +113,7 @@ class LiveState : public QObject {
     HeartZones m_zones = HeartZones::current();
     LiveHistory m_history;
     PlanState m_plan;
+    TargetTime m_targetTime{m_plan};
     TemplateState m_template;
     EarlierTrainings m_earlier{*this};
     PulseControl m_pulseControl;
