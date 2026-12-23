@@ -1,0 +1,3 @@
+Die Aufnahmen in diesem Ordner sind mit ElevenLabs erzeugt (Stimme Laura, Eleven v4).
+Sie dürfen nicht zum Trainieren von KI-Modellen verwendet werden.
+Sätze und Erzeugung: tools/mobeatz/ansagen
