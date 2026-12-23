@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_MOBEATZAPP_H
 #define MOBEATZ_MOBEATZAPP_H
 
+#include "announcements.h"
 #include "appfunctions.h"
 #include "backgrounddisplay.h"
 #include "backup.h"
@@ -38,6 +39,7 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(BodySync *bodySync READ bodySync CONSTANT)
     /** Notification and floating window while another app is in front. */
     Q_PROPERTY(BackgroundDisplay *background READ background CONSTANT)
+    Q_PROPERTY(Announcements *announcements READ announcements CONSTANT)
     Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
     Q_PROPERTY(Replay *replay READ replay CONSTANT)
     Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
@@ -69,6 +71,7 @@ class MobeatzApp : public QObject {
     BodyData *body() { return &m_body; }
     BodySync *bodySync() { return &m_bodySync; }
     BackgroundDisplay *background() { return &m_background; }
+    Announcements *announcements() { return &m_announcements; }
     PlanStore *plans() { return &m_plans; }
     Replay *replay() { return &m_replay; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
@@ -119,6 +122,7 @@ class MobeatzApp : public QObject {
     BodyData m_body;
     BodySync m_bodySync{&m_body};
     BackgroundDisplay m_background;
+    Announcements m_announcements{m_live};
     PlanStore m_plans;
     Replay m_replay{this};
     StandardTests m_standardTests;

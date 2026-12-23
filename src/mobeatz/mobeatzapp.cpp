@@ -28,6 +28,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_body, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_bodySync, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_background, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_announcements, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_functions, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_settings, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_plans, QQmlEngine::CppOwnership);
@@ -61,6 +62,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         followProgram();
         m_live.update(device, m_manager->heartRateDevice());
         m_live.pulseControl()->update(m_live, device, now);
+        m_announcements.update();
         m_standardTests.update(m_live, device, now);
         m_recovery.update(device, antHeartRate(), m_live.paused(), QDateTime::currentMSecsSinceEpoch());
         if (m_trainings)

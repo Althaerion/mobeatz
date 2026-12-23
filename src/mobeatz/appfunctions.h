@@ -17,7 +17,7 @@ struct AppFunction {
     };
 
     QString id;    ///< Fixed name, stored: never change it
-    QString group; ///< Step of the wizard: devices, sensors, services, extras
+    QString group; ///< Step of the wizard: devices, sensors, services, extras. Empty: retired
     QString name;
     QString text; ///< What it is for, one line
     bool onAtFirst;
@@ -28,6 +28,9 @@ struct AppFunction {
     QStringList sections; ///< Sections of the settings of QZ (names of settings-catalog.json), with all inside
     QStringList settings; ///< Single settings of QZ, "name*" for all that begin so
     QVector<Off> off;
+
+    /** No longer offered and always off. */
+    bool retired() const { return group.isEmpty(); }
 };
 
 /** The functions of the app, in QML mobeatz.functions. */
@@ -37,6 +40,8 @@ class AppFunctions : public QObject {
     Q_PROPERTY(QVariantList list READ list NOTIFY changed)
     /** The wizard was neither finished nor skipped yet. */
     Q_PROPERTY(bool firstStart READ firstStart NOTIFY changed)
+    /** The person had QZ read out values, which is gone. To be told until voiceReplacementSeen(). */
+    Q_PROPERTY(bool voiceReplaced READ voiceReplaced NOTIFY changed)
 
   public:
     explicit AppFunctions(QObject *parent = nullptr) : QObject(parent) {}
@@ -47,11 +52,14 @@ class AppFunctions : public QObject {
 
     QVariantList list() const;
     bool firstStart() const;
+    bool voiceReplaced() const;
+    Q_INVOKABLE void voiceReplacementSeen();
 
     /** Switches exactly these functions on and all others off, and ends the first start.
      * Returns the names of those that only change with the next start of the app. */
     Q_INVOKABLE QStringList select(const QStringList &ids);
     Q_INVOKABLE QStringList switchOn(const QString &id);
+    Q_INVOKABLE void switchOff(const QString &id);
     /** First start without the wizard: everything stays as preset. */
     Q_INVOKABLE void skip();
 

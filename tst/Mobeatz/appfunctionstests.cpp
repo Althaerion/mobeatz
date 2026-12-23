@@ -62,30 +62,30 @@ TEST_F(MobeatzAppFunctionsTest, HidesMetricsAndMenuEntriesOfAFunctionThatIsOff) 
 }
 
 TEST_F(MobeatzAppFunctionsTest, SwitchesServicesOffAndBringsTheirSettingsBack) {
-    functions.select({"peloton", "strava", "speech", "heartBelt", "virtualDevice"});
+    functions.select({"peloton", "strava", "garmin", "heartBelt", "virtualDevice"});
     QSettings store;
     store.setValue(QZSettings::peloton_username, "me@example.org");
     store.setValue(QZSettings::peloton_password, "secret");
     store.setValue(QZSettings::strava_upload_mode, "Request");
-    store.setValue(QZSettings::tts_enabled, true);
+    store.setValue(QZSettings::garmin_upload_enabled, true);
     store.setValue(QZSettings::heart_rate_belt_name, "Belt");
 
     functions.select({"elliptical"});
     EXPECT_EQ("username", qz(QZSettings::peloton_username).toString());
     EXPECT_EQ("password", qz(QZSettings::peloton_password).toString());
     EXPECT_EQ("Disabled", qz(QZSettings::strava_upload_mode).toString());
-    EXPECT_FALSE(qz(QZSettings::tts_enabled).toBool());
+    EXPECT_FALSE(qz(QZSettings::garmin_upload_enabled).toBool());
     EXPECT_EQ("Disabled", qz(QZSettings::heart_rate_belt_name).toString());
     EXPECT_FALSE(qz(QZSettings::virtual_device_enabled).toBool());
 
     // another start in between
     AppFunctions next;
     next.enforce();
-    next.select({"peloton", "strava", "speech", "heartBelt", "virtualDevice"});
+    next.select({"peloton", "strava", "garmin", "heartBelt", "virtualDevice"});
     EXPECT_EQ("me@example.org", qz(QZSettings::peloton_username).toString());
     EXPECT_EQ("secret", qz(QZSettings::peloton_password).toString());
     EXPECT_EQ("Request", qz(QZSettings::strava_upload_mode).toString());
-    EXPECT_TRUE(qz(QZSettings::tts_enabled).toBool());
+    EXPECT_TRUE(qz(QZSettings::garmin_upload_enabled).toBool());
     EXPECT_EQ("Belt", qz(QZSettings::heart_rate_belt_name).toString());
     // never set by the person: the default of QZ counts again
     EXPECT_FALSE(QSettings().contains(QZSettings::virtual_device_enabled));
@@ -107,8 +107,9 @@ TEST_F(MobeatzAppFunctionsTest, EveryValueOfEveryFunctionSurvivesBeingOff) {
     functions.enforce();
     functions.select(all);
     for (const AppFunction &function : AppFunctions::table())
-        for (const AppFunction::Off &off : function.off)
-            EXPECT_EQ("own " + off.key, qz(off.key).toString()) << off.key.toStdString();
+        if (!function.retired())
+            for (const AppFunction::Off &off : function.off)
+                EXPECT_EQ("own " + off.key, qz(off.key).toString()) << off.key.toStdString();
 }
 
 TEST_F(MobeatzAppFunctionsTest, KeepsAValueWrittenWhileTheFunctionIsOff) {
@@ -126,6 +127,42 @@ TEST_F(MobeatzAppFunctionsTest, SaysWhatNeedsARestart) {
     EXPECT_EQ(QStringList(), functions.switchOn("peloton")); // no account yet
     QSettings().setValue(QZSettings::peloton_username, "me@example.org");
     EXPECT_EQ(QStringList("Peloton"), functions.select({}));
+}
+
+// Build 41 had a function for the values QZ reads out. Now Mobeatz has its own announcements, and only one talks
+TEST_F(MobeatzAppFunctionsTest, TheVoiceOfQzIsSilentAndNoFunctionAnyMore) {
+    for (const QVariant &function : functions.list())
+        EXPECT_NE("speech", function.toMap()["id"].toString());
+    EXPECT_FALSE(AppFunctions::isOn("announcements"));
+    functions.enforce();
+    EXPECT_FALSE(functions.voiceReplaced()) << "nobody misses it";
+    functions.select({"speech", "announcements"});
+    EXPECT_FALSE(AppFunctions::isOn("speech"));
+    EXPECT_TRUE(AppFunctions::isOn("announcements"));
+    QSettings().setValue(QZSettings::tts_enabled, true); // a page or a profile of QZ
+    functions.enforce();
+    EXPECT_FALSE(qz(QZSettings::tts_enabled).toBool());
+}
+
+TEST_F(MobeatzAppFunctionsTest, WhoHadSwitchedOnTheVoiceOfQzIsToldOnce) {
+    QSettings().setValue("mobeatz/functions/speech", true);
+    QSettings().setValue("mobeatz/functions/strava", true);
+    QSettings().setValue(QZSettings::tts_enabled, true);
+    int changes = 0;
+    QObject::connect(&functions, &AppFunctions::changed, [&changes] { changes++; });
+    functions.enforce();
+    functions.enforce();
+    EXPECT_EQ(1, changes);
+    EXPECT_FALSE(qz(QZSettings::tts_enabled).toBool());
+    EXPECT_FALSE(AppFunctions::isOn("announcements")) << "nothing new talks by itself";
+    EXPECT_TRUE(AppFunctions::isOn("strava"));
+    EXPECT_TRUE(functions.voiceReplaced());
+    EXPECT_TRUE(AppFunctions().voiceReplaced()) << "until it was seen";
+    functions.voiceReplacementSeen();
+    EXPECT_FALSE(functions.voiceReplaced());
+    AppFunctions next;
+    next.enforce();
+    EXPECT_FALSE(next.voiceReplaced());
 }
 
 // The table is typed by hand
