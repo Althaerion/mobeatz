@@ -4,7 +4,7 @@ name: Mobeatz Android
 
 on:
   push:
-    branches: [mobeatz, mobeatz-integration, ticket/37]
+    branches: [mobeatz, mobeatz-integration]
   workflow_dispatch:
 
 permissions:
