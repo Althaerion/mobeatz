@@ -84,14 +84,12 @@ public class Announcer {
     private void begin(String files, String sentence) {
         // The focus is kept: the music would come up for a moment
         silence();
-        if (!requestFocus()) {
-            QLog.d(TAG, "no audio focus, nothing is said");
-            finish();
-            return;
-        }
         handler.postDelayed(timeout, LONGEST_MS);
-        if (files.isEmpty() || !playFiles(files))
-            speak(sentence);
+        if (!files.isEmpty()) {
+            if (!requestFocus() || playFiles(files))
+                return;
+        }
+        speak(sentence);
     }
 
     /** False if one of them cannot be played, then none is. */
@@ -128,6 +126,8 @@ public class Announcer {
 
     private void speak(String sentence) {
         if (voiceReady) {
+            if (!requestFocus())
+                return;
             // The number tells its callbacks apart
             if (voice.speak(sentence, TextToSpeech.QUEUE_FLUSH, null, String.valueOf(current)) != TextToSpeech.SUCCESS) {
                 QLog.e(TAG, "the voice of Android does not speak");
@@ -136,6 +136,7 @@ public class Announcer {
             }
             return;
         }
+        abandonFocus(); // the music stays as it is until there is a voice
         waiting = sentence;
         final int number = current;
         handler.postDelayed(() -> {
@@ -197,6 +198,10 @@ public class Announcer {
     /** The end of every announcement, whatever has happened: silence, and the music is as before. */
     private void finish() {
         silence();
+        abandonFocus();
+    }
+
+    private void abandonFocus() {
         if (!focused)
             return;
         focused = false;
@@ -223,6 +228,7 @@ public class Announcer {
         players.clear();
     }
 
+    /** Without the focus nothing is said, this announcement is over then. */
     private boolean requestFocus() {
         if (focused)
             return true;
@@ -239,6 +245,10 @@ public class Announcer {
                     AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
         }
         focused = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        if (!focused) {
+            QLog.d(TAG, "no audio focus, nothing is said");
+            finish();
+        }
         return focused;
     }
 }
