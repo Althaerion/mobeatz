@@ -49,7 +49,7 @@ class TargetTime : public QObject {
 
   signals:
     void changed();
-    // Each comes at most once in a training. What is already over when a time is chosen does not come
+    // Each comes at most once for a chosen time. What is already over when it is chosen does not come
     void half();
     /** Only from 15 minutes on. */
     void fiveMinutesLeft();
@@ -63,7 +63,6 @@ class TargetTime : public QObject {
     int m_elapsed = 0;
     int m_seconds = 0; // of LiveState at the last update
     bool m_lost = false; // the connection, since the last second
-    bool m_announced[3] = {};
 };
 
 #endif // MOBEATZ_TARGETTIME_H

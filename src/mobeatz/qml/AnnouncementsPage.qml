@@ -65,6 +65,13 @@ MobeatzPage {
                 }
             }
 
+            Note {
+                objectName: "serviceNote"
+                visible: page.app !== null && !page.app.announcements.hasService()
+                color: Style.accent
+                text: "In den Einstellungen von QZ ist „Benachrichtigung von Android“ ausgeschaltet. Solange eine andere App vorne ist, können die Ansagen deshalb ausbleiben."
+            }
+
             FrameButton {
                 objectName: "sampleButton"
                 width: parent.width

@@ -248,6 +248,41 @@ TEST_F(MobeatzAnnouncementsTest, TheEndOfTheTrainingInThePlanIsNoEndOfThePlan) {
     EXPECT_EQ("zone-2+dauer-60s+letzter-1", speaker->said.value(speaker->said.size() - 1));
 }
 
+// The driver counts on while the connection is lost, and so does the program of QZ
+TEST_F(MobeatzAnnouncementsTest, AfterAGapNothingIsSaidThatIsNoLongerTrue) {
+    StaticTrainer lost(150, 120, 60, 7);
+    int seconds = 0;
+    const auto pass = [&](int count, bool online) {
+        lost.online = online;
+        for (int i = 0; i < count; i++) {
+            lost.setSeconds(++seconds);
+            trainer->advance(1);
+            program->enabled = false; // see PlanTraining::run()
+            program->scheduler();
+            program->enabled = true;
+            program->scheduler();
+            live.update(&lost);
+            announcements.update();
+        }
+    };
+    load({{1, {section(60, Zone, 1), section(120, Zone, 2), section(60, Zone, 3)}}});
+    begin();
+    pass(45, true);
+    pass(45, false);
+    pass(5, true);
+    EXPECT_EQ(lines({"zone-1+dauer-60s", "zone-2"}), lines(speaker->said)) << "not two minutes any more";
+    speaker->said.clear();
+    pass(75, true); // to 170
+    pass(12, false);
+    pass(5, true);
+    EXPECT_EQ("zone-3+dauer-60s+letzter-1", speaker->said.constLast().toStdString()) << "just begun";
+    speaker->said.clear();
+    pass(80, false);
+    EXPECT_TRUE(plan.finished());
+    pass(10, true);
+    EXPECT_EQ("", lines(speaker->said)) << "the end was long ago";
+}
+
 TEST_F(MobeatzAnnouncementsTest, EachPlanBeginsAnew) {
     load({{1, {section(60, Zone, 1), section(60, Zone, 2)}}});
     begin();
@@ -378,6 +413,20 @@ TEST_F(MobeatzAnnouncementsPageTest, SettingsLeadToTheSwitchAndTheSample) {
     EXPECT_TRUE(AppFunctions::isOn("history"));
 }
 
+TEST_F(MobeatzAnnouncementsPageTest, SaysThatWithoutTheServiceTheyMayBeMissingBehindOtherApps) {
+    open();
+    for (const bool on : {true, false}) {
+        settings.qsettings.setValue(QZSettings::android_notification_v2, on);
+        settings.qsettings.sync();
+        Shell shell(*app, QSize(427, 952));
+        shell.click("menuButton");
+        shell.click("menu_settings");
+        shell.click("announcementsButton");
+        ASSERT_TRUE(shell["serviceNote"]);
+        EXPECT_EQ(!on, shell["serviceNote"]->isVisible());
+    }
+}
+
 TEST_F(MobeatzAnnouncementsPageTest, WhoUsedTheVoiceOfQzSeesOnceWhatReplacesIt) {
     settings.qsettings.setValue(QStringLiteral("mobeatz/functions/speech"), true);
     settings.qsettings.setValue(QZSettings::tts_enabled, true);
@@ -403,6 +452,9 @@ TEST_F(MobeatzAnnouncementsPageTest, IsPictured) {
     app->functions()->voiceReplacementSeen();
     app->functions()->switchOn("announcements");
     EXPECT_TRUE(screenshot.save(QUrl("qrc:/mobeatz/qml/AnnouncementsPage.qml"), "ansagen", properties));
+    settings.qsettings.setValue(QZSettings::android_notification_v2, false);
+    settings.qsettings.sync();
+    EXPECT_TRUE(screenshot.save(QUrl("qrc:/mobeatz/qml/AnnouncementsPage.qml"), "ansagen-ohne-dienst", properties));
     EXPECT_TRUE(screenshot.save(QUrl("qrc:/mobeatz/qml/SettingsPage.qml"), "einstellungen-ansagen", properties));
     EXPECT_TRUE(screenshot.save(QUrl("qrc:/mobeatz/qml/WizardPage.qml"), "wizard-ansagen",
                                 {{"app", QVariant::fromValue(app.data())}, {"step", 3}}));

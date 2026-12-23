@@ -3,6 +3,7 @@
 #include "androidannouncer.h"
 #include "appfunctions.h"
 #include "livestate.h"
+#include "qzsettings.h"
 
 #include <QFile>
 #include <QSettings>
@@ -13,6 +14,7 @@ namespace {
 constexpr int warning = 10;       // seconds before the end of a section
 constexpr int shortestWarned = 20; // a shorter section has only just been announced
 constexpr int late = 2;           // so many seconds later "noch zehn Sekunden" is no longer true
+constexpr int entering = 5;       // seconds, longer ago a section no longer lasts as long as it is
 constexpr int roomForHalf = 15;   // to a change
 constexpr int latestHalf = 60;    // later it is no half any more
 
@@ -52,7 +54,7 @@ QString durationText(int seconds) {
 
 } // namespace
 
-Announcement Announcement::of(const PlanSection &section) {
+Announcement Announcement::of(const PlanSection &section, bool withDuration) {
     // In the order of PlanSection::Kind
     static const struct {
         const char *file, *sentence;
@@ -61,10 +63,12 @@ Announcement Announcement::of(const PlanSection &section) {
                    {"stufe-%1", "Jetzt Stufe %1!"},
                    {"tritte-%1", "Jetzt %1 Umdrehungen pro Minute!"}};
     Announcement announcement;
-    announcement.files = QStringList{QString::fromLatin1(targets[section.kind].file).arg(section.value),
-                                     QStringLiteral("dauer-%1s").arg(section.seconds)};
-    announcement.sentence = QString::fromLatin1(targets[section.kind].sentence).arg(section.value) + QLatin1Char(' ') +
-                            durationText(section.seconds);
+    announcement.files.append(QString::fromLatin1(targets[section.kind].file).arg(section.value));
+    announcement.sentence = QString::fromLatin1(targets[section.kind].sentence).arg(section.value);
+    if (withDuration) {
+        announcement.files.append(QStringLiteral("dauer-%1s").arg(section.seconds));
+        announcement.sentence += QLatin1Char(' ') + durationText(section.seconds);
+    }
     for (const QString &file : qAsConst(announcement.files)) {
         if (!recordings().contains(file)) {
             announcement.files.clear();
@@ -132,7 +136,7 @@ void Announcements::update() {
     const PlanState &plan = *m_live.plan();
     if (plan.finished() != m_finished) {
         m_finished = plan.finished();
-        if (m_finished)
+        if (m_finished && running)
             say(next(doneName));
         return;
     }
@@ -150,9 +154,11 @@ void Announcements::update() {
     if (half)
         m_half = 0;
 
-    if (entered)
-        say(last && m_index > 0 ? Announcement::of(section) + next(lastName) : Announcement::of(section));
-    else if (!last && section.seconds >= shortestWarned && before > warning && remaining <= warning &&
+    if (entered) {
+        // Older after a gap in the connection, the program runs on in it
+        const Announcement now = Announcement::of(section, section.seconds - remaining <= entering);
+        say(last && m_index > 0 ? now + next(lastName) : now);
+    } else if (!last && section.seconds >= shortestWarned && before > warning && remaining <= warning &&
              remaining >= warning - late)
         say(next(warningName));
     else if (halfIsNow)
@@ -175,6 +181,10 @@ Announcement Announcements::next(const QString &name) {
     settings.setValue(key, variant);
     const QString file = QStringLiteral("%1-%2").arg(name).arg(variant);
     return {{file}, recordings().value(file)};
+}
+
+bool Announcements::hasService() {
+    return QSettings().value(QZSettings::android_notification_v2, QZSettings::default_android_notification_v2).toBool();
 }
 
 void Announcements::playSample() {
