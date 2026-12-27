@@ -121,14 +121,14 @@ LiveView {
     }
     Connections {
         target: view.templateTraining
-        function onChanged() { Qt.callLater(view.draw) }
+        function onChanged() { Later.run(view, "draw") }
     }
-    onNowXChanged: Qt.callLater(draw)
-    onPowerRoomChanged: Qt.callLater(draw)
-    onStepRoomChanged: Qt.callLater(draw)
-    onTimeWindowChanged: Qt.callLater(draw) // it is first read in bindings that need what draw() sets
-    onWidthChanged: Qt.callLater(draw)
-    onHeightChanged: Qt.callLater(draw)
+    onNowXChanged: Later.run(view, "draw")
+    onPowerRoomChanged: Later.run(view, "draw")
+    onStepRoomChanged: Later.run(view, "draw")
+    onTimeWindowChanged: Later.run(view, "draw") // it is first read in bindings that need what draw() sets
+    onWidthChanged: Later.run(view, "draw")
+    onHeightChanged: Later.run(view, "draw")
 
     // ---- Picture
     Rectangle {

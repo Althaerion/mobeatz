@@ -151,7 +151,7 @@ LiveView {
     }
     Connections {
         target: view.templateTraining
-        function onChanged() { Qt.callLater(view.draw) }
+        function onChanged() { Later.run(view, "draw") }
     }
 
     // ---- Picture
