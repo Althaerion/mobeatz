@@ -15,6 +15,14 @@ constexpr double silentAfter = 3;             // s
 constexpr int longestFrame = 1024;            // samples, the sound of the phone comes in pieces of so many
 constexpr int bands = 20;
 constexpr int bassBands = 4;
+constexpr double sameBeat = 0.03;    // octaves, two results less apart are the same
+constexpr double otherBeat = 0.05;   // octaves
+// How well a beat fits, see fit(): music with drums has 0.3 to 0.8, a break without them 0.15 to 0.4, speech and noise up
+// to 0.2 at the beat that fits them best, but less than 0.1 at the one of the music before them
+constexpr double noFit = 0.1, clearFit = 0.46;
+constexpr double stillFits = 0.15, fitsAgain = 0.2; // the second for one that got lost
+constexpr double anotherFits = 0.35;                 // for one instead of the last
+constexpr double remembered = 30; // s, for so long a beat that got lost comes back at once
 
 void fft(std::vector<std::complex<float>> &values) {
     const size_t count = values.size();
@@ -46,6 +54,12 @@ double at(const std::vector<double> &values, double position) {
         return 0;
     const double part = position - i;
     return values[i] * (1 - part) + values[i + 1] * part;
+}
+
+/** From one beat to another, -0.5 to 0.5. Counted twice or half as fast it is the same one. */
+double octavesBetween(double bpm, double other) {
+    const double octaves = std::log2(bpm / other);
+    return octaves - std::round(octaves);
 }
 
 /** The peaks above the mean around them, a little smoothed: a beat is never exactly on time. */
@@ -134,6 +148,7 @@ void BeatTracker::analyseFrame(const float *samples, double time) {
 
     if (first) {
         m_filled = 0;
+        m_sureAt = -1e9;
         m_found.clear();
         m_beat = MusicalBeat();
         std::fill(m_change.begin(), m_change.end(), 0);
@@ -183,6 +198,7 @@ void BeatTracker::advanceTo(long long cell) {
 
 void BeatTracker::findBeat() {
     if (m_last - m_heard > silentAfter) {
+        m_sureAt = -1e9;
         m_found.clear();
         m_beat = MusicalBeat();
         return;
@@ -191,66 +207,105 @@ void BeatTracker::findBeat() {
     std::vector<double> values = peaks(std::vector<double>(m_change.end() - m_filled, m_change.end()));
     const double mean = std::accumulate(values.begin(), values.end(), 0.0) / m_filled;
     for (int i = 0; i < m_filled; i++)
-        values[i] = (values[i] - mean) * std::min(1.0, 0.4 + 1.2 * i / m_filled); // the last seconds count more
+        values[i] = (values[i] - mean) * std::min(1.0, 0.3 + 1.4 * i / m_filled); // the last seconds count more
     const int longest = std::min(m_filled * 3 / 4, 60 * 4 * cellsPerSecond / int(slowest) + 2);
     std::vector<double> similar(longest);
     for (int lag = 0; lag < longest; lag++) {
         double sum = 0;
         for (int i = lag; i < m_filled; i++)
             sum += values[i] * values[i - lag];
-        similar[lag] = sum / (m_filled - lag);
+        similar[lag] = sum / std::max(m_filled - lag, cells * 2 / 5); // after few seconds much is similar by chance
     }
     if (similar[0] <= 0)
         return;
-    const auto periodic = [&](double bpm) {
+    // The sound comes again after a half, one, two, four and eight beats, that is how bars are made. A figure of three or
+    // six sixteenths comes again as well, and without drums louder than the beat, but not with the bar
+    const auto fit = [&](double bpm) {
+        if (bpm < slowest * 0.98 || bpm > fastest * 1.02)
+            return 0.0;
         const double period = 60.0 * cellsPerSecond / bpm;
-        double sum = 0, count = 0;
-        for (int i = 1; i <= 8 && i * period < longest - 1; i++, count++)
-            sum += at(similar, i * period);
-        return count > 0 ? sum / count / similar[0] : 0;
-    };
-    const auto score = [&](double bpm) {
-        const double octaves = std::log2(bpm / 120);
-        double value = periodic(bpm) * std::exp(-0.5 * octaves * octaves / 1.5);
-        if (std::abs(bpm / m_beat.bpm - 1) < 0.02) // a slower or faster count of the same music is no news
-            value *= 1.2;
-        return value;
-    };
-    double best = 0, highest = 0;
-    for (double bpm = slowest; bpm <= fastest; bpm *= 1.002) {
-        const double value = score(bpm);
-        if (value > highest) {
-            highest = value;
-            best = bpm;
+        constexpr double half = 0.7, bar = 1.5;
+        double sum = half * at(similar, period / 2), weights = half;
+        for (int beats = 1; beats <= 8 && beats * period < longest - 1; beats *= 2) {
+            const double weight = beats == 4 ? bar : 1;
+            sum += weight * at(similar, beats * period);
+            weights += weight;
         }
+        // Between two beats something may be missing, but nothing speaks against them. Else it is another beat
+        return (sum / weights + std::min(0.0, at(similar, period / 2))) / similar[0];
+    };
+    const auto fitInAnyCount = [&](double bpm) { return std::max(fit(bpm), std::max(fit(bpm / 2), fit(bpm * 2))); };
+    const auto best = [](double from, double to, const auto &value) {
+        double result = from, highest = value(from);
+        for (double bpm = from; bpm <= to; bpm *= 1.001) {
+            const double one = value(bpm);
+            if (one > highest) {
+                highest = one;
+                result = bpm;
+            }
+        }
+        return result;
+    };
+    const double found = best(slowest, fastest, [&](double bpm) {
+        const double octaves = std::log2(bpm / 120);
+        return fit(bpm) * std::exp(-0.5 * octaves * octaves / 1.5);
+    });
+
+    // Once it is sure it keeps the beat and how it is counted, as long as that still fits. Another one has to fit better,
+    // and for some time unless it fits a lot better: a break may sound like another beat
+    double bpm = found;
+    bool holds = false, doubtful = false;
+    if (m_last - m_sureAt < remembered) {
+        const double before = best(m_sureBpm * 0.99, m_sureBpm * 1.01, fit), fits = fitInAnyCount(before);
+        const bool other = std::abs(octavesBetween(found, before)) > otherBeat;
+        const bool again = other && m_others > 0 && std::abs(octavesBetween(found, m_found.back())) <= otherBeat;
+        m_others = again ? m_others + 1 : other ? 1 : 0;
+        const double enough = m_beat.confidence >= sure ? stillFits : fitsAgain, better = fit(found);
+        const bool stays = fits > enough && (!other || fits >= better || (fits > 0.8 * better && m_others < 3));
+        if (!other || stays)
+            bpm = before;
+        holds = stays;
+        doubtful = other && !stays && fits > 0.03 && better < anotherFits; // the song before may still be there
     }
-    if (best <= 0)
-        best = std::numeric_limits<double>::quiet_NaN();
-    // Another beat that fits nearly as well makes the result doubtful, unless it is the half or double one
-    double rival = 0;
-    for (double bpm = slowest; bpm <= fastest; bpm *= 1.01) {
-        const double octaves = std::log2(bpm / best);
-        if (std::abs(octaves - std::round(octaves)) > 0.08)
-            rival = std::max(rival, score(bpm));
-    }
-    m_found.push_back(best);
+
+    m_found.push_back(found);
     if (m_found.size() > 8)
         m_found.erase(m_found.begin());
     int agreeing = 0;
-    double sum = 0;
-    for (const double found : m_found) {
-        if (std::abs(found / best - 1) < 0.02) {
+    double sum = 0; // octaves
+    for (const double one : m_found) {
+        const double octaves = octavesBetween(one, bpm);
+        if (std::abs(octaves) < sameBeat) {
             agreeing++;
-            sum += found;
+            sum += octaves;
         }
     }
-    const double strength = std::min(1.0, std::max(0.0, periodic(best) / 0.4)) * std::min(1.0, 4 * (1 - rival / highest));
-    m_beat.confidence = agreeing > 0 ? strength * agreeing / 8 : 0;
-    m_beat.bpm = agreeing > 0 ? sum / agreeing : best;
-    m_beat.time = agreeing > 0 ? findTime(60 / m_beat.bpm) : m_beat.bpm;
+    // Another beat that fits nearly as well makes the result doubtful
+    double rival = 0;
+    for (double other = slowest; other <= fastest; other *= 1.01)
+        if (std::abs(octavesBetween(other, bpm)) > 0.08)
+            rival = std::max(rival, fit(other));
+    const double fits = fitInAnyCount(bpm);
+    MusicalBeat beat;
+    if (fits > 0) {
+        beat.confidence = std::min(1.0, std::max(0.0, (fits - noFit) / (clearFit - noFit))) *
+                          std::min(1.0, std::max(0.0, 4 * (1 - rival / fits))) * agreeing / 8;
+        beat.bpm = agreeing > 0 ? bpm * std::exp2(sum / agreeing) : bpm;
+        beat.time = findTime(60 / beat.bpm);
+    }
+    if (holds)
+        beat.confidence = std::max(beat.confidence, sure);
+    else if (doubtful)
+        beat.confidence /= 2;
+    m_beat = beat;
+    if (beat.confidence >= sure) {
+        m_sureBpm = beat.bpm;
+        m_sureAt = m_last;
+    }
 }
 
-/** The bass says which of the beats is meant and not the one in between. */
+/** The bass says which of the beats is meant and not the one in between. What it said before counts, a bass between the
+    beats does not make it jump. */
 double BeatTracker::findTime(double period) const {
     std::vector<double> values(cells);
     const std::vector<double> all = peaks(m_change), bass = peaks(m_bass);
@@ -258,11 +313,16 @@ double BeatTracker::findTime(double period) const {
         values[i] = all[i] + 2 * bass[i];
     const double step = period * cellsPerSecond;
     const int beats = std::min(int(m_filled / step), int(5 / period));
+    // Where the beats of the last result go on
+    const bool known = m_beat.confidence >= sure;
+    const double expected = known ? m_cell - 0.5 - m_beat.time * cellsPerSecond : 0;
     double best = 0, highest = -1;
     for (double shift = 0; shift < step; shift += 0.5) {
         double sum = 0;
         for (int i = 0; i < beats; i++)
             sum += at(values, std::max(0.0, cells - 2 - shift - i * step));
+        if (known && std::abs(std::remainder(shift - expected, step)) < 0.1 * step)
+            sum *= 1.3;
         if (sum > highest) {
             highest = sum;
             best = shift;

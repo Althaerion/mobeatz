@@ -10,6 +10,12 @@
 class TestMusic {
   public:
     enum Style { FourOnTheFloor, Rock, Ballad, Hardstyle };
+    /** A bar: how loud each of its sixteenths is, 0 to 9. Null for silence. */
+    struct Bar {
+        const char *kick, *snare, *hat, *openHat, *bass, *melody;
+        float chords; ///< that sound on, 0 to 1
+        float volume = 0.3f;
+    };
     static constexpr int rate = 44100;
     static constexpr double pi = 3.14159265358979323846;
 
@@ -75,6 +81,35 @@ class TestMusic {
         samples.resize(from + size_t(seconds * rate));
         while (!beats.empty() && beats.back() >= this->seconds())
             beats.pop_back();
+        return *this;
+    }
+    /** Adds the same bar some times at the end, with a chord for each and a melody that changes. */
+    TestMusic &bars(int count, double bpm, const Bar &bar) {
+        const double begin = seconds(), step = 60 / bpm / 4;
+        samples.resize(size_t(std::lround((begin + count * 16 * step) * rate)));
+        for (int i = 0; i < count * 16; i++) {
+            const double time = begin + i * step;
+            const auto volume = [&](const char *part) { return part ? (part[i % 16] - '0') / 9.0f * bar.volume : 0; };
+            if (i % 4 == 0)
+                beats.push_back(time);
+            static const double roots[] = {220, 174.6, 261.6, 196}, scale[] = {1, 1.19, 1.335, 1.5, 1.78};
+            const double root = roots[i / 16 % 4];
+            if (volume(bar.kick) > 0)
+                kick(time, volume(bar.kick));
+            if (volume(bar.snare) > 0)
+                snare(time, volume(bar.snare) * 0.8f);
+            if (volume(bar.hat) > 0)
+                hat(time, volume(bar.hat) * 0.5f);
+            if (volume(bar.openHat) > 0)
+                burst(time, 0.2, volume(bar.openHat) * 0.6f, 14, false);
+            if (volume(bar.bass) > 0)
+                tone(time, step * 1.6, root / 4, volume(bar.bass) * 0.5f);
+            if (volume(bar.melody) > 0)
+                tone(time, step * 1.8, root * 2 * scale[m_random() % 5], volume(bar.melody) * 0.35f);
+            for (const double interval : {1.0, 1.26, 1.5})
+                if (i % 16 == 0 && bar.chords > 0)
+                    swell(time, step * 16, root * interval, bar.volume * bar.chords * 0.2f);
+        }
         return *this;
     }
     TestMusic &silence(double seconds) {
