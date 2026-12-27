@@ -168,6 +168,30 @@ TEST_F(MobeatzRawReplayTest, MeasuresTheSameInRealTimeAndFaster) {
     EXPECT_LT(play(20), length / 2);
 }
 
+TEST_F(MobeatzRawReplayTest, TheTimeBeforeTheStartCountsNeitherInTheTrainingNorInItsRecording) {
+    QMap<QString, double> training;
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        device.setPaused(true);
+        ride(device, 45, 90);
+        settings.qsettings.setValue(QZSettings::watt_gain, 0.5); // counts from the first second of the training
+        device.clearStats(); // Start
+        device.setPaused(false);
+        ride(device, 60, 140);
+        training = measurements(&device);
+    }
+    EXPECT_NEAR(60, training["elapsed"], 1);
+    EXPECT_NEAR(60 * 7.6 / 3600, training["distance"], 0.01);
+
+    EXPECT_FALSE(recorded(1).isValid());
+    settings.qsettings.remove(QZSettings::watt_gain);
+    RawReplay replay(recorded(), RawReplay::RecordedSettings);
+    replay.runToEnd();
+    expectSame(training, replay.device());
+}
+
 TEST_F(MobeatzRawReplayTest, RecordsEveryTrainingOfAConnectionInAFileOfItsOwn) {
     QMap<QString, double> first, second;
     {

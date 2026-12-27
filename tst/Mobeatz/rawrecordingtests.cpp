@@ -1,4 +1,5 @@
 #include "Tools/testsettings.h"
+#include "bikeaccess.h"
 #include "driveraccess.h"
 #include "driverdatetime.h"
 #include "qzsettings.h"
@@ -86,6 +87,50 @@ TEST_F(MobeatzRawRecordingTest, KeepsTimeCharacteristicAndBytesOfEveryPacket) {
     EXPECT_EQ(packet, packets.at(0).data);
     EXPECT_EQ(1703, packets.at(1).ms);
     EXPECT_EQ(packet.left(9), packets.at(1).data);
+}
+
+// homeform pauses a driver as soon as it is made, the person presses Start some seconds after the first values
+TEST_F(MobeatzRawRecordingTest, StartingTheTrainingAfterConnectingMakesNoSecondRecording) {
+    const auto connectAndTrain = [&](auto &device, const auto &feed) {
+        wait(80);
+        device.setPaused(true);
+        for (int second = 0; second < 8; ++second) {
+            wait(1000);
+            feed();
+        }
+        device.clearStats();
+        device.setPaused(false);
+        for (int second = 0; second < 5; ++second) {
+            wait(1000);
+            feed();
+        }
+    };
+    {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("MX-AS 1"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        connectAndTrain(device, [&] { TreadmillHeartRateTestAccess::feed(device, packet); });
+    }
+    wait(60000);
+    {
+        npecablebike device(false, false);
+        connectAs(device, QStringLiteral("BIKE 1"));
+        connectAndTrain(device, [&] {
+            MobeatzBikeAccess::feed(device, QBluetoothUuid((quint16)0x2A63), QByteArray::fromHex("00 00 64 00"));
+        });
+    }
+
+    QStringList recordings;
+    for (int i = 0; i < files().size(); ++i)
+        recordings << QStringLiteral("%1 from %2 ms: %3 packets")
+                          .arg(read(i).header[QStringLiteral("driver")].toString())
+                          .arg(QDateTime::fromString(read(i).header[QStringLiteral("start")].toString(), Qt::ISODateWithMs)
+                                   .toMSecsSinceEpoch() - startTime)
+                          .arg(events(read(i), RawEvent::Packet).size());
+    EXPECT_EQ("ypooelliptical from 0 ms: 13 packets, npecablebike from 73080 ms: 13 packets",
+              recordings.join(QStringLiteral(", ")).toStdString());
+    EXPECT_EQ(1, events(read(0), RawEvent::TrainingStarted).size());
+    EXPECT_EQ(1, events(read(1), RawEvent::TrainingStarted).size());
 }
 
 TEST_F(MobeatzRawRecordingTest, LosesOnlyTheLastSecondsInACrash) {
