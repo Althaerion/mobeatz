@@ -618,7 +618,9 @@ void npecablebike::deviceDiscovered(const QBluetoothDeviceInfo &device) {
                device.address().toString() + ')');
     {
         bluetoothDevice = device;
-        if(bluetoothDevice.name().toUpper().startsWith("BIKE ")) {
+        // Mobeatz: TrainerDriver takes this driver for bikes with any other name too, an ICG bike has its level there
+        const QString name = bluetoothDevice.name().toUpper();
+        if(!name.startsWith(">CABLE") && !name.startsWith("MD")) {
             qDebug() << "BIKE workaround enabled";
             BIKE_DEVICE = true;
         }

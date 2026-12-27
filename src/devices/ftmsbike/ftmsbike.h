@@ -167,6 +167,10 @@ class ftmsbike : public bike {
     QByteArray pendingSimulationGearReplay(bool ftmsConnected, bool replayAllowed, bool nativeGears);
     QByteArray simulationFrameWithGears(const QByteArray &frame);
     void processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue);
+    // Mobeatz
+    friend class RawReplay; // feeds a recording
+    friend class MobeatzBikeAccess;
+    void updateMetrics();
 
     struct WriteRequest {
         QByteArray data;
