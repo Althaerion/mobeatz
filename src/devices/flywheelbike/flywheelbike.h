@@ -27,7 +27,7 @@
 #include <QString>
 
 #include "devices/bike.h"
-#include "icgbike.h"
+#include "mobeatz/icgbike.h"
 
 #ifdef Q_OS_IOS
 #include "ios/lockscreen.h"

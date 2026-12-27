@@ -29,7 +29,7 @@
 
 #include "wheelcircumference.h"
 #include "devices/bike.h"
-#include "icgbike.h"
+#include "mobeatz/icgbike.h"
 #include "inclinationresistancetable.h"
 
 #ifdef Q_OS_IOS
