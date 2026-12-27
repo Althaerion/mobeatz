@@ -113,16 +113,17 @@ TEST_F(MobeatzResistanceBarViewTest, EveryViewHasOnlyPauseMoreAndTheBar) {
 TEST_F(MobeatzResistanceBarViewTest, ItsPartsStandApart) {
     train();
     settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/powerHold"), true);
     settings.qsettings.sync();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return app->resistanceBar()->modes().size() == 2; }, 2000));
-    for (const char *mode : {"hand", "pulse"}) {
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->resistanceBar()->modes().size() == 3; }, 2000));
+    for (const char *mode : {"hand", "power", "pulse"}) {
         app->resistanceBar()->choose(mode);
         for (const QSize &size : {landscape, portrait}) {
             Shell shell(*app, size);
             QTest::qWait(50);
             shell["resistanceStatus"]->setProperty("text", "Der Trainer steht auf Stufe 12, das ist über der Höchststufe.");
-            QVector<const char *> parts{"resistanceMode_hand", "resistanceMode_pulse", "resistanceLevel", "resistanceStatus", "resistanceButton"};
-            if (qstrcmp(mode, "pulse") == 0)
+            QVector<const char *> parts{"resistanceMode_hand", "resistanceMode_power", "resistanceMode_pulse", "resistanceLevel", "resistanceStatus", "resistanceButton"};
+            if (qstrcmp(mode, "hand") != 0)
                 parts << "resistanceTarget";
             EXPECT_FALSE(shell["resistanceStatus"]->property("truncated").toBool()) << mode << " " << size.width();
             for (int i = 0; i < parts.size(); i++) {
@@ -137,6 +138,48 @@ TEST_F(MobeatzResistanceBarViewTest, ItsPartsStandApart) {
     }
 }
 
+TEST_F(MobeatzResistanceBarViewTest, WattHaltenIsChosenStartedAndStoppedByTouch) {
+    train();
+    PowerControl *power = app->live()->powerControl();
+    for (const QSize &size : {landscape, portrait}) {
+        settings.qsettings.setValue(QStringLiteral("mobeatz/functions/powerHold"), true);
+        settings.qsettings.sync();
+        ASSERT_TRUE(QTest::qWaitFor([&] { return app->resistanceBar()->modes().size() == 2; }, 2000));
+        power->setTarget(100);
+        power->setMaximumLevel(20);
+        Shell shell(*app, size);
+        shell.click("resistanceMode_power");
+        EXPECT_EQ("100", shell.text("resistanceTargetValue").toStdString());
+        shell.click("resistanceTargetMore");
+        EXPECT_EQ(105, power->target());
+        EXPECT_EQ("Start", shell.text("resistanceButton").toStdString());
+        shell.click("resistanceButton");
+        ASSERT_TRUE(shown(shell, "powerControlPage"));
+        shell.click("powerTargetMore");
+        shell.click("powerMaximumLevelLess");
+        EXPECT_EQ(110, power->target());
+        EXPECT_EQ(19, power->maximumLevel());
+        ASSERT_TRUE(QTest::qWaitFor([&] { return power->refusal().isEmpty(); }, 3000)) << qPrintable(power->refusal());
+        shell.click("powerControlSwitch");
+        EXPECT_FALSE(shown(shell, "powerControlPage"));
+        EXPECT_EQ(PowerControl::Active, power->state());
+        EXPECT_EQ("Stopp", shell.text("resistanceButton").toStdString());
+        shell.click("resistanceLevelLess");
+        EXPECT_EQ(PowerControl::Paused, power->state());
+        EXPECT_EQ("Weiter", shell.text("resistanceButton").toStdString());
+        ASSERT_TRUE(QTest::qWaitFor([&] { return power->refusal().isEmpty(); }, 3000)) << qPrintable(power->refusal());
+        shell.click("resistanceButton");
+        EXPECT_EQ(PowerControl::Active, power->state());
+        shell.click("resistanceButton");
+        EXPECT_EQ(PowerControl::Off, power->state());
+
+        settings.qsettings.setValue(QStringLiteral("mobeatz/functions/powerHold"), false);
+        settings.qsettings.sync();
+        EXPECT_TRUE(QTest::qWaitFor([&] { return !shell["resistanceMode_power"]; }, 2000)) << "switched off, nothing of it is to be seen";
+        EXPECT_FALSE(shown(shell, "resistanceTarget"));
+    }
+}
+
 TEST_F(MobeatzResistanceBarViewTest, IsPictured) {
     train();
     const QUrl shell(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml"));
@@ -146,8 +189,17 @@ TEST_F(MobeatzResistanceBarViewTest, IsPictured) {
     page[QStringLiteral("resistanceOpen")] = true;
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("leiste-seite"), page));
     settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/powerHold"), true);
     settings.qsettings.sync();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return app->resistanceBar()->modes().size() == 2; }, 2000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->resistanceBar()->modes().size() == 3; }, 2000));
+    app->resistanceBar()->choose(QStringLiteral("power"));
+    app->live()->powerControl()->start();
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("leiste-watt"), properties));
+    app->resistanceBar()->step(1);
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("leiste-watt-pausiert"), properties));
+    page = properties;
+    page[QStringLiteral("powerControlOpen")] = true;
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("leiste-watt-seite"), page));
     app->resistanceBar()->choose(QStringLiteral("pulse"));
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("leiste-puls"), properties));
     app->live()->pulseControl()->start();

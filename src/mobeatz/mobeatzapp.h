@@ -129,7 +129,7 @@ class MobeatzApp : public QObject {
 
     bluetooth *m_manager;
     LiveState m_live;
-    ResistanceBar m_resistanceBar{ResistanceControl::instance(), {m_live.pulseControl()}};
+    ResistanceBar m_resistanceBar{ResistanceControl::instance(), {m_live.powerControl(), m_live.pulseControl()}};
     ConnectionGap m_gap{this};
     DeviceSelection m_devices;
     EvaluationState m_evaluation;

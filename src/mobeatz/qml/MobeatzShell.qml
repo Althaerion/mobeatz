@@ -23,6 +23,8 @@ Item {
     readonly property bool inTraining: running || (live !== null && live.seconds > 0 && !ended) // or in a pause of it
     readonly property QtObject pulseControl: live ? live.pulseControl : null
     property bool pulseControlOpen: false // its page
+    readonly property QtObject powerControl: live ? live.powerControl : null
+    property bool powerControlOpen: false
     property bool resistanceOpen: false // the page of the bar beside the views
     property bool targetTimeOpen: false // the choice of the Zielzeit
     property bool ftpOpen: false // the question for the FTP
@@ -146,9 +148,9 @@ Item {
             app.functions.voiceReplacementSeen()
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || reminderOpen || targetTimeCard.active || ftpCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || resistancePage.active || trainingsLayer.canGoBack
+    readonly property bool canGoBack: classic || reminderOpen || targetTimeCard.active || ftpCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || powerControlPage.active || resistancePage.active || trainingsLayer.canGoBack
     // A bright view reaches below the status bar, everything else is dark there
-    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active && !resistancePage.active && !targetTimeCard.active && !ftpCard.active
+    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active && !powerControlPage.active && !resistancePage.active && !targetTimeCard.active && !ftpCard.active
                                       && !trainingsLayer.canGoBack && frameLoader.item !== null && Style.luminance(frameLoader.item.topColor) > 0.18
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
@@ -164,6 +166,8 @@ Item {
             ftpOpen = false
         else if (pulseControlPage.active)
             pulseControlOpen = false
+        else if (powerControlPage.active)
+            powerControlOpen = false
         else if (resistancePage.active)
             resistanceOpen = false
         else if (trainingsLayer.canGoBack)
@@ -252,7 +256,8 @@ Item {
             readonly property real roomBottom: visible && !wide ? height : 0
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
-            onSettingsRequested: control.mode === "pulse" ? shell.pulseControlOpen = true : shell.resistanceOpen = true
+            onSettingsRequested: control.mode === "pulse" ? shell.pulseControlOpen = true
+                                 : control.mode === "power" ? shell.powerControlOpen = true : shell.resistanceOpen = true
         }
 
         GapNotice {
@@ -448,6 +453,20 @@ Item {
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
             onCloseRequested: shell.pulseControlOpen = false
+        }
+    }
+
+    Loader {
+        id: powerControlPage
+        anchors.fill: parent
+        readonly property bool possible: resistanceBar.visible && shell.powerControl.offered
+        onPossibleChanged: if (!possible) shell.powerControlOpen = false
+        active: shell.powerControlOpen && possible
+        sourceComponent: PowerControlPage {
+            control: shell.powerControl
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onCloseRequested: shell.powerControlOpen = false
         }
     }
 

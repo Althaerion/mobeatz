@@ -9,7 +9,8 @@
 
 /**
  * The one place that lets commands of the app for the resistance through to the trainer. Without the permission of the
- * person nothing goes out. One owner at a time has it: a plan, the control by the pulse and the hand exclude each other.
+ * person nothing goes out. One owner at a time has it: a plan, the controls by the pulse and by the power and the hand
+ * exclude each other.
  * Nobody goes above the highest level of the person.
  *
  * It also watches the reported level after every command. When the person changes the level at the trainer, nothing
@@ -35,7 +36,7 @@ class ResistanceControl : public QObject {
 
   public:
     /** Who may set the resistance. */
-    enum Owner { Nobody, Plan, HeartRate, Hand };
+    enum Owner { Nobody, Plan, HeartRate, Hand, Power };
     Q_ENUM(Owner)
     enum State {
         Idle,       ///< Nothing commanded since the permission or the connection

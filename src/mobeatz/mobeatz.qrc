@@ -63,6 +63,7 @@
         <file>qml/PlansPage.qml</file>
         <file>qml/PlanStepper.qml</file>
         <file>qml/PosterView.qml</file>
+        <file>qml/PowerControlPage.qml</file>
         <file>qml/PulseControlPage.qml</file>
         <file>qml/PulseGlow.qml</file>
         <file>qml/PulsePowerChart.qml</file>

@@ -63,7 +63,7 @@ QString PulseEvent::text() const {
     case Disconnected:
         return QStringLiteral("Pausiert: Verbindung zum Trainer verloren");
     case Replaced:
-        return QStringLiteral("Beendet: Die Vorgabe stellt den Widerstand");
+        return QStringLiteral("Beendet: Die Vorgabe oder „Watt halten“ stellt den Widerstand");
     case SwitchedOff:
         return QStringLiteral("Beendet: Funktion abgeschaltet");
     case Unknown:
