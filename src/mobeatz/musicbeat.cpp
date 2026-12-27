@@ -41,6 +41,7 @@ MusicBeat::MusicBeat(QObject *parent)
     m_beatTimer.setSingleShot(true);
     m_beatTimer.setTimerType(Qt::PreciseTimer);
     connect(&m_beatTimer, &QTimer::timeout, this, [this] {
+        m_nextBeat = qMin(m_nextBeat, m_clock()); // the timer may be a little early: this beat is said
         emit beat();
         planBeat();
     });

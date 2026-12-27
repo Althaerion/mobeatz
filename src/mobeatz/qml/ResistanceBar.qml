@@ -13,7 +13,9 @@ Rectangle {
     property real insetTop: 0
     property real insetRight: 0
     property real insetBottom: 0
+    property string gap // what happens in a long Verbindungslücke, then the button leads to the devices
     signal settingsRequested()
+    signal devicesRequested()
 
     readonly property bool regulation: control !== null && control.unit !== ""
 
@@ -54,14 +56,13 @@ Rectangle {
                 minimumPixelSize: 14
                 height: 26
                 verticalAlignment: Text.AlignVCenter
-                font { family: Style.numberFont; pixelSize: 22 }
+                font { family: Style.numberFont; pixelSize: 20 }
             }
-            Text {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
+            Text { // the round buttons leave more room here
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: stepper.unit
                 color: Style.dimText
-                font { family: Style.textFont; pixelSize: 13 }
+                font { family: Style.textFont; pixelSize: 12 }
             }
         }
         FrameButton {
@@ -116,11 +117,11 @@ Rectangle {
     Stepper {
         id: target
         objectName: "resistanceTarget"
-        visible: bar.regulation
+        visible: bar.regulation && bar.gap === ""
         x: bar.wide ? modes.x : bar.width - bar.insetRight - 12 - width
         y: bar.wide ? level.y + level.height + 10 : 58
         value: bar.control ? bar.control.target : ""
-        unit: bar.control ? bar.control.unit : ""
+        unit: bar.control ? "Ziel " + bar.control.unit : ""
         label: "Ziel"
         repeats: true
         onStepped: bar.control.changeTarget(direction)
@@ -133,7 +134,7 @@ Rectangle {
         width: bar.wide ? 140 : (target.visible ? target.x - 12 : bar.width - bar.insetRight - 12) - x
         height: bar.wide ? button.y - 8 - y : 48
         verticalAlignment: bar.wide ? Text.AlignTop : Text.AlignVCenter
-        text: bar.control ? bar.control.status : ""
+        text: bar.gap !== "" ? "Keine Verbindung. " + bar.gap : bar.control ? bar.control.status : ""
         color: bar.control && bar.control.warning ? Style.accent : Style.text
         wrapMode: Text.WordWrap
         elide: Text.ElideRight
@@ -148,13 +149,13 @@ Rectangle {
         y: bar.wide ? bar.height - Math.max(12, bar.insetBottom) - height : 6
         width: bar.wide ? 140 : 88
         height: 48
-        text: bar.control ? bar.control.action : ""
-        Accessible.name: bar.regulation || text === "Weiter" ? text : "Höchststufe einstellen, jetzt " + text
-        enabled: bar.control !== null && bar.control.canAct
+        text: bar.gap !== "" ? "Geräte" : bar.control ? bar.control.action : ""
+        Accessible.name: bar.gap !== "" ? "Gerät wählen" : bar.regulation || text === "Weiter" ? text : "Höchststufe einstellen, jetzt " + text
+        enabled: bar.gap !== "" || (bar.control !== null && bar.control.canAct)
         opacity: enabled ? 1 : 0.4
-        readonly property bool strong: text === "Weiter" || text === "Stopp"
+        readonly property bool strong: text === "Weiter" || text === "Stopp" || bar.gap !== ""
         fill: strong ? Style.accent : Style.card
         ink: strong ? Style.ink : Style.text
-        onClicked: if (!bar.control.act()) bar.settingsRequested()
+        onClicked: bar.gap !== "" ? bar.devicesRequested() : !bar.control.act() ? bar.settingsRequested() : undefined
     }
 }

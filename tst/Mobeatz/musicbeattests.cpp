@@ -433,6 +433,18 @@ TEST_F(MobeatzMusicBeatTest, KnowsWhereTheMusicIsBetweenTwoBeats) {
     EXPECT_NEAR(60, music->bpm(), 0.5);
 }
 
+TEST_F(MobeatzMusicBeatTest, SaysABeatOnceWhenTheTimerIsALittleEarly) {
+    int beats = 0;
+    QObject::connect(music, &MusicBeat::beat, [&beats] { beats++; });
+    for (int i = 0; i < 5; i++) {
+        now += 0.5;
+        music->tap();
+    }
+    now += 0.4997; // the timer comes 0.3 ms before the beat
+    QTest::qWait(800);
+    EXPECT_EQ(1, beats);
+}
+
 TEST_F(MobeatzMusicBeatTest, SaysEachBeat) {
     music->setClock(&MusicBeat::clock);
     QVector<double> beats;

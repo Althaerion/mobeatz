@@ -15,7 +15,7 @@ class bluetoothdevice;
 /** Follows the running Standardtest, notes it with the stored training and compares the stored ones. */
 class StandardTests : public QObject {
     Q_OBJECT
-    /** The highest level to choose, the one of the trainer if the app can set it. */
+    /** The highest level to choose, the highest the app may set if it can set any. */
     Q_PROPERTY(int highestLevel READ highestLevel NOTIFY changed)
     /** A training has begun and is not stored yet: a test in it would not start fresh. */
     Q_PROPERTY(bool trainingBegun READ trainingBegun NOTIFY changed)

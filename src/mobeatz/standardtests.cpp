@@ -61,7 +61,7 @@ void StandardTests::update(const LiveState &live, bluetoothdevice *device, qint6
     const qint64 passed = now - m_now;
     m_now = now;
     m_device = device;
-    const int highest = ResistanceControl::controllable(device) ? qBound(1, int(device->maxResistance()), 100) : 100;
+    const int highest = ResistanceControl::controllable(device) ? qBound(1, int(device->maxResistance()), ResistanceControl::maximumLevel()) : 100;
     const bool fresh = live.seconds() < m_seconds;
     const bool begun = live.seconds() > 0 && (m_trainingBegun || fresh || m_seconds == 0);
     if (fresh && (!m_lost || !m_storedId.isEmpty())) {

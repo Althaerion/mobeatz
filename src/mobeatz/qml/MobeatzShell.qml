@@ -256,14 +256,17 @@ Item {
             readonly property real roomBottom: visible && !wide ? height : 0
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            gap: gapNotice.lost ? gapNotice.explanation : ""
+            onDevicesRequested: shell.devicesOpen = true
             onSettingsRequested: control.mode === "pulse" ? shell.pulseControlOpen = true
                                  : control.mode === "power" ? shell.powerControlOpen = true : shell.resistanceOpen = true
         }
 
         GapNotice {
+            id: gapNotice
             app: shell.app
-            visible: shown && frameLoader.active && !shell.choosing && !shell.menuOpen
-            anchors { bottom: frameLoader.bottom; bottomMargin: (resistanceBar.roomBottom > 0 ? 0 : shell.insetBottom) + 12
+            visible: lost && !resistanceBar.visible && frameLoader.active && !shell.choosing && !shell.menuOpen
+            anchors { bottom: frameLoader.bottom; bottomMargin: shell.insetBottom + 12
                       horizontalCenter: frameLoader.horizontalCenter }
             width: Math.min(frameLoader.width - 32, 480)
             onDevicesRequested: shell.devicesOpen = true
