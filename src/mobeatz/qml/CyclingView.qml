@@ -61,10 +61,11 @@ LiveView {
                 readonly property int to: view.cycling && view.cycling.ftp > 0 && zone < 5 ? view.cycling.from(zone + 1) - 1 : 0
                 readonly property string name: view.cycling ? view.cycling.name(zone) : ""
                 width: (strip.width - 4 * strip.spacing) / 5
-                height: strip.height - (isNow ? 0 : 12)
+                property real shorter: isNow ? 0 : 12
+                Behavior on shorter { enabled: view.animated; NumberAnimation { duration: 200 } }
+                height: strip.height - shorter
                 radius: 14
                 color: view.colors[index]
-                Behavior on height { enabled: view.animated; NumberAnimation { duration: 200 } }
 
                 Accessible.role: Accessible.Button
                 Accessible.name: name + (zone === 1 ? ", bis " + to : zone === 5 ? ", ab " + from : ", " + from + " bis " + to) + " Watt"
@@ -125,9 +126,9 @@ LiveView {
         font.pixelSize: 16
         property real spot: view.zone > 0 ? view.zone - 1 + view.cycling.place : 0 // 0 to 5 over all colors
         Behavior on spot { enabled: view.animated; NumberAnimation { duration: 300 } }
-        readonly property int left: Math.min(4, Math.floor(spot)) // colors left of it
+        readonly property int passed: Math.min(4, Math.floor(spot)) // colors left of it
         readonly property real panelWidth: (strip.width - 4 * strip.spacing) / 5
-        x: strip.x + left * (panelWidth + strip.spacing) + 8 + (panelWidth - 16) * (spot - left) - width / 2
+        x: strip.x + passed * (panelWidth + strip.spacing) + 8 + (panelWidth - 16) * (spot - passed) - width / 2
         y: strip.y + strip.height
         height: 18
         Accessible.ignored: true
