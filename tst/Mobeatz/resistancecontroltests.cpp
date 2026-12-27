@@ -15,6 +15,8 @@ class ReportingTrainer : public StaticTrainer {
   public:
     explicit ReportingTrainer(double level) : StaticTrainer(100, 120, 60, level) {}
     void report(double level) { Resistance.setValue(level); }
+    bool takesLevels = true;
+    bool canSetResistance() override { return takesLevels; }
     void changeResistance(resistance_t level) override {
         asked.append(level);
         elliptical::changeResistance(level);
@@ -387,6 +389,113 @@ TEST_F(MobeatzResistanceControlTest, TakesALevelBackBeforeTheTrainerHasReportedI
     EXPECT_EQ(QList<int>{6}, trainer.asked);
     EXPECT_EQ(Control::Following, control.state());
     EXPECT_EQ(0, interventions.count());
+}
+
+// ---- The app says the level, the person sets it (Halbautomatik)
+
+/** The regulation by the power has the permission, the trainer is on level 6 and takes none. */
+class MobeatzGuidanceTest : public MobeatzResistanceControlTest {
+  protected:
+    void begin() {
+        trainer.takesLevels = false;
+        report(6, 1);
+        control.allow(Control::Power);
+        ASSERT_TRUE(control.request(Control::Power, 6));
+    }
+};
+
+TEST_F(MobeatzGuidanceTest, ATrainerThatTakesNoLevelsGetsNoneButTheyAreWanted) {
+    EXPECT_FALSE(control.guides());
+    begin();
+    EXPECT_TRUE(control.guides());
+    EXPECT_TRUE(control.guiding());
+    EXPECT_TRUE(control.request(Control::Power, 9));
+    EXPECT_EQ(9, control.wanted());
+    EXPECT_EQ(6, control.level()) << "it is still there";
+    report(6, 60); // the person takes a while
+    EXPECT_EQ(Control::Following, control.state());
+    EXPECT_EQ(9, control.wanted());
+    control.allow(Control::Nobody);
+    EXPECT_FALSE(control.guiding());
+    EXPECT_EQ(0, control.wanted());
+    EXPECT_TRUE(trainer.asked.isEmpty());
+}
+
+TEST_F(MobeatzGuidanceTest, LevelsOnTheWayAreNoInterventionAndDoNotCountYet) {
+    begin();
+    control.request(Control::Power, 14);
+    for (const int level : {7, 8, 11, 13}) {
+        report(level, 3);
+        EXPECT_EQ(Control::Waiting, control.state()) << level;
+        EXPECT_EQ(6, control.level()) << level;
+        EXPECT_EQ(14, control.wanted()) << level;
+    }
+    report(14, 1);
+    EXPECT_EQ(Control::Following, control.state()) << "at once";
+    EXPECT_EQ(14, control.level());
+    EXPECT_EQ(0, interventions.count());
+}
+
+TEST_F(MobeatzGuidanceTest, AnotherLevelThanTheWantedOneIsTakenOver) {
+    begin();
+    control.request(Control::Power, 9);
+    report(8, 6);
+    EXPECT_EQ(Control::Following, control.state());
+    EXPECT_EQ(8, control.level());
+    EXPECT_EQ(9, control.wanted()) << "perhaps on its way";
+    report(12, 6);
+    EXPECT_EQ(12, control.level());
+    EXPECT_EQ(12, control.wanted()) << "farther than wanted: the regulation thinks again";
+    control.request(Control::Power, 10);
+    report(13, 6);
+    EXPECT_EQ(13, control.wanted()) << "the other way";
+    EXPECT_EQ(Control::Power, control.owner());
+    EXPECT_EQ(0, interventions.count());
+    EXPECT_TRUE(trainer.asked.isEmpty());
+}
+
+TEST_F(MobeatzGuidanceTest, NothingAboveTheHighestLevelIsWanted) {
+    control.setMaximumLevel(12);
+    begin();
+    control.request(Control::Power, 20);
+    EXPECT_EQ(12, control.wanted());
+    EXPECT_EQ(12, control.highest());
+}
+
+TEST_F(MobeatzGuidanceTest, OnlyRegulationsGuide) {
+    begin();
+    for (const Control::Owner owner : {Control::Plan, Control::Hand}) {
+        control.allow(owner);
+        EXPECT_FALSE(control.guiding());
+        EXPECT_FALSE(control.request(owner, 9));
+    }
+    EXPECT_FALSE(control.setByHand(9));
+}
+
+TEST_F(MobeatzGuidanceTest, ATrainerThatTakesLevelsGetsThemUnlessThePersonWantsToHearThem) {
+    control.setGuides(true);
+    control.allow(Control::HeartRate);
+    control.request(Control::HeartRate, 9);
+    report(6, 30);
+    EXPECT_TRUE(trainer.asked.isEmpty());
+    EXPECT_EQ(9, control.wanted());
+    control.setGuides(false);
+    EXPECT_TRUE(control.guiding()) << "from the next start on";
+    control.allow(Control::Nobody);
+    control.allow(Control::HeartRate);
+    EXPECT_FALSE(control.guiding());
+    control.request(Control::HeartRate, 9);
+    EXPECT_EQ(QList<int>{9}, trainer.asked);
+    EXPECT_EQ(0, control.wanted());
+}
+
+TEST_F(MobeatzGuidanceTest, ALostConnectionEndsIt) {
+    begin();
+    trainer.online = false;
+    report(6, 1);
+    EXPECT_FALSE(control.guiding());
+    EXPECT_EQ(Control::Power, control.interrupted());
+    EXPECT_FALSE(control.regulable());
 }
 
 } // namespace
