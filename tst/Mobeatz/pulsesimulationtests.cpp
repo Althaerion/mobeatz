@@ -208,6 +208,8 @@ TEST_P(MobeatzPulseCadenceTest, FindsThePowerAgainAfterTheCadenceHasChanged) {
         Ride one{name.constData(), 0, 0, i == 0 ? QVector<double>{60, 85} : music, seconds[i]};
         one.perRpm = GetParam();
         const Result r = train(one, false);
+        EXPECT_LE(r.most, 10);
+        EXPECT_LE(r.over5, 150);
         EXPECT_LE(r.turns, 7);
     }
 }

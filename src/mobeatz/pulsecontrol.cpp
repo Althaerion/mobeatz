@@ -436,8 +436,10 @@ QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) c
     const bool slower = m_powerControl->steadyCadence() < m_tooMuchCadence - otherCadence;
     order.tooMuch = sinceLowered < againTooHigh && !slower ? m_tooMuch * nearlyTooMuch : qInf();
     order.mayRaise = mayChange && (!m_lastRaised || waited >= 2 * interval() * 1000) && now - m_heartAt <= recent &&
-                     qIsFinite(slope) && qMax(heart, farther) <= goal && sinceLowered >= raiseAfterLowering && m_fasterSince < 0;
+                     qIsFinite(slope) && qMax(heart, farther) <= goal && sinceLowered >= raiseAfterLowering;
     if (order.mayRaise && tooLow && farther < goal - tolerance && (!m_stepped || now - m_steppedAt >= delay() * effectTime))
-        order.step = 1;
+        order.step = 1; // the pulse itself says so
+    else if (m_fasterSince >= 0)
+        order.mayRaise = false; // the power it held may be too much now
     return status;
 }
