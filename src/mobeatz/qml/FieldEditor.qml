@@ -29,12 +29,13 @@ Item {
 
     function key(host) { return keyOf(host.viewId, host.landscape) }
     function keyOf(viewId, landscape) { return viewId + (landscape ? "/landscape" : "/portrait") }
+    function read(key) { return store.value(key, ViewOrder.factory[key.slice(key.lastIndexOf("/") + 1)]) }
 
     // ---- Two more fields below the view (ExtraFields), stored next to the assignments. Off until the user wants them
     readonly property bool hostExtended: host !== null && host.extended
     function extended(viewId, landscape) {
         revision
-        return String(store.value(keyOf(viewId, landscape) + "_extra", false)) === "true"
+        return String(read(keyOf(viewId, landscape) + "_extra")) === "true"
     }
     function toggleExtra() {
         selected = null // it may be one of them
@@ -46,7 +47,7 @@ Item {
     readonly property bool hostEffect: host === null || effect(host.viewId)
     function effect(viewId) {
         revision
-        return String(store.value(viewId + "/effect", true)) === "true"
+        return String(read(viewId + "/effect")) === "true"
     }
     function toggleEffect() {
         store.setValue(host.viewId + "/effect", !hostEffect)
@@ -56,7 +57,7 @@ Item {
     function assignments(host) {
         revision
         try {
-            var stored = JSON.parse(store.value(key(host), "{}"))
+            var stored = JSON.parse(read(key(host)))
             return stored !== null && typeof stored === "object" ? stored : {}
         } catch (error) {
             return {}

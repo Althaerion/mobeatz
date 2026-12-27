@@ -63,7 +63,7 @@ LiveView {
     }
     Connections {
         target: view.templateTraining
-        function onChanged() { Qt.callLater(view.gather) }
+        function onChanged() { Later.run(view, "gather") }
     }
     Connections {
         target: view.live
@@ -101,11 +101,11 @@ LiveView {
     function xOf(place, second) { return width / 2 + widthOf(place) * (second / timeScale - 0.5) }
     function yOf(place, watts) { return baseOf(place) - Math.max(0, watts) / powerScale * amplitude * sizeOf(place) }
 
-    onTimeScaleChanged: Qt.callLater(draw)
-    onPowerScaleChanged: Qt.callLater(draw)
-    onAmplitudeChanged: Qt.callLater(draw)
-    onWidthChanged: Qt.callLater(draw)
-    onAreaBottomChanged: Qt.callLater(draw)
+    onTimeScaleChanged: Later.run(view, "draw")
+    onPowerScaleChanged: Later.run(view, "draw")
+    onAmplitudeChanged: Later.run(view, "draw")
+    onWidthChanged: Later.run(view, "draw")
+    onAreaBottomChanged: Later.run(view, "draw")
 
     // ---- Today: one list of closed shapes per zone. Without a power there is a gap
     property bool moving: false // a new second, not a new size of the view
