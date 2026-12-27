@@ -274,7 +274,7 @@ LiveView {
     readonly property real fieldsY: controlsRoom - 30 + 108
     readonly property real rowHeight: Math.max(62, Math.min(74, height * 0.078)) // so that the digits stay at 36
     readonly property real rowRoom: width - controlsWidth - 12 - marginLeft - 5 * 14
-    readonly property real timeWidth: Math.max(rowRoom / 6, inPlan ? 116 : 0) // with a plan room for its targets
+    readonly property real timeWidth: Math.max(rowRoom / 6, inPlan ? 114 : 0) // with a plan room for its targets
     readonly property real sixth: (rowRoom - timeWidth) / 5
     Repeater {
         model: ["heart", "power", "cadence", "resistance", "efficiency"]

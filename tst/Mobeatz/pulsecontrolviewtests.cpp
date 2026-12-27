@@ -216,13 +216,22 @@ TEST_F(MobeatzPulseControlViewTest, IsPictured) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
         settings.qsettings.sync();
         EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aktiv-") + QLatin1String(view), properties));
-        switchExtraFields(settings.qsettings, true);
-        EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-zusatzfelder-") + QLatin1String(view), properties));
-        switchExtraFields(settings.qsettings, false);
     }
     trainer->pressResistance(3);
     ASSERT_TRUE(QTest::qWaitFor([&] { return control.state() == PulseControl::Paused; }, 6000));
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-eingriff"), properties));
+}
+
+TEST_F(MobeatzPulseControlViewTest, IsPicturedWithTheExtraFields) {
+    train(true);
+    switchExtraFields(settings.qsettings, true);
+    ASSERT_TRUE(app->live()->pulseControl()->start());
+    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map"}) {
+        settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
+        settings.qsettings.sync();
+        EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml")), QStringLiteral("pulsregelung-zusatzfelder-") + QLatin1String(view),
+                                      {{QStringLiteral("app"), QVariant::fromValue(app.data())}}));
+    }
 }
 
 } // namespace
