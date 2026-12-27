@@ -119,7 +119,7 @@ MobeatzPage {
                     color: Style.text
                 }
                 Row {
-                    height: 48 // also without the two: nothing moves away below a tapping finger
+                    width: parent.width; height: 48 // also without the two: nothing moves away below a tapping finger
                     spacing: 8
                     Choice {
                         objectName: "slowButton"
