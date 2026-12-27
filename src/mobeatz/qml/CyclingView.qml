@@ -241,7 +241,7 @@ LiveView {
         y: view.landscape ? view.bodyTop + view.bodyHeight / 2 + 4 : block.y + block.height + 14
         width: view.landscape ? view.width - view.marginRight - view.pulseColumn - view.reach - view.gap - x : (view.innerWidth - view.gap) / 2
         size: view.fieldSize
-        labelSize: 17
+        labelSize: view.suggestionText !== "" && metricId === "resistance" ? 22 : 17 // to be read while riding
     }
 
     // ---- The pulse
