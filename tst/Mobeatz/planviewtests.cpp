@@ -67,7 +67,7 @@ TEST_F(MobeatzPlanViewTest, KeepsThePanelApartFromTheOtherParts) {
             EXPECT_FALSE(panel.intersects(box(name))) << name << " of " << size.width();
         EXPECT_FALSE(box("controls").intersects(box("sun"))) << size.width();
         EXPECT_FALSE(box("controls").intersects(box("fieldMain"))) << size.width();
-        EXPECT_FALSE(box("skipButton").intersects(box("evaluationButton"))) << size.width();
+        EXPECT_FALSE(box("skipButton").intersects(box("pauseButton"))) << size.width();
     }
 }
 
@@ -84,6 +84,7 @@ TEST_F(MobeatzPlanViewTest, EveryOtherViewShowsTheRemainingTimeAndTheTargets) {
             QTest::qWait(50);
             EXPECT_EQ(QStringLiteral("0:20"), page.text("fieldTime")) << id;
             EXPECT_EQ(QStringLiteral("Stufe 14, dann Stufe 7"), textOf(page["fieldTime"], "label")) << id;
+            EXPECT_FALSE(findItem(page["fieldTime"], QStringLiteral("label"))->property("truncated").toBool()) << id << " " << size.width();
             EXPECT_TRUE(page["skipButton"]->isVisible());
             const auto box = [&](const char *name) {
                 QQuickItem *item = page[name];

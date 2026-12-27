@@ -114,11 +114,13 @@ TEST_F(MobeatzViewOrderTest, AFingerFromTheEdgeOfTheScreenDoesNotWipe) {
 
 TEST_F(MobeatzViewOrderTest, TheTimeAxisButtonOnlyShowsWhereThereIsOne) {
     Page page("LiveFrame.qml", properties(), landscape);
-    EXPECT_TRUE(page["timeWindowButton"]->isVisible());
+    page.click("moreButton");
+    EXPECT_TRUE(page["timeWindow300"]->isVisible());
+    page.click("timeWindow300");
     wipe(page, QPoint(800, 200), QPoint(100, 200));
-    EXPECT_FALSE(page["timeWindowButton"]->isVisible());
-    EXPECT_GE(page["devicesButton"]->width(), 130); // the name of the trainer still has room
-    EXPECT_TRUE(page["pauseButton"]->isVisible());
+    page.click("moreButton");
+    EXPECT_FALSE(page["timeWindow300"]->isVisible());
+    EXPECT_TRUE(page["devicesButton"]->isVisible());
 }
 
 TEST_F(MobeatzViewOrderTest, SortsTheViewsAndRemembersIt) {

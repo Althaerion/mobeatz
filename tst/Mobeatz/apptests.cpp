@@ -289,8 +289,10 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
 
     // Pages over a view too, also as the second press
     app.startSimulation();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && shown("evaluationButton"); }, 10000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && shown("moreButton"); }, 10000));
     evaluate("backToExitTimer.restart()");
+    click("moreButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown("evaluationButton"); }, 1000));
     click("evaluationButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return shown("evaluationPage"); }, 1000));
     window->close();
