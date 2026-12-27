@@ -26,6 +26,7 @@ Item {
     property color extraDimInk: extraInk
     property string extraFamily: Style.numberFont
     property bool extraOutside: false // the second one ends at the right edge
+    property var extraBoxes: [] // two colors: every one stands in a box
     // Room of the buttons of the frame in the top right corner, measured from the edges of the view
     readonly property real controlsWidth: frame ? frame.controlsWidth : 0
     readonly property real upperControlsWidth: frame ? frame.upperControlsWidth : 0 // landscape: down to 48 below marginTop

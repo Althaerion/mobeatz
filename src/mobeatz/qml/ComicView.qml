@@ -24,8 +24,9 @@ LiveView {
     Behavior on burst { enabled: view.animated; ColorAnimation { duration: 800 } }
 
     topColor: paper
-    extraGround: "#ffffff"
+    extraGround: paper
     extraInk: ink
+    extraBoxes: ["#7be07b", "#ffb03b"] // not used by the boxes above
     extraFamily: Style.posterFont
 
     // ---- Longer spikes from zone 4 on, in zone 5 the more the farther the pulse is above its limit

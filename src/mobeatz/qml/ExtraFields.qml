@@ -11,19 +11,31 @@ Rectangle {
     property real insetBottom: 0
     readonly property real fieldSize: landscape ? 38 : 44
     readonly property real gap: 24
+    readonly property var boxes: view ? view.extraBoxes : []
+    readonly property real above: boxes.length > 0 ? 8 : 4
     readonly property real fieldWidth: view ? (width - view.marginLeft - view.marginRight - gap) / 2 : 0
 
-    height: 4 + fieldSize + 20 + Math.max(12, insetBottom) // the name below the digits needs 20
+    height: above + fieldSize + 20 + Math.max(12, insetBottom) // the name below the digits needs 20
     color: view ? view.extraGround : Style.ground
 
+    Repeater {
+        model: extra.boxes
+        Rectangle {
+            objectName: "extraBox" + (index + 1)
+            x: extra.view.marginLeft - 6 + index * (width + 12); y: 2
+            width: extra.fieldWidth + 12; height: extra.above + extra.fieldSize + 24
+            color: modelData
+            border { width: 4; color: extra.view.extraInk }
+        }
+    }
     Repeater {
         model: ["distance", "calories"]
         MetricField {
             objectName: "extraField" + (index + 1)
             host: extra.view; name: "extra" + (index + 1); standard: modelData
-            x: (extra.view ? extra.view.marginLeft : 0) + index * (extra.fieldWidth + extra.gap)
-            y: 4
-            width: extra.fieldWidth
+            x: (extra.view ? extra.view.marginLeft : 0) + index * (extra.fieldWidth + extra.gap) + (extra.boxes.length > 0 ? 6 : 0)
+            y: extra.above
+            width: extra.fieldWidth - (extra.boxes.length > 0 ? 12 : 0)
             size: extra.fieldSize
             labelSize: 15
             alignment: index === 1 && extra.view && extra.view.extraOutside ? Text.AlignRight : Text.AlignLeft

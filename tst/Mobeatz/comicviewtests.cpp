@@ -171,9 +171,38 @@ TEST_F(MobeatzComicViewTest, NothingReachesIntoTheFieldsBelow) {
         QTest::qWait(100);
         const QImage image = page.window.grabWindow();
         const double ratio = double(image.width()) / size.width();
-        const int row = qRound((boxOf(page["extraGround"]).top() + 2) * ratio);
+        const int row = qRound((boxOf(page["extraGround"]).top() + 1) * ratio);
         for (int x = 0; x < image.width(); x++)
-            ASSERT_EQ(QColor(Qt::white), image.pixelColor(x, row)) << x << " of " << size.width();
+            ASSERT_EQ(QColor("#ff4257"), image.pixelColor(x, row)) << x << " of " << size.width();
+    }
+}
+
+// Boxes like those above them, every one in a color of its own, on the paper of the zone
+TEST_F(MobeatzComicViewTest, TheTwoMoreFieldsStandInColoredBoxes) {
+    switchExtraFields(settings.qsettings, true);
+    for (const double heart : {125.0, 150.0}) {
+        ride(heart);
+        for (const QSize &size : {landscape, portrait}) {
+            Page page("LiveFrame.qml", properties(true), size);
+            QTest::qWait(100);
+            const QImage image = page.window.grabWindow();
+            const double ratio = double(image.width()) / size.width();
+            const auto color = [&](const QPointF &at) { return image.pixelColor((at * ratio).toPoint()).name(); };
+            const QRectF ground = boxOf(page["extraGround"]);
+            EXPECT_EQ(page["comicView"]->property("topColor").value<QColor>().name(), color(ground.bottomLeft() + QPointF(3, -3))) << size.width();
+            QStringList boxes;
+            for (const char *name : {"extraBox1", "extraBox2"}) {
+                ASSERT_TRUE(shown(page, name));
+                const QRectF box = boxOf(page[name]);
+                EXPECT_TRUE(ground.contains(box)) << name;
+                boxes << color(box.topRight() + QPointF(-10, 10));
+                EXPECT_GT(QColor(boxes.last()).hsvSaturation(), 80) << name << " is colored, not " << qPrintable(boxes.last());
+                EXPECT_EQ("#111111", color(QPointF(box.left() + 1, box.center().y())).toStdString()) << "its line";
+            }
+            EXPECT_NE(boxes.at(0), boxes.at(1));
+            EXPECT_TRUE(boxOf(page["extraBox1"]).contains(boxOf(page["extraField1"]))) << size.width();
+            EXPECT_TRUE(boxOf(page["extraBox2"]).contains(boxOf(page["extraField2"]))) << size.width();
+        }
     }
 }
 
