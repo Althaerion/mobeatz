@@ -1,7 +1,9 @@
 #include "livemetric.h"
 
 #include "devices/elliptical.h"
+#include "driverdatetime.h"
 #include "livestate.h"
+#include "traininghandover.h"
 
 #include <QDateTime>
 #include <QLocale>
@@ -15,7 +17,7 @@ constexpr int duration = LiveMetricDefinition::duration;
 
 /** A value that is only true while the trainer sends. */
 double now(bluetoothdevice &device, metric value) {
-    return device.connected() && value.updateSequence() > 0 ? value.value() : qQNaN();
+    return !TrainingHandover::valuesMissing(device) && value.updateSequence() > 0 ? value.value() : qQNaN();
 }
 
 /** A sum or a mean, stays true when the connection breaks. */
@@ -29,7 +31,7 @@ double heart(bluetoothdevice &device) {
     // Not tied to the connection of the trainer, the pulse may come from a belt. Belt, trainer and ANT+ report
     // every second, a silent source is noticed by the time.
     metric value = device.currentHeart();
-    const bool recent = value.lastChanged().secsTo(QDateTime::currentDateTimeUtc()) <= 10;
+    const bool recent = value.lastChanged().secsTo(DriverDateTime::currentDateTimeUtc()) <= 10;
     return recent ? positive(value.value()) : qQNaN();
 }
 

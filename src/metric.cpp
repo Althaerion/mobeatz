@@ -325,7 +325,13 @@ void metric::operator=(double v) {
     setValue(v);
 }
 
-void metric::operator+=(double v) { setValue(m_value + v); }
+void metric::operator+=(double v) {
+    if (m_carriedOn && v != 0) { // Mobeatz: it covers the time without the trainer
+        m_carriedOn = false;
+        v = 0;
+    }
+    setValue(m_value + v);
+}
 
 double metric::min() { return m_min; }
 

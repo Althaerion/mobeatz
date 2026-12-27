@@ -13,8 +13,18 @@ class TrainingHandover {
     explicit TrainingHandover(const bluetoothdevice &from);
     /** Call it before the new driver has got its first packet. */
     void giveTo(bluetoothdevice &to) const;
-    /** The driver has taken over a training and got no speed yet: its 0 says nothing about the trainer. */
+    /** The clock of the training since from was read, in s. */
+    double secondsSince(bluetoothdevice &device) const { return device.elapsed.value() - metric(m_totals.at(0)).value(); }
+
+    /** The driver has taken over a training or lost its connection, and got nothing from the trainer since: its 0 says
+        nothing about the trainer. */
     static bool waitsForValues(bluetoothdevice &device);
+    /** Now there is nothing from the trainer, the values of the driver are old. The pulse may come from a belt. */
+    static bool valuesMissing(bluetoothdevice &device) { return !device.connected() || waitsForValues(device); }
+    /** The trainer was connected in this training, by this driver or one before it. */
+    static bool begun(const bluetoothdevice &device) { return !device._firstUpdate; }
+    /** See bluetoothdevice::countTimeWithoutConnection(), most drivers do not call it. */
+    static void countTime(bluetoothdevice &device) { device.countTimeWithoutConnection(); }
 
   private:
     /** The same metrics of two drivers. */
@@ -26,7 +36,10 @@ class TrainingHandover {
     metric m_heartZones[bluetoothdevice::maxhrzone];
     QVector<Evaluation::Change> m_modes;
     bluetoothdevice::QDateTime m_lastUpdate;
+    double m_withoutConnection;
     bool m_begun, m_paused;
+
+    static quint64 received(bluetoothdevice &device);
 };
 
 #endif // MOBEATZ_TRAININGHANDOVER_H

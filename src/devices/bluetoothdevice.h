@@ -866,6 +866,7 @@ class bluetoothdevice : public QObject {
 
     /** Mobeatz: a lost connection is part of the training. Its time goes on, nothing else is counted. */
     void countTimeWithoutConnection();
+    double secondsWithoutConnection = 0; // Mobeatz: of elapsed, nobody spent energy that was measured
 
     /**
      * @brief update_metrics Updates the metrics given the specified inputs.
