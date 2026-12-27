@@ -47,8 +47,8 @@ class PowerControl : public ResistanceMode {
     static constexpr qint64 lostTime = 30000;   ///< and after this it pauses
     static constexpr qint64 answerTime = 20000; ///< The trainer has to report the commanded level by then
     static constexpr int largestChange = 3;     ///< Levels, when it knows the trainer
-    /** Levels of a relief. 6 of 25 are most of what 30 rpm more need, and not yet a step into nothing. When that is not
-        enough, the next one follows as soon as the trainer shows the effect of the one before. */
+    /** Levels of a relief. In the simulation (55 to 85 rpm) 4 means up to 4 s more with too many watts, 8 is no better
+        than 6. When it is not enough, the next one follows as soon as the trainer shows the effect of the one before. */
     static constexpr int largestRelief = 6;
     /** As long as it does not know the trainer a relief is only guessed: too much is raised again within half a minute. */
     static constexpr int largestGuess = 3;
