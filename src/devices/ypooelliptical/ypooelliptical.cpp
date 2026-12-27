@@ -638,6 +638,12 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
                                  (uint16_t)((uint8_t)lastPacket.at(index))));
             emit debug(QStringLiteral("Current Average Watt: ") + QString::number(avgPower));
             index += 2;
+        } else if (Flags.avgPower && MX_AS) {
+            // Mobeatz: skipped only when it is there, else the heart rate would be read from the energy before it
+            const int after = (Flags.expEnergy ? 5 : 0) + Flags.heartRate + Flags.metabolicEq +
+                              (Flags.elapsedTime ? 2 : 0) + (Flags.remainingTime ? 2 : 0);
+            if (lastPacket.length() - index >= 2 + after)
+                index += 2;
         }
 
         if (Flags.expEnergy && ensurePacketBytes(5, "expEnergy")) {

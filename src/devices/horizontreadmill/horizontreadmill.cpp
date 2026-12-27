@@ -2546,6 +2546,8 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
             if (Flags.heartRate && !disable_hr_frommachinery && newValue.length() > index) {
                 // Heart is set at the end of the function, as for 0x2ACD
                 heart = ((double)(((uint8_t)newValue.at(index))));
+                if (heart == 0xFF) // Mobeatz: not available, as in ypooelliptical
+                    heart = 0;
                 // index += 1; // NOTE: clang-analyzer-deadcode.DeadStores
                 emit debug(QStringLiteral("Current Heart: ") + QString::number(heart));
             } else {

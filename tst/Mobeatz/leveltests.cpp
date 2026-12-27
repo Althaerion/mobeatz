@@ -71,6 +71,44 @@ TEST_F(MobeatzLevelTest, LeavesTheLevelsOfOtherTrainersAlone) {
     }
 }
 
+// Its hand sensors, for whoever trains without a belt. The pulse comes after both powers and the energy
+TEST_F(MobeatzLevelTest, ShowsThePulseThatTheTrainerMeasures) {
+    MatrixPackets::Second second;
+    second.heart = 141;
+    const QByteArray packet = MatrixPackets::crossTrainerData(second);
+    ypooelliptical matrix;
+    call(matrix, MatrixPackets::name);
+    Access::selectMatrix(matrix);
+    Access::feed(matrix, packet);
+    EXPECT_DOUBLE_EQ(141, matrix.currentHeart().value());
+
+    horizontreadmill treadmill(false, false);
+    call(treadmill, MatrixPackets::name);
+    HorizonTreadmillHeartRateTestAccess::feed(treadmill, packet);
+    EXPECT_DOUBLE_EQ(141, treadmill.currentHeart().value());
+
+    // Some trainers announce the average power and leave it out
+    ypooelliptical without;
+    call(without, QStringLiteral("MX-AS 1"));
+    Access::selectMatrix(without);
+    Access::feed(without, QByteArray(packet).remove(24, 2));
+    EXPECT_DOUBLE_EQ(141, without.currentHeart().value());
+
+    // No hand on it: no pulse, and nothing else that looks like one
+    for (const int none : {0, 255}) {
+        second.heart = none;
+        ypooelliptical crossTrainer;
+        call(crossTrainer, MatrixPackets::name);
+        Access::selectMatrix(crossTrainer);
+        Access::feed(crossTrainer, MatrixPackets::crossTrainerData(second));
+        EXPECT_DOUBLE_EQ(0, crossTrainer.currentHeart().value()) << none;
+        horizontreadmill asTreadmill(false, false);
+        call(asTreadmill, MatrixPackets::name);
+        HorizonTreadmillHeartRateTestAccess::feed(asTreadmill, MatrixPackets::crossTrainerData(second));
+        EXPECT_DOUBLE_EQ(0, asTreadmill.currentHeart().value()) << none;
+    }
+}
+
 // The app and the trainer, second by second. The trainer reports in tenths what it was told
 class MobeatzLevelControlTest : public MobeatzLevelTest {
   protected:
@@ -162,6 +200,12 @@ TEST_F(MobeatzLevelTest, ReplaysRealRecordings) {
         EXPECT_LE(level.max(), 25) << i;
         if (recording.header[QStringLiteral("driver")].toString() == QStringLiteral("ypooelliptical"))
             EXPECT_EQ(25, replay.device()->maxResistance()) << i;
+        int pulse = 0; // the highest, 0 and 255 are none
+        for (const RawEvent &event : recording.events) {
+            if (event.characteristic == QBluetoothUuid(quint16(0x2ACE)) && event.data.size() == 37 && uchar(event.data.at(31)) != 255)
+                pulse = qMax<int>(pulse, uchar(event.data.at(31)));
+        }
+        EXPECT_TRUE(replay.device()->currentHeart().max() == pulse) << i; // without the values, they are private
     }
 }
 
