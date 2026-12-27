@@ -76,6 +76,26 @@ TEST_F(MobeatzResistanceBarTest, TellsThatTheTrainerDoesNotAnswer) {
     EXPECT_EQ(6, bar.level());
 }
 
+TEST_F(MobeatzResistanceBarTest, TellsThatTheTrainerTakesNoLevelsAtAll) {
+    trainer.takesLevels = false; // found out after the connection
+    seconds(1);
+    const QString sentence = QStringLiteral("Dieser Trainer nimmt über Bluetooth keine Stufen an. Stell sie am Gerät.");
+    EXPECT_TRUE(bar.offered());
+    EXPECT_EQ(sentence, bar.status());
+    EXPECT_TRUE(bar.warning());
+    EXPECT_EQ(6, bar.level()) << "it still reports it";
+    EXPECT_FALSE(bar.canLower());
+    EXPECT_FALSE(bar.canRaise());
+    bar.step(1);
+    EXPECT_EQ(QList<int>{}, sent());
+    bar.choose("pulse");
+    EXPECT_EQ(sentence, control.refusal());
+    EXPECT_FALSE(control.start());
+    trainer.online = false;
+    seconds(1);
+    EXPECT_EQ("Keine Verbindung zum Trainer", bar.status());
+}
+
 TEST_F(MobeatzResistanceBarTest, ShowsTheRegulationWithTargetAndButton) {
     EXPECT_EQ(QStringList({"hand=Hand", "pulse=Puls"}), modes());
     bar.choose("pulse");

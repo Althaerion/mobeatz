@@ -34,6 +34,8 @@ class elliptical : public bluetoothdevice {
     double gears();
     virtual double minStepInclination() { return 0.5; }
     virtual resistance_t resistanceFromPowerRequest(uint16_t power);
+    /** Mobeatz: false once the trainer has turned out to offer nothing to set its level with. */
+    virtual bool canSetResistance() { return true; }
 
   public Q_SLOTS:
     virtual void changeSpeed(double speed);

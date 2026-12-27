@@ -14,6 +14,7 @@
 #include <QLowEnergyController>
 #include <QScopedPointer>
 #include <QTemporaryDir>
+#include <QSignalSpy>
 #include <gtest/gtest.h>
 #ifdef Q_OS_UNIX
 #include <csignal>
@@ -235,6 +236,23 @@ TEST_F(MobeatzRawRecordingTest, KeepsCommandsToTheEllipticalAsSent) {
     EXPECT_EQ(2000, commands.at(0).ms);
     EXPECT_EQ(controlPoint, commands.at(0).characteristic);
     EXPECT_EQ("04 78", commands.at(0).data.left(2).toHex(' '));
+}
+
+TEST_F(MobeatzRawRecordingTest, TheEllipticalKnowsWhetherItsTrainerTakesLevels) {
+    ControlPoint trainer;
+    ASSERT_TRUE(trainer.service);
+    for (const bool withControlPoint : {false, true}) {
+        ypooelliptical device;
+        connectAs(device, QStringLiteral("Trainer"));
+        TreadmillHeartRateTestAccess::selectMatrix(device);
+        EXPECT_TRUE(device.canSetResistance()) << "not known yet";
+        if (withControlPoint)
+            TreadmillHeartRateTestAccess::setControlPoint(device, trainer.service.data());
+        QSignalSpy ready(&device, &bluetoothdevice::connectedAndDiscovered);
+        TreadmillHeartRateTestAccess::servicesDiscovered(device);
+        EXPECT_EQ(withControlPoint, device.canSetResistance());
+        EXPECT_EQ(1, ready.count()) << "then the app connects the heart rate belt";
+    }
 }
 
 TEST_F(MobeatzRawRecordingTest, ShowsTheFallbackOfTheResistanceToOneByte) {

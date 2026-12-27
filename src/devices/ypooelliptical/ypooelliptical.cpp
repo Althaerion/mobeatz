@@ -1076,6 +1076,10 @@ void ypooelliptical::stateChanged(QLowEnergyService::ServiceState state) {
         }
     }
 
+    mxWithoutControlPoint = MX_AS && gattFTMSService == nullptr;
+    if (mxWithoutControlPoint)
+        emit debug(QStringLiteral("no FTMS Control Point, the resistance cannot be set"));
+
     // ******************************************* virtual bike init *************************************
     if (!firstStateChanged
 #ifdef Q_OS_IOS
@@ -1154,6 +1158,8 @@ void ypooelliptical::descriptorWritten(const QLowEnergyDescriptor &descriptor, c
         emit connectedAndDiscovered();
     } else if(gattFTMSService != nullptr) {
         initRequest = true;
+        emit connectedAndDiscovered();
+    } else if (mxWithoutControlPoint) { // else the heart rate belt would wait for ever
         emit connectedAndDiscovered();
     }
 }

@@ -82,6 +82,12 @@ class TreadmillHeartRateTestAccess {
         device.gattFTMSService = service;
         device.gattFTMSWriteCharControlPointId = service->characteristics().constFirst();
     }
+    // The services of the trainer are known, besides the one of setControlPoint() none with a control point.
+    static void servicesDiscovered(ypooelliptical &device) {
+        device.firstStateChanged = 1; // no virtual device
+        device.stateChanged(QLowEnergyService::ServiceDiscovered);
+        device.descriptorWritten(QLowEnergyDescriptor(), QByteArray());
+    }
 };
 
 #endif // MOBEATZ_DRIVERACCESS_H

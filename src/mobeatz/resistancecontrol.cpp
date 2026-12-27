@@ -21,7 +21,8 @@ ResistanceControl *ResistanceControl::instance() {
 }
 
 bool ResistanceControl::controllable(bluetoothdevice *device) {
-    return device && device->connected() && dynamic_cast<elliptical *>(device);
+    elliptical *trainer = dynamic_cast<elliptical *>(device);
+    return trainer && trainer->connected() && trainer->canSetResistance();
 }
 
 QString ResistanceControl::refusal() const {
@@ -30,6 +31,8 @@ QString ResistanceControl::refusal() const {
     if (m_device && m_device->deviceType() == TREADMILL)
         return QStringLiteral("Dieser Trainer läuft als Laufband und lässt sich so nicht steuern. Ist es ein "
                               "Crosstrainer? Dann wähle im Menü unter „Trainer“ die Geräteart „Crosstrainer“.");
+    if (m_connected && dynamic_cast<elliptical *>(m_device.data()))
+        return QStringLiteral("Dieser Trainer nimmt über Bluetooth keine Stufen an. Stell sie am Gerät.");
     return QStringLiteral("Dieser Trainer lässt sich nicht steuern.");
 }
 
@@ -173,6 +176,11 @@ void ResistanceControl::update(bluetoothdevice *device, qint64 now) {
         m_sentAt = -1;
         m_level = 0;
         m_state = Idle;
+        emit changed();
+    }
+    // The driver finds out a moment after the connection
+    if (const bool possible = controllable(); possible != m_controllable) {
+        m_controllable = possible;
         emit changed();
     }
     if (m_level == 0 || m_state == Intervened)

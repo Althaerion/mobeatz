@@ -111,6 +111,7 @@ class ResistanceControl : public QObject {
 
     QPointer<bluetoothdevice> m_device;
     bool m_connected = false;
+    bool m_controllable = false; // as last told
     bool m_lost = false; // interrupted by a lost connection
     Owner m_owner = Nobody, m_interrupted = Nobody;
     State m_state = Idle;

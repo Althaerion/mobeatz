@@ -74,6 +74,7 @@ class ResistanceBar : public QObject {
     QVector<ResistanceMode *> m_regulations;
     ResistanceMode *m_chosen = nullptr; // null for the hand
     bool m_offered = false;
+    bool m_connected = false;
     QVariantList m_shown, m_shownModes; // all of the above, when the signals were sent last
 };
 

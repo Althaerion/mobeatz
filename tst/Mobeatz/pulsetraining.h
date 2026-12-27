@@ -15,8 +15,10 @@ class PulseTrainer : public StaticTrainer {
     explicit PulseTrainer(double level = 6) : StaticTrainer(100, 100, 60, level) {}
     int delay = 1;     // seconds until it reports a commanded level
     bool obeys = true; // else it never does
+    bool takesLevels = true; // else the driver has found nothing to send them to
     QList<int> asked;
 
+    bool canSetResistance() override { return takesLevels; }
     void changeResistance(resistance_t level) override {
         elliptical::changeResistance(level);
         asked.append(level);

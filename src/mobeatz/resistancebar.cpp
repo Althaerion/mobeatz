@@ -1,5 +1,7 @@
 #include "resistancebar.h"
 
+#include "devices/elliptical.h"
+
 ResistanceBar::ResistanceBar(ResistanceControl *control, const QVector<ResistanceMode *> &regulations, QObject *parent)
     : QObject(parent), m_control(control), m_regulations(regulations) {
     connect(control, &ResistanceControl::changed, this, [this] {
@@ -41,7 +43,7 @@ QString ResistanceBar::unit() const { return current() ? current()->unit() : QSt
 
 QString ResistanceBar::status() const {
     if (!m_control->controllable())
-        return QStringLiteral("Keine Verbindung zum Trainer");
+        return m_connected ? m_control->refusal() : QStringLiteral("Keine Verbindung zum Trainer");
     const ResistanceMode *regulation = current();
     const bool active = regulation && regulation->state() == ResistanceMode::Active; // tells about the trainer itself
     if (!active && m_control->state() == ResistanceControl::NoAnswer)
@@ -133,8 +135,9 @@ bool ResistanceBar::act() {
 }
 
 void ResistanceBar::update(bluetoothdevice *device) {
-    if (device && device->connected())
-        m_offered = ResistanceControl::controllable(device);
+    m_connected = device && device->connected();
+    if (m_connected) // also when it takes no levels, then the bar tells so
+        m_offered = dynamic_cast<elliptical *>(device);
     refresh();
 }
 
