@@ -21,6 +21,7 @@ Item {
     signal templateClicked()
     signal comparisonClicked()
     signal devicesClicked()
+    signal pageRequested(string source) // a page of the menu, over the training
     signal musicBeatClicked()
     signal timeClicked() // a field with the time of the training
 
@@ -221,6 +222,8 @@ Item {
             onComparisonRequested: { frame.comparisonClicked(); frame.moreOpen = false }
             onEvaluationRequested: { evaluationPage.active = true; frame.moreOpen = false }
             onDevicesRequested: { frame.devicesClicked(); frame.moreOpen = false }
+            onPageRequested: { frame.pageRequested(source); frame.moreOpen = false }
+            onFieldsRequested: { frame.moreOpen = false; fieldEditor.show(pages.currentItem.view, null) }
             onMusicBeatRequested: { frame.musicBeatClicked(); frame.moreOpen = false }
         }
     }

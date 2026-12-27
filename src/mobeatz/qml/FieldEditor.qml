@@ -2,8 +2,8 @@ import QtQuick 2.15
 import Qt.labs.settings 1.0
 import "."
 
-// Configuration of the display fields, the same for all views. A long press on a MetricField opens it: the view
-// becomes smaller and a panel with "Fertig" appears beside it, so that nothing covers a field. A tap selects a
+// Configuration of a view, the same for all views: its display fields and its effect of the pulse. A long press on a
+// MetricField or "Mehr" opens it: the view becomes smaller and a panel with "Fertig" appears beside it, so that nothing covers a field. A tap selects a
 // field, a tap on a second one swaps both, the panel leads to the list of metrics
 Item {
     id: editor
@@ -42,6 +42,17 @@ Item {
         revision++
     }
 
+    // ---- The effect of the pulse (PulseGlow): one switch for each view and both orientations, on until the user says no
+    readonly property bool hostEffect: host === null || effect(host.viewId)
+    function effect(viewId) {
+        revision
+        return String(store.value(viewId + "/effect", true)) === "true"
+    }
+    function toggleEffect() {
+        store.setValue(host.viewId + "/effect", !hostEffect)
+        revision++
+    }
+
     function assignments(host) {
         revision
         try {
@@ -70,7 +81,10 @@ Item {
             tap(field)
             return
         }
-        host = field.host
+        show(field.host, field)
+    }
+    function show(view, field) { // field is null without one, as from "Mehr"
+        host = view
         selected = field
         active = true
         forceActiveFocus()
@@ -124,9 +138,9 @@ Item {
         Column {
             id: content
             x: 20
-            y: editor.landscape ? Math.max(20, editor.frame.insetTop) : 16
+            y: editor.landscape ? Math.max(8, editor.frame.insetTop) : 16
             width: panel.width - 40 - (editor.landscape ? editor.frame.insetRight : 0)
-            spacing: 12
+            spacing: editor.landscape ? 8 : 12 // landscape is low for all buttons
             Text {
                 objectName: "panelTitle"
                 width: parent.width; height: 28
@@ -138,18 +152,20 @@ Item {
                 font { family: Style.numberFont; pixelSize: 22 }
             }
             Text {
-                width: parent.width; height: editor.landscape ? 84 : 44 // the same for both texts
+                width: parent.width; height: editor.landscape ? 66 : 44 // the same for both texts
                 text: editor.selected ? "Tippe auf ein zweites Feld, um beide zu tauschen, oder wähle einen Messwert."
                                       : "Tippe auf ein Feld, um es zu ändern."
                 color: Style.dimText
                 wrapMode: Text.WordWrap
+                fontSizeMode: Text.Fit
+                minimumPixelSize: 12
                 font { family: Style.textFont; pixelSize: 17 }
             }
             Grid {
                 id: actions
                 width: parent.width
                 columns: editor.landscape ? 1 : 2
-                spacing: 8
+                spacing: editor.landscape ? 6 : 8
                 readonly property real buttonWidth: (width - (columns - 1) * spacing) / columns
                 FrameButton {
                     objectName: "pickButton"
@@ -177,6 +193,13 @@ Item {
                     text: editor.hostExtended ? "Zwei Felder weniger" : "Zwei Felder mehr"
                     fill: Style.card
                     onClicked: editor.toggleExtra()
+                }
+                FrameButton {
+                    objectName: "effectButton"
+                    width: actions.buttonWidth
+                    text: editor.hostEffect ? "Puls-Effekt: an" : "Puls-Effekt: aus"
+                    fill: Style.card
+                    onClicked: editor.toggleEffect()
                 }
                 FrameButton {
                     objectName: "doneButton"
