@@ -26,6 +26,7 @@ class PulseTrainer : public StaticTrainer {
     resistance_t maxResistance() override { return 30; }
     void press(double level) { Resistance.setValue(level); }
     void setCadence(double cadence) { Cadence.setValue(cadence); }
+    void setWatts(double watts) { m_watt.setValue(watts); }
     void second() {
         clock++;
         while (!coming.isEmpty() && coming.first().first <= clock)
