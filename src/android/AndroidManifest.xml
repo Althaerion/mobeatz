@@ -188,7 +188,8 @@
 <uses-permission android:name="android.permission.WAKE_LOCK"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
-<!-- Mobeatz: Musiktakt, asked for only when the person starts the microphone -->
+<!-- Mobeatz: Musiktakt, asked for only when the person starts the microphone or the sound of the phone.
+     The latter needs MODIFY_AUDIO_SETTINGS too, see below -->
 <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
 <uses-feature android:name="android.hardware.microphone" android:required="false"/>

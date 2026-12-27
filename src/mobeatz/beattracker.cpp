@@ -12,6 +12,7 @@ constexpr double lookEvery = 0.5;             // s
 constexpr double longestGap = 0.12;           // s, a change over a longer one says nothing about the beat
 constexpr double silence = 0.0003;            // effective value of a frame, -70 dB. Quiet music at a phone is louder
 constexpr double silentAfter = 3;             // s
+constexpr int longestFrame = 1024;            // samples, the sound of the phone comes in pieces of so many
 constexpr int bands = 20;
 constexpr int bassBands = 4;
 
@@ -67,7 +68,7 @@ void BeatTracker::setRate(double rate) {
     clear();
     m_rate = rate;
     m_size = 256;
-    while (m_size * 1.5 < 0.023 * rate)
+    while (m_size < longestFrame && m_size * 1.5 < 0.023 * rate)
         m_size *= 2;
     m_window.resize(m_size);
     for (int i = 0; i < m_size; i++)

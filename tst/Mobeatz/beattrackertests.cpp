@@ -170,6 +170,37 @@ TEST(MobeatzBeatTrackerTest, TheVolumeDoesNotMatter) {
     }
 }
 
+// Android gives 1024 samples whatever the rate is, and some USB headphones want 96000 a second
+TEST(MobeatzBeatTrackerTest, FindsItInPiecesOfAFastOutput) {
+    TestMusic music;
+    music.play(TestMusic::Rock, 120, 9);
+    Listener listener;
+    for (double time = 0; time < music.seconds() - 0.03; time += 0.04) {
+        std::vector<float> piece(1024);
+        for (int i = 0; i < 1024; i++)
+            piece[i] = music.samples[size_t(time * TestMusic::rate) + i / 2];
+        listener.tracker.add(piece.data(), 1024, 2 * TestMusic::rate, clockOffset + time);
+    }
+    EXPECT_TRUE(listener.sureOf(120)) << listener.tracker.beat().bpm << " " << listener.tracker.beat().confidence;
+}
+
+// The volume of a loudspeaker is already in the sound of the phone, and 8 bit leave little of quiet music
+TEST(MobeatzBeatTrackerTest, FindsItInShortPiecesOfQuietMusic) {
+    for (const double volume : {0.1, 0.05, 0.03, 0.02}) {
+        TestMusic music;
+        music.play(TestMusic::Rock, 120, 13, float(volume));
+        Listener listener;
+        for (double time = 0; time < music.seconds() - 0.03; time += 0.04) {
+            std::vector<float> piece(1024);
+            for (int i = 0; i < 1024; i++)
+                piece[i] = std::round(music.samples[size_t(time * TestMusic::rate) + i] * 128) / 128;
+            listener.tracker.add(piece.data(), 1024, TestMusic::rate, clockOffset + time);
+        }
+        std::printf("volume %.2f: confidence %.2f\n", volume, listener.tracker.beat().confidence);
+        EXPECT_TRUE(listener.sureOf(120)) << volume << ": " << listener.tracker.beat().bpm;
+    }
+}
+
 // The sound of the phone comes like this: 1024 samples of 8 bit, at most 20 times a second and never quite on time
 TEST(MobeatzBeatTrackerTest, FindsItInShortPiecesWithGaps) {
     double worst = 0;

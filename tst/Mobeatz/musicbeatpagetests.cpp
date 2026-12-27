@@ -10,14 +10,16 @@
 
 namespace {
 
-/** A microphone that hears the same music again and again, as fast as it is asked. */
+/** An input that hears the same music again and again, as fast as it is asked. */
 struct Loudspeaker : SoundInput {
     QString trouble;
+    QString why;
     State now = Off;
     std::vector<float> music = TestMusic().play(TestMusic::Rock, 104, 12).samples;
     double heard = MusicBeat::clock() - 30; // since then, so that the test does not have to wait
     QString obstacle() const override { return trouble; }
-    void start(bool) override { now = On; }
+    void start(bool) override { now = why.isEmpty() ? On : Failed; }
+    QString problem() const override { return why; }
     void stop() override { now = Off; }
     State state() override { return now; }
     QVector<SoundPiece> read() override {
@@ -39,6 +41,7 @@ class MobeatzMusicBeatPageTest : public testing::Test {
     QScopedPointer<bluetooth> manager;
     QScopedPointer<MobeatzApp> app;
     Loudspeaker *microphone = new Loudspeaker;
+    Loudspeaker *phoneSound = new Loudspeaker;
 
     void open(bool on) {
         settings.qsettings.clear();
@@ -51,6 +54,7 @@ class MobeatzMusicBeatPageTest : public testing::Test {
         manager->homeformLoaded = true;
         app.reset(new MobeatzApp(manager.data()));
         app->live()->musicBeat()->setMicrophone(microphone);
+        app->live()->musicBeat()->setPhoneSound(phoneSound);
     }
     static bool shown(const Shell &shell, const char *name) { return shell[name] && shell[name]->isVisible(); }
     static void tap(Shell &shell, double bpm) {
@@ -131,6 +135,55 @@ TEST_F(MobeatzMusicBeatPageTest, WithAHeadsetItSaysWhyThereIsOnlyTapping) {
     EXPECT_TRUE(shown(shell, "tapPad"));
 }
 
+TEST_F(MobeatzMusicBeatPageTest, HearsWhatThePhonePlaysInAHeadset) {
+    open(true);
+    microphone->trouble = QStringLiteral("Ein Kopfhörer ist verbunden.");
+    for (const QSize &size : {portrait, landscape}) {
+        Shell shell(*app, size);
+        shell.click("menuButton");
+        shell.click("menu_settings");
+        shell.click("musicBeatButton");
+        EXPECT_TRUE(shell.text("phoneSoundNote").contains("Mikrofon bleibt dabei aus"));
+        shell.click("phoneSoundButton");
+        EXPECT_EQ("Quelle: Ton des Handys", shell.text("beatSource"));
+        EXPECT_TRUE(shell["phoneSoundButton"]->property("selected").toBool());
+        EXPECT_FALSE(shell["tapsButton"]->property("selected").toBool());
+        EXPECT_FALSE(shown(shell, "tapPad"));
+        ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "slowButton"); }, 10000));
+        EXPECT_NEAR(104, shell.text("beatNumber").toInt(), 1);
+        EXPECT_EQ(SoundInput::Off, microphone->now);
+        shell.click("tapsButton");
+        EXPECT_EQ(SoundInput::Off, phoneSound->now);
+        EXPECT_TRUE(shown(shell, "tapPad"));
+    }
+}
+
+TEST_F(MobeatzMusicBeatPageTest, WhenAndroidRefusesTheSoundOneCanTapAtOnce) {
+    open(true);
+    phoneSound->why = QStringLiteral("Android gibt den Ton des Handys nicht frei. Tippe den Takt mit.");
+    Shell shell(*app, portrait);
+    shell.click("menuButton");
+    shell.click("menu_settings");
+    shell.click("musicBeatButton");
+    shell.click("phoneSoundButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "beatNotice"); }, 3000));
+    EXPECT_EQ(phoneSound->why, shell.text("beatNotice"));
+    EXPECT_EQ("Quelle: Mittippen", shell.text("beatSource"));
+    tap(shell, 80);
+    EXPECT_NEAR(80, shell.text("beatNumber").toInt(), 3);
+}
+
+TEST_F(MobeatzMusicBeatPageTest, WithoutTheSoundOfThePhoneItIsNotOffered) {
+    open(true);
+    phoneSound->trouble = QStringLiteral("Gibt es hier nicht.");
+    Shell shell(*app, portrait);
+    shell.click("menuButton");
+    shell.click("menu_settings");
+    shell.click("musicBeatButton");
+    EXPECT_FALSE(shown(shell, "phoneSoundButton"));
+    EXPECT_FALSE(shown(shell, "phoneSoundNote"));
+}
+
 TEST_F(MobeatzMusicBeatPageTest, InATrainingOnTheBikeItOpensFromMehrAndTheMicrophoneStaysOn) {
     open(true);
     app->startSimulation(true);
@@ -152,8 +205,13 @@ TEST_F(MobeatzMusicBeatPageTest, InATrainingOnTheBikeItOpensFromMehrAndTheMicrop
     EXPECT_NEAR(104, app->live()->metric("musicBeat")->value(), 1);
     EXPECT_TRUE(Screenshot().save(QUrl("qrc:/mobeatz/qml/MusicBeatPage.qml"), "musiktakt-mikrofon",
                                   {{"app", QVariant::fromValue(app.data())}}, 600));
+    app->live()->musicBeat()->usePhoneSound();
+    EXPECT_EQ(SoundInput::Off, microphone->now);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return qIsFinite(app->live()->musicBeat()->bpm()); }, 10000));
+    EXPECT_TRUE(Screenshot().save(QUrl("qrc:/mobeatz/qml/MusicBeatPage.qml"), "musiktakt-handyton",
+                                  {{"app", QVariant::fromValue(app.data())}}, 600));
     app->stopSimulation();
-    EXPECT_TRUE(QTest::qWaitFor([&] { return microphone->now == SoundInput::Off; }, 2000));
+    EXPECT_TRUE(QTest::qWaitFor([&] { return phoneSound->now == SoundInput::Off; }, 2000));
 }
 
 TEST_F(MobeatzMusicBeatPageTest, IsPictured) {
@@ -171,6 +229,6 @@ TEST_F(MobeatzMusicBeatPageTest, IsPictured) {
         QTest::qWait(575);
     }
     picture("MusicBeatPage.qml", "musiktakt-tippen");
-    microphone->trouble = QStringLiteral("Ein Kopfhörer oder Bluetooth-Lautsprecher ist verbunden. Tippe den Takt mit, oder trenne ihn.");
+    microphone->trouble = QStringLiteral("Mit Kopfhörer oder Bluetooth-Lautsprecher gibt es das Mikrofon nicht. Nimm „Ton des Handys“, oder tippe den Takt mit.");
     picture("MusicBeatPage.qml", "musiktakt-kopfhoerer");
 }
