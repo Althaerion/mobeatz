@@ -66,8 +66,10 @@ ensure_image() { # ensure_image <target>: builds the image unless this version o
 }
 
 run() { # run <qt|android> <command> [arguments]
-    local target=$1
+    local target=$1 volume=$volume
     shift
+    # A volume of its own, so that both kinds of tests can run at the same time
+    [ "$target" = qt ] || volume=$volume-$target
     ensure_image "$target" || return 1
     docker volume create --label "mobeatz.path=$root_path" "$volume" > /dev/null || return 1
     git ls-files -co --exclude-standard --eol -z -- defaults.pri src tst tests tools |
@@ -98,8 +100,12 @@ case $command in
     all)
         [ $# -eq 0 ] || shots_to "$1"
         failed=0
+        android_output=$(mktemp)
+        run android android > "$android_output" 2>&1 &
         run qt linux || failed=1
-        run android android || failed=1
+        wait $! || failed=1
+        cat "$android_output"
+        rm -f "$android_output"
         exit $failed
         ;;
     linux)
@@ -118,7 +124,11 @@ case $command in
         shots_to "$folder"
         run qt shot "$page" "${3:-$(basename "$page" .qml)}"
         ;;
-    clean) if docker volume inspect "$volume" > /dev/null 2>&1; then remove "$volume"; fi ;;
+    clean)
+        for candidate in "$volume" "$volume-android"; do
+            if docker volume inspect "$candidate" > /dev/null 2>&1; then remove "$candidate"; fi
+        done
+        ;;
     clean-gone)
         docker volume ls -q --filter label=mobeatz.path | while read -r candidate; do
             path=$(docker volume inspect -f '{{index .Labels "mobeatz.path"}}' "$candidate")
