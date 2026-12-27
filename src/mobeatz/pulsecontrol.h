@@ -18,6 +18,9 @@ class LiveState;
  * PowerControl holds these W meanwhile: when the person pedals faster the level goes down at once, before the pulse
  * knows. This one alone has the permission in ResistanceControl.
  *
+ * When the trainer takes no levels, or the person wants it so, it only says the level (ResistanceControl::guiding). It
+ * calculates the same way, but a change counts from the moment the person has made it.
+ *
  * In doubt it does not raise. It never goes above the highest level the person allows, and leaves the level as it is
  * when it ends or pauses. Only start() makes it active: nothing resumes it by itself, and nothing of that is stored.
  */

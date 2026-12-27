@@ -796,4 +796,100 @@ TEST_F(MobeatzPulseControlTest, EveryKindOfEventSurvivesTheDatabase) {
               PulseEvent::fromString(QStringLiteral("312 relieved 6 118 130 10 9 182 150")).text().toStdString());
 }
 
+// ---- The app says the level, the person sets it (Halbautomatik)
+
+/** A trainer that takes no levels, on level 6. */
+class MobeatzPulseGuidanceTest : public PulseTraining {
+  protected:
+    void beginGuided(double heart) {
+        trainer.takesLevels = false;
+        trainer.sends = PulseTrainer::OfTheLevel;
+        run(10, heart);
+        ASSERT_TRUE(control.start()) << qPrintable(control.refusal());
+    }
+    void TearDown() override { EXPECT_TRUE(sent().isEmpty()) << "a trainer without a control point gets nothing"; }
+};
+
+TEST_F(MobeatzPulseGuidanceTest, SaysTheNextLevelAndWaitsForThePerson) {
+    beginGuided(110);
+    run(60, 110);
+    EXPECT_EQ(7, resistance.wanted());
+    run(60, 110); // nobody has to hurry
+    EXPECT_EQ(7, resistance.wanted()) << "one level after the other";
+    EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+    EXPECT_EQ(PulseEvent::Started, last()) << "nothing has changed yet";
+    trainer.press(7);
+    run(2, 110);
+    EXPECT_EQ(PulseEvent::Raised, last());
+    EXPECT_EQ("Stufe 6 auf 7: Puls 110 unter dem Ziel 130", control.lastText().replace("111", "110"));
+    EXPECT_EQ(7, resistance.wanted());
+    run(20, 110);
+    EXPECT_EQ(7, resistance.wanted()) << "the pulse needs time, from the moment she has set it";
+}
+
+TEST_F(MobeatzPulseGuidanceTest, AnotherLevelIsNoReasonToPause) {
+    beginGuided(110);
+    run(60, 110);
+    ASSERT_EQ(7, resistance.wanted());
+    for (const int level : {8, 9, 10}) {
+        trainer.press(level);
+        run(2, 110);
+    }
+    run(5, 110);
+    EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+    EXPECT_EQ("Stufe 6 auf 10: Puls 110 unter dem Ziel 130", control.lastText().replace("111", "110"));
+    trainer.press(8);
+    run(25, 110);
+    EXPECT_EQ(PulseEvent::SetByPerson, last());
+    EXPECT_EQ("Stufe 10 auf 8 von dir gestellt", control.lastText());
+    EXPECT_EQ(8, resistance.wanted()) << "it goes on from there";
+    run(80, 110);
+    EXPECT_EQ(9, resistance.wanted());
+    EXPECT_EQ(Control::Active, control.state());
+}
+
+TEST_F(MobeatzPulseGuidanceTest, LowersWhenThePulseIsTooHigh) {
+    beginGuided(130);
+    run(60, 130);
+    EXPECT_EQ(6, resistance.wanted());
+    run(40, 145);
+    EXPECT_EQ(5, resistance.wanted());
+    run(30, 140);
+    EXPECT_EQ(5, resistance.wanted()) << "still, as long as she has not set it";
+    trainer.press(5);
+    run(3, 140);
+    EXPECT_EQ(PulseEvent::Lowered, last());
+    run(35, 130);
+    EXPECT_EQ(5, resistance.wanted());
+}
+
+TEST_F(MobeatzPulseGuidanceTest, ARaiseIsTakenBackWhenThePulseRisesByItself) {
+    beginGuided(110);
+    run(60, 110);
+    ASSERT_EQ(7, resistance.wanted());
+    for (int heart = 112; heart < 134; heart += 2)
+        run(3, heart);
+    EXPECT_EQ(6, resistance.wanted());
+}
+
+TEST_F(MobeatzPulseGuidanceTest, FasterPedalingLowersBeforeThePulseKnows) {
+    beginGuided(130);
+    trainer.press(9);
+    run(60, 130);
+    trainer.setCadence(90);
+    run(4, 130);
+    EXPECT_LE(resistance.wanted(), 6);
+}
+
+TEST_F(MobeatzPulseGuidanceTest, NeitherAboveTheHighestLevelNorPausedThere) {
+    trainer.press(14); // 10 is the highest one
+    beginGuided(110);
+    run(2, 110);
+    EXPECT_EQ(10, resistance.wanted());
+    trainer.press(10);
+    run(120, 110);
+    EXPECT_EQ(10, resistance.wanted());
+    EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+}
+
 } // namespace

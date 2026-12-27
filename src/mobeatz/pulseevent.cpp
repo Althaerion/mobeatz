@@ -6,7 +6,8 @@ namespace {
 // In the order of PulseEvent::Kind. Stored, never change one
 const char *const ids[] = {"unknown",    "started", "raised",         "lowered", "intervened",   "noanswer",
                            "nopulse",    "implausible", "frozen",     "trainingpaused", "asleep", "abovemaximum",
-                           "stopped",    "disconnected", "replaced",  "switchedoff", "relieved",      "loaded"};
+                           "stopped",    "disconnected", "replaced",  "switchedoff", "relieved",      "loaded",
+                           "setbyperson"};
 constexpr int kinds = sizeof(ids) / sizeof(ids[0]);
 } // namespace
 
@@ -43,9 +44,9 @@ QString PulseEvent::text() const {
     case Started:
         return QStringLiteral("Eingeschaltet bei Stufe %1, Ziel %2 bpm, höchstens Stufe %3").arg(level).arg(target).arg(maximumLevel);
     case Raised:
-        return QStringLiteral("Stufe %1 auf %2: Puls %3 unter dem Ziel %4").arg(level - 1).arg(level).arg(heart).arg(target);
+        return QStringLiteral("Stufe %1 auf %2: Puls %3 unter dem Ziel %4").arg(before > 0 ? before : level - 1).arg(level).arg(heart).arg(target);
     case Lowered:
-        return QStringLiteral("Stufe %1 auf %2: Puls %3 über dem Ziel %4").arg(level + 1).arg(level).arg(heart).arg(target);
+        return QStringLiteral("Stufe %1 auf %2: Puls %3 über dem Ziel %4").arg(before > 0 ? before : level + 1).arg(level).arg(heart).arg(target);
     case Relieved:
     case Loaded:
         return QStringLiteral("Stufe %1 auf %2: %3 W statt %4 W, die der Puls braucht")
@@ -77,6 +78,8 @@ QString PulseEvent::text() const {
         return QStringLiteral("Beendet: Die Vorgabe oder „Watt halten“ stellt den Widerstand");
     case SwitchedOff:
         return QStringLiteral("Beendet: Funktion abgeschaltet");
+    case SetByPerson:
+        return QStringLiteral("Stufe %1 auf %2 von dir gestellt").arg(before).arg(level);
     case Unknown:
         break;
     }
