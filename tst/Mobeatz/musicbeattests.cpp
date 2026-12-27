@@ -48,7 +48,8 @@ class MobeatzMusicBeatTest : public testing::Test {
     StaticBike bike{150, 130, 82, 20};
     StaticTrainer crosstrainer{150, 130, 82, 20};
     StaticTrainer *trainer = nullptr;
-    Phone *phone = new Phone;
+    Phone *phone = new Phone;       ///< its microphone
+    Phone *phoneSound = new Phone;  ///< what it plays itself
     MusicBeat *music = nullptr;
     double now = 1000;
     int second = 0;
@@ -61,6 +62,7 @@ class MobeatzMusicBeatTest : public testing::Test {
         live.reset(new LiveState);
         music = live->musicBeat();
         music->setMicrophone(phone);
+        music->setPhoneSound(phoneSound);
         music->setClock([this] { return now; });
         update();
     }
@@ -85,10 +87,11 @@ class MobeatzMusicBeatTest : public testing::Test {
             update();
         }
     }
-    void hear(const TestMusic &sound) {
+    void hear(const TestMusic &sound) { hear(sound, phone); }
+    void hear(const TestMusic &sound, Phone *with) {
         const int piece = TestMusic::rate / 5; // every 200 ms
         for (size_t i = 0; i + piece <= sound.samples.size(); i += piece) {
-            phone->heard.append({std::vector<float>(sound.samples.begin() + long(i), sound.samples.begin() + long(i) + piece),
+            with->heard.append({std::vector<float>(sound.samples.begin() + long(i), sound.samples.begin() + long(i) + piece),
                                  double(TestMusic::rate), now});
             now += 0.2;
             update();
@@ -317,6 +320,104 @@ TEST_F(MobeatzMusicBeatTest, SwitchedOffNothingOfItIsLeft) {
     music->tap();
     EXPECT_EQ(1, phone->starts);
     EXPECT_EQ(0, music->taps());
+}
+
+// ---- The sound of the phone
+
+TEST_F(MobeatzMusicBeatTest, ThePhoneListensToItselfOnEachDeviceAndWithAHeadset) {
+    phone->trouble = QStringLiteral("Ein Kopfhörer ist verbunden.");
+    for (StaticTrainer *device : {&crosstrainer, static_cast<StaticTrainer *>(&bike)}) {
+        train(*device);
+        music->setPageOpen(true);
+        EXPECT_TRUE(music->phoneSoundOffered());
+        music->usePhoneSound();
+        EXPECT_EQ(MusicBeat::PhoneSound, music->source());
+        EXPECT_TRUE(phoneSound->inTraining);
+        hear(TestMusic().play(TestMusic::Rock, 128, 7), phoneSound);
+        EXPECT_NEAR(128, music->bpm(), 1);
+        EXPECT_EQ(QVector<int>{64}, cadences());
+        music->useTaps();
+        EXPECT_EQ(SoundInput::Off, phoneSound->now);
+    }
+    EXPECT_EQ(0, phone->starts) << "never with the microphone";
+}
+
+TEST_F(MobeatzMusicBeatTest, PausedMusicHasNoBeat) {
+    train(crosstrainer);
+    music->usePhoneSound();
+    hear(TestMusic().play(TestMusic::Rock, 100, 7), phoneSound);
+    EXPECT_NEAR(100, music->bpm(), 1);
+    hear(TestMusic().silence(15), phoneSound);
+    EXPECT_TRUE(qIsNaN(music->bpm()));
+    EXPECT_EQ(MusicBeat::PhoneSound, music->source()) << "waits for the next song";
+    hear(TestMusic().play(TestMusic::Rock, 90, 9), phoneSound);
+    EXPECT_NEAR(90, music->bpm(), 1);
+}
+
+TEST_F(MobeatzMusicBeatTest, WhenAndroidRefusesTheSoundItSaysSoAndLeavesTapping) {
+    music->setPageOpen(true);
+    phoneSound->asks = true;
+    music->usePhoneSound();
+    EXPECT_TRUE(music->asking());
+    phoneSound->now = SoundInput::Failed;
+    phoneSound->why = QStringLiteral("Nicht erlaubt.");
+    update();
+    EXPECT_EQ(MusicBeat::Taps, music->source());
+    EXPECT_EQ(QStringLiteral("Nicht erlaubt."), music->notice());
+    EXPECT_EQ(0, phone->starts) << "the microphone is no silent replacement";
+    tap(96);
+    EXPECT_NEAR(96, music->bpm(), 0.5);
+}
+
+TEST_F(MobeatzMusicBeatTest, SaysWhyNothingArrivesAndListensOn) {
+    music->setPageOpen(true);
+    music->usePhoneSound();
+    phoneSound->why = QStringLiteral("Gerade läuft keine Musik.");
+    update();
+    EXPECT_EQ(phoneSound->why, music->notice());
+    EXPECT_EQ(MusicBeat::PhoneSound, music->source());
+    phoneSound->why.clear();
+    update();
+    EXPECT_EQ(QString(), music->notice());
+}
+
+TEST_F(MobeatzMusicBeatTest, TheSoundOfThePhoneEndsLikeTheMicrophone) {
+    music->setPageOpen(true);
+    music->usePhoneSound();
+    EXPECT_FALSE(phoneSound->inTraining);
+    music->setPageOpen(false);
+    EXPECT_EQ(SoundInput::Off, phoneSound->now) << "without a training only on the page";
+
+    train(crosstrainer);
+    music->setPageOpen(true);
+    music->usePhoneSound();
+    music->setPageOpen(false);
+    visible = false;
+    wait(5);
+    EXPECT_EQ(SoundInput::On, phoneSound->now) << "the music app is in front";
+    music->trainingFinished();
+    EXPECT_EQ(SoundInput::Off, phoneSound->now);
+
+    music->usePhoneSound();
+    switchOn(false);
+    wait(1);
+    EXPECT_EQ(SoundInput::Off, phoneSound->now);
+    music->usePhoneSound();
+    EXPECT_EQ(SoundInput::Off, phoneSound->now);
+}
+
+TEST_F(MobeatzMusicBeatTest, OnlyOneSourceListensAtATime) {
+    train(bike);
+    music->setPageOpen(true);
+    music->useMicrophone();
+    hear(TestMusic().play(TestMusic::Rock, 100, 6));
+    music->usePhoneSound();
+    EXPECT_EQ(SoundInput::Off, phone->now);
+    EXPECT_EQ(SoundInput::On, phoneSound->now);
+    EXPECT_TRUE(qIsNaN(music->bpm())) << "it may be other music";
+    music->useMicrophone();
+    EXPECT_EQ(SoundInput::On, phone->now);
+    EXPECT_EQ(SoundInput::Off, phoneSound->now);
 }
 
 // ---- For views that move with the music

@@ -32,7 +32,7 @@ class SoundInput {
     virtual void start(bool inTraining) { Q_UNUSED(inTraining) }
     virtual void stop() {}
     virtual State state() { return Off; }
-    /** A sentence for the person after Failed. */
+    /** A sentence for the person: after Failed, or while it is On and hears nothing. */
     virtual QString problem() const { return QString(); }
     /** What was heard since the last call. */
     virtual QVector<SoundPiece> read() { return {}; }

@@ -11,7 +11,7 @@ import android.media.MediaRecorder;
 import android.os.Build;
 
 /**
- * The microphone for the beat of the music (Musiktakt), called by src/mobeatz/androidmicrophone.cpp on the Qt thread.
+ * The microphone for the beat of the music (Musiktakt), called by src/mobeatz/androidsoundinput.cpp on the Qt thread.
  *
  * Only ever the microphone inside the phone: with the one of a Bluetooth headset Android would switch the headset to the
  * poor sound of a call. For the same reason nothing here asks for the mode of a call. The sound is only in memory, in the
@@ -168,6 +168,10 @@ public class MusicMicrophone {
         System.arraycopy(buffer, 0, sound, 0, count);
         java.util.Arrays.fill(buffer, (short) 0);
         return sound;
+    }
+
+    public static int rate() {
+        return RATE;
     }
 
     private static AudioDeviceInfo builtIn(Context context) {
