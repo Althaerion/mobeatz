@@ -71,6 +71,7 @@
         <file>qml/PosterView.qml</file>
         <file>qml/PowerControlPage.qml</file>
         <file>qml/PulseControlPage.qml</file>
+        <file>qml/RegulationPage.qml</file>
         <file>qml/PulseGlow.qml</file>
         <file>qml/PulsePowerChart.qml</file>
         <file>qml/PulsePowerPanel.qml</file>
