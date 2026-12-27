@@ -14,20 +14,12 @@ namespace {
 const QString function = QStringLiteral("musicBeat");
 constexpr double clearChange = 0.04; // part of the beat, more is another song
 constexpr double tolerance = 0.4;    // rpm, at the ends of the range the beat is never exact
-constexpr double usualCadence = 80;  // as long as nobody pedals
+constexpr double settled = 5;        // s, then the pedals go with the other count and are not only on their way
 
 /** A beat counted twice or half as fast is the same music. */
 bool isOther(double bpm, double reference) {
     const double octaves = std::log2(bpm / reference);
     return std::abs(octaves - std::round(octaves)) > std::log2(1 + clearChange);
-}
-
-QVector<double> cadencesFor(double bpm) {
-    QVector<double> fitting;
-    for (const double cadence : {bpm / 2, bpm, bpm * 2})
-        if (cadence > MusicBeat::lowestCadence - tolerance && cadence < MusicBeat::highestCadence + tolerance)
-            fitting.append(cadence);
-    return fitting;
 }
 
 } // namespace
@@ -38,7 +30,7 @@ double MusicBeat::clock() {
 
 MusicBeat::MusicBeat(QObject *parent)
     : QObject(parent), m_microphone(AndroidSoundInput::microphone()), m_phoneSound(AndroidSoundInput::phoneSound()),
-      m_offered(AppFunctions::isOn(function)), m_bpm(qQNaN()), m_reference(qQNaN()) {
+      m_offered(AppFunctions::isOn(function)), m_beatTime(qQNaN()), m_reference(qQNaN()), m_otherSince(qQNaN()) {
     m_beatTimer.setSingleShot(true);
     m_beatTimer.setTimerType(Qt::PreciseTimer);
     connect(&m_beatTimer, &QTimer::timeout, this, [this] {
@@ -72,6 +64,26 @@ QVariantList MusicBeat::cadences() const {
 
 double MusicBeat::cadence() const {
     return m_cadences.isEmpty() ? qQNaN() : m_fast ? m_cadences.last() : m_cadences.first();
+}
+
+/** The slowest first. */
+QVector<double> MusicBeat::cadencesFor(double bpm) const {
+    const double lowest = lowestCadence - tolerance, highest = (m_bike ? highestOnBike : highestCadence) + tolerance;
+    QVector<double> fitting;
+    if (!qIsFinite(bpm) || bpm <= 0)
+        return fitting;
+    while (bpm / 2 > lowest)
+        bpm /= 2;
+    while (bpm <= lowest)
+        bpm *= 2;
+    for (; bpm < highest; bpm *= 2)
+        fitting.append(bpm);
+    return fitting;
+}
+
+double MusicBeat::foundBpm() const {
+    const QVector<double> cadences = cadencesFor(m_found.bpm);
+    return cadences.isEmpty() ? qQNaN() : m_fast ? cadences.last() : cadences.first();
 }
 
 void MusicBeat::setPageOpen(bool open) {
@@ -137,7 +149,7 @@ void MusicBeat::forget() {
     m_tracker.clear();
     m_taps = TappedBeat();
     m_found = MusicalBeat();
-    m_bpm = qQNaN();
+    m_beatTime = qQNaN();
     m_cadences.clear();
     m_beatTimer.stop();
 }
@@ -146,27 +158,52 @@ void MusicBeat::chooseCadence(bool fast) {
     if (m_cadences.size() < 2)
         return;
     m_fast = fast;
-    m_chosen = true;
-    m_reference = m_bpm;
+    m_byPerson = true;
+    m_reference = cadence();
+    planBeat();
     emit changed();
 }
 
 void MusicBeat::take(const MusicalBeat &found) {
     m_found = found;
     if (found.confidence >= BeatTracker::sure) {
-        m_bpm = found.bpm;
-        m_beatTime = found.time;
         m_sureAt = m_clock();
-        if (!qIsFinite(m_reference) || isOther(m_bpm, m_reference)) {
-            m_reference = m_bpm;
-            m_chosen = false;
+        if (!qIsFinite(m_reference) || isOther(found.bpm, m_reference)) {
+            m_reference = found.bpm;
+            m_chosen = m_byPerson = false;
         }
-        m_cadences = cadencesFor(m_bpm);
+        m_cadences = cadencesFor(found.bpm);
+        followPedals();
+        // Of the beats that were found, one that goes on where the person pedals: maybe only each second one counts
+        const double period = 60 / found.bpm;
+        const double off = qIsFinite(m_beatTime) ? std::remainder(m_beatTime - found.time, 60 / cadence()) : 0;
+        m_beatTime = found.time + std::round(off / period) * period;
     } else if (listening() && m_clock() - m_sureAt > keepTime) {
-        m_bpm = qQNaN();
         m_cadences.clear();
     }
     planBeat();
+}
+
+/** Slow or fast, unless the person has chosen. */
+void MusicBeat::followPedals() {
+    if (m_byPerson || m_cadences.size() < 2)
+        return;
+    // 0 as the slow one, 1 as the fast one. In between it is in doubt
+    const double place = m_pedals > 0 ? std::log2(m_pedals / m_cadences.first()) : 0;
+    if (!m_chosen) {
+        m_fast = place > 0.55;
+        m_chosen = m_pedals > 0;
+        m_otherSince = qQNaN();
+        return;
+    }
+    if (m_pedals <= 0 || (m_fast ? place > 0.25 : place < 0.75)) {
+        m_otherSince = qQNaN();
+    } else if (!qIsFinite(m_otherSince)) {
+        m_otherSince = m_clock();
+    } else if (m_clock() - m_otherSince >= settled) {
+        m_fast = !m_fast;
+        m_otherSince = qQNaN();
+    }
 }
 
 void MusicBeat::update(const LiveState &live, bluetoothdevice *device, bool appVisible) {
@@ -192,17 +229,14 @@ void MusicBeat::update(const LiveState &live, bluetoothdevice *device, bool appV
                                     device->currentCadence().value(), device->wattsMetric().value()))
         m_pedalledAt = m_clock();
 
+    m_pedals = device && m_running ? device->currentCadence().value() : 0;
+
     readObstacle();
     const bool wasListening = listening(), wasFast = m_fast;
     if (wasListening)
         readSound(appVisible);
 
-    const double cadence = device && live.running() ? device->currentCadence().value() : 0;
-    if (!m_chosen && m_cadences.size() == 2) {
-        const double wanted = cadence > 0 ? cadence : usualCadence;
-        m_fast = std::abs(m_cadences.last() - wanted) <= std::abs(m_cadences.first() - wanted);
-        m_chosen = cadence > 0;
-    }
+    followPedals();
     if (m_pageOpen || wasListening || m_fast != wasFast)
         emit changed();
 }
@@ -252,14 +286,14 @@ void MusicBeat::trainingFinished() {
 
 double MusicBeat::phase() const {
     const double passed = m_clock() - m_beatTime;
-    if (!qIsFinite(m_bpm) || passed > timeTrue)
+    if (m_cadences.isEmpty() || passed > timeTrue)
         return qQNaN();
-    const double beats = passed * m_bpm / 60;
+    const double beats = passed * cadence() / 60;
     return beats - std::floor(beats);
 }
 
 void MusicBeat::planBeat() {
-    const double now = m_clock(), period = 60 / m_bpm, phase = this->phase();
+    const double now = m_clock(), period = 60 / cadence(), phase = this->phase();
     if (!qIsFinite(phase) || !isSignalConnected(QMetaMethod::fromSignal(&MusicBeat::beat))) {
         m_beatTimer.stop();
         return;
