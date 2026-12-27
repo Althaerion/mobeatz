@@ -308,13 +308,13 @@ void PowerControl::regulate(qint64 now) {
         return end(Paused, QStringLiteral("Pausiert: Training angehalten"));
     if (now - m_valuesAt >= lostTime)
         return end(Paused, QStringLiteral("Pausiert: Der Trainer meldet keine Watt"));
-    if (m_control->state() != ResistanceControl::Following && now - m_changedAt >= answerTime)
+    if (m_control->state() == ResistanceControl::NoAnswer && now - m_changedAt >= answerTime)
         return end(Paused, QStringLiteral("Pausiert: Der Trainer bestätigt die Stufe nicht"));
     const int level = m_control->level();
     if (level > maximumLevel())
         return end(Paused, QStringLiteral("Pausiert: Stufe %1 liegt über der Höchststufe %2").arg(level).arg(maximumLevel()));
 
-    m_task = {ResistanceControl::Power, double(target()), tolerance(), tolerance(), qInf(), maximumLevel(), largestChange, true};
+    m_task = {ResistanceControl::Power, double(target()), tolerance(), tolerance(), qInf(), maximumLevel(), largestChange, true, true};
     setStatus(adjust(now, level));
 }
 
@@ -347,7 +347,9 @@ QString PowerControl::adjust(qint64 now, int level) {
     const double cadence = qAbs(newer - older) <= sway && qAbs(values.cadence - newer) <= sway ? (newer + older) / 2 : values.cadence;
     if (values.power > m_task.target + m_task.tolerance) {
         const bool far = values.power > m_task.target + 2 * m_task.tolerance && now - m_changedAt >= interval;
-        const int fitting = this->fitting(level, values, cadence, -1, largestChange);
+        // While the cadence still changes nobody knows the level for it
+        const int direct = m_task.direct && steady(now) ? level - 1 : 0;
+        const int fitting = this->fitting(level, values, cadence, -1, largestChange, direct);
         if (fitting == level)
             return QStringLiteral("Zu viel Watt, die nächste Stufe läge weiter weg");
         if (level > 1 && (far || mayChange(-1)))
@@ -363,7 +365,8 @@ QString PowerControl::adjust(qint64 now, int level) {
     const int highest = qMin(m_task.maximumLevel, m_control->highest());
     if (level >= highest)
         return QStringLiteral("Höchststufe erreicht");
-    const int fitting = this->fitting(level, values, cadence, 1, qMin(m_task.largestRaise, highest - level));
+    const int fitting = this->fitting(level, values, cadence, 1, qMin(m_task.largestRaise, highest - level),
+                                      m_task.direct ? highest - level : 0);
     if (fitting == level)
         return QStringLiteral("Zu wenig Watt, die nächste Stufe läge weiter weg");
     // Without the model it only remembers what was too much
@@ -384,7 +387,7 @@ PowerControl::Answer PowerControl::hold(const Order &order) {
     m_answer = {level, level, qQNaN(), qQNaN()};
     const Values values = mean(m_now, meanTime, 0, level);
     m_task = {ResistanceControl::HeartRate, order.power, qMax(8.0, order.power * firstWindow / 100),
-              qMax(pulseLack, order.power * pulseLackPercent / 100), order.tooMuch, order.maximumLevel, 1, order.mayRaise};
+              qMax(pulseLack, order.power * pulseLackPercent / 100), order.tooMuch, order.maximumLevel, 1, order.mayRaise, false};
     const bool ready = m_control->state() == ResistanceControl::Following && m_control->reported() == level;
     if (order.step < 0 && ready && level > 1) { // the pulse is too high, that needs no watts
         change(level, level - 1, values, {});
@@ -433,30 +436,40 @@ bool PowerControl::relieve(qint64 now, int level) {
     return true;
 }
 
-int PowerControl::fitting(int level, const Values &values, double cadence, int direction, int most) const {
+int PowerControl::fitting(int level, const Values &values, double cadence, int direction, int most, int direct) const {
     const PowerModel::Prediction here = m_model.at(level, values.cadence);
-    if (!here.sure() || !m_model.at(level + direction, cadence).sure())
+    if (!here.sure())
         return 0;
     // What the trainer gives now counts more than what the model says about it
     const double share = values.power / here.power;
     if (qAbs(share - 1) > largestDrift)
         return 0;
+    const auto distanceOf = [&](int steps) { // from the target in W, infinite when the model is not sure
+        const PowerModel::Prediction one = m_model.at(level + steps * direction, cadence);
+        return one.sure() ? qAbs(one.power * share - m_task.target) : qInf();
+    };
+    const bool knowsNext = qIsFinite(distanceOf(1));
     double distance = qAbs(m_model.at(level, cadence).power * share - m_task.target);
     const double tolerance = direction > 0 ? m_task.tolerableLack : m_task.tolerance;
     if (distance <= tolerance)
-        return level;
+        return knowsNext ? level : 0;
     distance -= tolerance / 4; // not for a watt or two
-    int best = level;
-    for (int i = 1; i <= most; i++) {
-        const PowerModel::Prediction one = m_model.at(level + i * direction, cadence);
-        if (!one.sure())
-            break;
-        if (qAbs(one.power * share - m_task.target) < distance) {
-            best = level + i * direction;
-            distance = qAbs(one.power * share - m_task.target);
-        }
+    int near = 0, best = 0; // steps: without a gap in what the model knows and at most so many, and of all
+    bool gap = false;
+    for (int i = 1; i <= qMax(most, direct); i++) {
+        const double one = distanceOf(i);
+        gap = gap || !qIsFinite(one);
+        if (one >= distance)
+            continue;
+        distance = one;
+        best = i;
+        if (!gap && i <= most)
+            near = i;
     }
-    return best;
+    // The nearest of all: it fits, or it is the last one allowed, or the model knows that the next one is farther off
+    if (best > 0 && best <= direct && (distance <= tolerance || best == direct || qIsFinite(distanceOf(best + 1))))
+        return level + best * direction;
+    return knowsNext ? level + near * direction : 0;
 }
 
 bool PowerControl::change(int level, int next, const Values &values, const QString &what) {

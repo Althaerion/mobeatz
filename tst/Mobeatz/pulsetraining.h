@@ -14,6 +14,7 @@ class PulseTrainer : public StaticTrainer {
   public:
     explicit PulseTrainer(double level = 6) : StaticTrainer(100, 100, 60, level) {}
     int delay = 1;     // seconds until it reports a commanded level
+    int travel = 0;    // seconds for every level on the way, which it reports. 0: it jumps
     bool obeys = true; // else it never does
     bool takesLevels = true; // else the driver has found nothing to send them to
     QList<int> asked;
@@ -22,8 +23,12 @@ class PulseTrainer : public StaticTrainer {
     void changeResistance(resistance_t level) override {
         elliptical::changeResistance(level);
         asked.append(level);
-        if (obeys && level != currentResistance().value()) // a driver sends only another level
-            coming.append({clock + delay, level});
+        if (!obeys || level == currentResistance().value()) // a driver sends only another level
+            return;
+        const int from = int(currentResistance().value()), way = level > from ? 1 : -1;
+        for (int i = 1; travel > 0 && i < qAbs(level - from); i++)
+            coming.append({clock + delay + (i - 1) * travel, from + i * way});
+        coming.append({clock + delay + qMax(0, qAbs(level - from) - 1) * travel, level});
     }
     resistance_t maxResistance() override { return 30; }
     void press(double level) { Resistance.setValue(level); }
