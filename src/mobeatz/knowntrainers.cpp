@@ -1,6 +1,7 @@
 #include "knowntrainers.h"
 
 #include "evaluation.h"
+#include "powermodel.h"
 
 #include <QBluetoothAddress>
 #include <QSettings>
@@ -83,5 +84,6 @@ void KnownTrainers::forget(const QString &address) {
     for (const QString &one : qAsConst(addresses)) {
         settings.remove(key(one, QString()));
         settings.remove(Evaluation::settingsFolder(QBluetoothAddress(one)));
+        settings.remove(PowerModel::folder(name, QBluetoothAddress(one)));
     }
 }

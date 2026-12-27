@@ -46,6 +46,20 @@ class PowerTraining : public testing::Test {
         control.setTarget(120);
         control.setMaximumLevel(20);
     }
+    /** So long on some levels and cadences that the model knows the trainer. Without the control. */
+    void learn() {
+        const double level = trainer.currentResistance().value(), cadence = trainer.cadence;
+        for (const int other : {2, 4, 6, 8, 10, 12, 14, 16}) {
+            for (const double pedaled : {50.0, 60.0, 70.0, 85.0}) {
+                trainer.press(other);
+                trainer.cadence = pedaled;
+                run(15);
+            }
+        }
+        trainer.press(level);
+        trainer.cadence = cadence;
+        run(20);
+    }
     void tick(bluetoothdevice *device) {
         resistance.update(device, now);
         live.update(device);
