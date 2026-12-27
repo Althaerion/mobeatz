@@ -29,6 +29,20 @@ class MobeatzBikeAccess {
     }
     /** As by the name, before the driver connects. */
     static void setBike(npecablebike &bike) { bike.BIKE_DEVICE = true; }
+    /** Takes a bike that the app connects off Bluetooth: it counts as connected, the test sends the packets and ticks. */
+    static void replaceBluetooth(npecablebike &bike) {
+        bike.m_control = nullptr; // still a child of the driver
+        bike.rawRecorder.setReplaying();
+        bike.refresh->stop();
+    }
+    /** A controller that is not connected, as after a lost connection. */
+    static void breakConnection(npecablebike &bike) {
+        bike.m_control = QLowEnergyController::createCentral(bike.bluetoothDevice, &bike);
+    }
+    static void restoreConnection(npecablebike &bike) {
+        delete bike.m_control;
+        bike.m_control = nullptr;
+    }
 };
 
 #endif // MOBEATZ_BIKEACCESS_H
