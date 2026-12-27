@@ -613,6 +613,57 @@ TEST_F(MobeatzTrainingStoreTest, TakesOverWhatBuild41HasStored) {
     EXPECT_NE(QString(), storeTraining(store, evening.addDays(2)));
 }
 
+// A Matrix whose levels were stored in tenths, until the drivers converted them
+TEST_F(MobeatzTrainingStoreTest, ShowsTenfoldLevelsOfOldTrainingsAsOnTheTrainer) {
+    const auto levels = [](int first, int second) {
+        return [=](int i) { return TrainingSecond{100, 120, 60, double(i < 300 ? first : second)}; };
+    };
+    QString tenfold, single, low, cycling;
+    {
+        TrainingStore store(folder.path());
+        tenfold = storeTraining(store, evening, 600, levels(80, 110));
+        single = storeTraining(store, evening.addDays(1), 600, levels(30, 41));
+        low = storeTraining(store, evening.addDays(2), 600, levels(10, 20));
+        QTemporaryDir other;
+        const QString ride = other.filePath("ride.fit");
+        qfit::save(ride, trainingLines(evening.addDays(3), 600, levels(30, 40)), BIKE);
+        cycling = store.finish(ride);
+    }
+    const auto content = [this](const QString &id) {
+        QFile file(folder.filePath("Trainings/" + id + ".fit"));
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const QByteArray before = content(tenfold);
+    ASSERT_FALSE(before.isEmpty());
+    ASSERT_NO_FATAL_FAILURE(leaveAsBuild41(folder.path()));
+
+    TrainingStore store(folder.path());
+    const Training training = store.load(tenfold);
+    EXPECT_DOUBLE_EQ(8, training.resistance.at(0));
+    EXPECT_DOUBLE_EQ(11, training.resistance.at(599));
+    EXPECT_DOUBLE_EQ(100, training.power.at(0));
+    EXPECT_DOUBLE_EQ(9.5, store.details(tenfold)["averageResistance"].toDouble());
+    EXPECT_DOUBLE_EQ(11, store.details(tenfold)["resistance"].toList().constLast().toDouble());
+    EXPECT_EQ(before, content(tenfold));
+
+    EXPECT_DOUBLE_EQ(41, store.load(single).resistance.at(599)) << "41 is no tenfold level";
+    EXPECT_DOUBLE_EQ(20, store.load(low).resistance.at(599)) << "a trainer has these levels";
+    EXPECT_DOUBLE_EQ(40, store.load(cycling).resistance.at(599)) << "bikes have levels up to 100";
+}
+
+// Another trainer with more levels, held at 40 for the whole training
+TEST_F(MobeatzTrainingStoreTest, KeepsTheLevelsOfNewTrainingsWhateverTheyAre) {
+    const auto held = [](int) { return TrainingSecond{100, 120, 60, 40}; };
+    QString id;
+    {
+        TrainingStore store(folder.path());
+        id = storeTraining(store, evening, 600, held);
+        EXPECT_DOUBLE_EQ(40, store.load(id).resistance.at(0));
+    }
+    TrainingStore store(folder.path());
+    EXPECT_DOUBLE_EQ(40, store.load(id).resistance.at(0));
+}
+
 // The database of QZ from before workout_name and the later columns, in the same folder
 TEST_F(MobeatzTrainingStoreTest, LeavesTheHistoryOfQzUsable) {
     const QString path = folder.filePath("ddb.sqlite");

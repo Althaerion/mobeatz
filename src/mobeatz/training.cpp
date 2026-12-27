@@ -47,6 +47,15 @@ int Training::zoneSeconds(int zone) const {
     return zone > 0 ? seconds : 0;
 }
 
+bool Training::hasTenfoldLevels() const {
+    if (cycling)
+        return false;
+    for (const double level : resistance)
+        if (!std::isnan(level) && qRound(level) % 10 != 0)
+            return false;
+    return highest(resistance) > 25;
+}
+
 // As the live averages of QZ: seconds without pedaling do not count
 double Training::average(const QVector<double> &course) {
     double sum = 0;
@@ -118,6 +127,7 @@ Training Training::read(const QString &file) {
         if (line.watt == 0 && line.cadence == 0)
             training.power[i] = 0;
     }
+    training.cycling = sport == FIT_SPORT_CYCLING;
     training.info.id = TrainingInfo::idOf(start);
     training.info.start = start;
     training.info.seconds = seconds;

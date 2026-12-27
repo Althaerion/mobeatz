@@ -53,7 +53,7 @@ void ResistanceControl::programPower(int32_t power) {
         // Some drivers turn the power into a level
         const int before = qRound(trainer->lastRequestedResistance().value());
         trainer->changePower(power);
-        const int after = qRound(trainer->lastRequestedResistance().value());
+        const int after = qMin(qRound(trainer->lastRequestedResistance().value()), highest()); // the driver sends no more
         if (after > 0 && (after != before || after != m_level))
             expect(after);
         return;

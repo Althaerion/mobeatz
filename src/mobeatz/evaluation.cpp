@@ -79,7 +79,8 @@ double Evaluation::calculatedCadence(double rpm) {
     return halvesCadence() ? rpm / 2 : rpm;
 }
 
-double Evaluation::sentResistance(double raw) {
+// Never the raw one: it is also commanded
+double Evaluation::sentResistance(double raw, double decoded) {
     m_resistance = {raw, Sent};
-    return raw;
+    return decoded;
 }

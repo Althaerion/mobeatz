@@ -2,6 +2,7 @@
 #include "paragonxtelemetry.h"
 #include "homeform.h"
 #include "devices/ftmsbike/ftmsbike.h"
+#include "mobeatz/trainerdriver.h"
 #include "virtualdevices/virtualbike.h"
 #include "virtualdevices/virtualtreadmill.h"
 #include <QBluetoothLocalDevice>
@@ -2481,8 +2482,11 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
         }
 
         if (Flags.resistanceLvl && newValue.length() > index + 1) {
-            Resistance = evaluation.sentResistance((double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
-                                   (uint16_t)((uint8_t)newValue.at(index))));
+            const double level = (double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
+                                          (uint16_t)((uint8_t)newValue.at(index)));
+            // Mobeatz: the same level as the elliptical driver shows for this trainer
+            Resistance = evaluation.sentResistance(
+                level, TrainerDriver::levelsInTenths(bluetoothDevice.name()) ? level / 10.0 : level);
             index += 2;
             emit debug(QStringLiteral("Current Resistance: ") + QString::number(Resistance.value()));
         }

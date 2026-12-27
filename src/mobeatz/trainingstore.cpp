@@ -177,6 +177,9 @@ QVector<QStringList> TrainingStore::schema() {
     }, {
         // Beats in the minute after the exertion, see PulseRecovery. -1 is not measured, 0 is a pulse that has not fallen
         QStringLiteral("ALTER TABLE trainings ADD COLUMN heart_recovery INTEGER NOT NULL DEFAULT -1"),
+    }, {
+        // 1: TrainingInfo::levelsAsShown
+        QStringLiteral("ALTER TABLE trainings ADD COLUMN levels_as_shown INTEGER NOT NULL DEFAULT 0"),
     }};
 }
 
@@ -280,6 +283,7 @@ QList<TrainingInfo> TrainingStore::read(QSqlQuery query) const {
         info.zoneLimits = numbers(value("zone_limits"));
         info.excluded = value("excluded").toBool();
         info.simulated = value("simulated").toBool();
+        info.levelsAsShown = value("levels_as_shown").toBool();
         info.device = value("device").toString();
         info.transferState = value("transfer_state").toString();
         info.transferError = value("transfer_error").toString();
@@ -310,6 +314,9 @@ Training TrainingStore::read(const TrainingInfo &info, const QString &path) {
     training.info = info;
     scale(training.power, info.powerFactor);
     scale(training.cadence, info.cadenceFactor);
+    if (!info.levelsAsShown && !info.simulated && training.hasTenfoldLevels())
+        for (double &level : training.resistance)
+            level /= 10; // exact, unlike a factor of 0.1
     return training;
 }
 
@@ -641,14 +648,15 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
             m_database,
             QStringLiteral("INSERT INTO trainings (id, file, exports, start, seconds, average_power, average_heart, "
                            "zone_limits, simulated, recordings, modes, device, imported, pulse_control, pauses, plan, "
-                           "template) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                           "template, levels_as_shown) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
             {id, file, lines(allExports), training.info.start.toSecsSinceEpoch(), training.info.seconds,
              orNull(training.info.averagePower), orNull(training.info.averageHeart),
              text(context.zoneLimits.isEmpty() ? HeartZones::current().limits() : context.zoneLimits), context.simulated,
              text(context.recordings), text(context.modes),
              importedDevice.isEmpty() ? devices.constFirst() : importedDevice, int(!importedDevice.isEmpty()),
              text(context.pulseControl), text(context.pauses), QStringLiteral("") + context.plan,
-             QStringLiteral("") + context.templateId});
+             QStringLiteral("") + context.templateId,
+             int(importedDevice.isEmpty() && !interrupted)}); // the app before an update may have written an interrupted one
         if (!run(query))
             return QString();
         emit changed();
