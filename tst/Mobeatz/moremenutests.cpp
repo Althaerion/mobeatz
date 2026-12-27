@@ -6,7 +6,7 @@
 
 namespace {
 
-const QVector<const char *> allViews{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling", "comic"};
+const QVector<const char *> allViews{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling", "comic", "horizont"};
 
 /** What the frame shows over every view during a training, and what lies under "Mehr". */
 class MobeatzMoreMenuTest : public PlanTraining {
