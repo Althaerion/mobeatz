@@ -52,6 +52,17 @@ TEST_F(MobeatzSimulatorTest, AnswersMoreResistanceWithMorePowerAndPulse) {
     EXPECT_GT(heart(harder), heart(same) + 10);
 }
 
+// The simulator takes a level of the app with its next second. What the person presses after that counts
+TEST_F(MobeatzSimulatorTest, TheHandWinsOverAnEarlierLevelOfTheApp) {
+    fakeelliptical trainer(false, false, true);
+    trainer.setPaused(false);
+    trainer.advance(1);
+    trainer.changeResistance(9);
+    trainer.pressResistance(3);
+    trainer.advance(2);
+    EXPECT_EQ(3, qRound(trainer.currentResistance().value()));
+}
+
 TEST_F(MobeatzSimulatorTest, RunsAtAnyPaceWithTheSameResult) {
     fakeelliptical atOnce(false, false, true), inSteps(false, false, true);
     atOnce.advance(600);
