@@ -9,7 +9,8 @@ Rectangle {
     property QtObject app // MobeatzApp
     signal devicesRequested()
 
-    readonly property bool lost: app !== null && app.devices.lostLong
+    // The search looks once a second only, the view knows earlier that the trainer is back
+    readonly property bool lost: app !== null && app.devices.lostLong && !app.live.connected
     readonly property bool stopped: app !== null && app.live.running && app.resistance.interrupted === 1 // ResistanceControl.Plan
     readonly property bool shown: lost || stopped
 
