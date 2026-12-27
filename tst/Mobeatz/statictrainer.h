@@ -20,6 +20,7 @@ class StaticTrainer : public elliptical {
     bool connected() override { return online; }
     void setSeconds(int seconds) { elapsed.setValue(seconds); }
     void setHeart(double heart) { Heart.setValue(heart); }
+    void setWatts(double watts) { m_watt.setValue(watts); }
     /** Pedals, or stands still with 0. */
     void setMotion(double speed, double cadence) {
         Speed.setValue(speed);

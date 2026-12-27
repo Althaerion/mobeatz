@@ -26,7 +26,7 @@ TEST_F(MobeatzPulseControlTest, IsOffAfterARestartAndRemembersOnlyTheNumbers) {
     begin();
     PulseControl restarted;
     ResistanceControl other;
-    restarted.connectTo(&other);
+    restarted.connectTo(&other, &power);
     restarted.update(live, &trainer, 0);
     EXPECT_EQ(Control::Off, restarted.state());
     EXPECT_EQ(130, restarted.target());
@@ -259,6 +259,7 @@ TEST_F(MobeatzPulseControlTest, ALateTrainerIsNoIntervention) {
         EXPECT_EQ(Control::Active, control.state()) << delay;
         EXPECT_GE(sent().size(), 2) << delay;
         control.stop();
+        run(15, 100); // the last command arrives
         trainer.press(6);
         run(60, 100);
         sent();
@@ -449,6 +450,242 @@ TEST_F(MobeatzPulseControlTest, TellsEveryChangeWithItsReason) {
     EXPECT_FALSE(raised.toString().contains(QLatin1Char(',')));
 }
 
+TEST_F(MobeatzPulseControlTest, WaitsLongerBeforeItRaisesAgain) {
+    begin(100);
+    run(59, 100);
+    EXPECT_EQ(QList<int>{7}, sent()) << "after 30 seconds";
+    run(28, 100);
+    EXPECT_TRUE(sent().isEmpty()) << "60 seconds after a raise";
+    run(4, 100);
+    EXPECT_EQ(QList<int>{8}, sent());
+    // With a slow pulse the effect takes longer
+    control.setDelay(60);
+    run(85, 100);
+    EXPECT_TRUE(sent().isEmpty());
+    run(8, 100);
+    EXPECT_EQ(QList<int>{9}, sent());
+}
+
+TEST_F(MobeatzPulseControlTest, LowersAgainOnlyAfterAMinuteUnlessThePulseIsMuchTooHigh) {
+    begin(137);
+    run(59, 137);
+    EXPECT_EQ(QList<int>{5}, sent());
+    run(35, 137);
+    EXPECT_EQ(QList<int>{4}, sent());
+    run(31, 145);
+    EXPECT_EQ(QList<int>{3}, sent());
+}
+
+TEST_F(MobeatzPulseControlTest, AfterLoweringItDoesNotRaiseFor3MinutesAndNotToThatPowerFor10) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    begin(137);
+    run(32, 137);
+    EXPECT_EQ(QList<int>{5}, sent());
+    run(170, 110);
+    EXPECT_TRUE(sent().isEmpty());
+    run(400, 110);
+    EXPECT_TRUE(sent().isEmpty()) << "level 6 was too much";
+    run(60, 110);
+    EXPECT_EQ(QList<int>{6}, sent());
+}
+
+// What was too much with 60 rpm is not with 45
+TEST_F(MobeatzPulseControlTest, TheSameLevelWithFewerWattsIsNotTooMuch) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    begin(137);
+    run(32, 137);
+    EXPECT_EQ(QList<int>{5}, sent());
+    trainer.setCadence(45);
+    run(170, 110);
+    EXPECT_TRUE(sent().isEmpty());
+    run(60, 110);
+    EXPECT_EQ(QList<int>{6}, sent());
+}
+
+TEST_F(MobeatzPulseControlTest, RaisesOnlyWithAPulseOfNow) {
+    begin(100);
+    run(26, 100);
+    run(8, 0); // the pulse is late, but not yet missing
+    EXPECT_TRUE(sent().isEmpty());
+    run(6, 100);
+    EXPECT_EQ(QList<int>{7}, sent());
+}
+
+// The song changes: the pulse does not know it yet
+TEST_F(MobeatzPulseControlTest, LowersAtOnceWhenThePersonPedalsFaster) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    trainer.press(10);
+    begin(130);
+    run(30, 130);
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_NEAR(138, control.power(), 1); // 60 rpm at level 10
+    trainer.setCadence(80);
+    run(12, 130);
+    const QList<int> levels = sent();
+    ASSERT_FALSE(levels.isEmpty());
+    EXPECT_NEAR(6, levels.last(), 1) << "80 rpm at level 6 are 136 W";
+    EXPECT_EQ(PulseEvent::Relieved, last());
+    const QString first = control.events().at(1).text();
+    EXPECT_TRUE(first.startsWith("Stufe 10 auf ") && first.endsWith("W statt 138 W, die der Puls braucht")) << qPrintable(first);
+    EXPECT_EQ(Control::Active, control.state());
+    EXPECT_EQ(ResistanceControl::HeartRate, resistance.owner());
+    EXPECT_EQ(PowerControl::Off, power.state()) << "it works for this one";
+}
+
+TEST_F(MobeatzPulseControlTest, HoldsThePowerWhenThePersonPedalsSlowerOneLevelAtATime) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    trainer.setCadence(80);
+    begin(128);
+    run(30, 128);
+    trainer.setCadence(60);
+    int level = 6, before = -30;
+    for (int second = 0; second < 300; second++) {
+        run(1, 128);
+        for (const int next : sent()) {
+            EXPECT_EQ(level + 1, next);
+            EXPECT_GE(second - before, level == 6 ? 30 : 60);
+            EXPECT_EQ(PulseEvent::Loaded, last());
+            level = next;
+            before = second;
+        }
+    }
+    EXPECT_NEAR(10, level, 1) << "80 rpm at level 6 are 136 W, 60 rpm at level 10 are 138 W";
+}
+
+/** The person has pedaled with 80 rpm and now does with 60: the level would go up to hold the power. */
+class MobeatzPulseHoldingTest : public PulseTraining {
+  protected:
+    void SetUp() override {
+        trainer.sends = PulseTrainer::OfTheLevel;
+        trainer.setCadence(80);
+        begin(128);
+        run(40, 128);
+        trainer.setCadence(60);
+        EXPECT_TRUE(sent().isEmpty());
+    }
+};
+
+TEST_F(MobeatzPulseHoldingTest, RaisesWithoutAnyReasonAgainstIt) {
+    run(60, 128);
+    EXPECT_FALSE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPulseHoldingTest, NotWithoutAPulse) {
+    run(29, 0);
+    EXPECT_EQ(Control::Active, control.state());
+    run(60, 0);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPulseHoldingTest, NotWithAnImplausiblePulse) {
+    run(120, 65);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPulseHoldingTest, NotWithAPulseThatStandsStill) {
+    for (int i = 0; i < 200; i++) {
+        trainer.setHeart(128);
+        run(1, 0);
+        if (i < 35) // the pulse has just moved, that is no standstill yet
+            sent();
+    }
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_EQ(Control::Active, control.state());
+}
+
+TEST_F(MobeatzPulseHoldingTest, NotAboveTheTarget) {
+    run(300, 132);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPulseHoldingTest, NotAboveTheHighestLevel) {
+    control.setMaximumLevel(7);
+    run(600, 128);
+    EXPECT_EQ(QList<int>{7}, sent());
+}
+
+TEST_F(MobeatzPulseHoldingTest, NotWhileNobodyPedals) {
+    trainer.setCadence(0);
+    run(300, 128);
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_EQ(Control::Active, control.state());
+    trainer.setCadence(60);
+    run(29, 128);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPulseHoldingTest, NotFor3MinutesAfterThePulseWasTooHigh) {
+    run(45, 137);
+    ASSERT_FALSE(sent().isEmpty());
+    EXPECT_EQ(PulseEvent::Lowered, last());
+    run(130, 128);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPulseHoldingTest, NotWithoutWatts) {
+    trainer.sends = PulseTrainer::None;
+    run(300, 128);
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_NE(-1, control.status().indexOf(QStringLiteral("Keine Watt")));
+}
+
+// The trainer sends no more watts: the way down must not depend on them
+TEST_F(MobeatzPulseControlTest, LowersAlsoWithoutWattsButNeverRaises) {
+    begin(130);
+    trainer.sends = PulseTrainer::None;
+    run(300, 110);
+    EXPECT_TRUE(sent().isEmpty());
+    run(100, 150); // not at once: a jump of 40 is implausible at first
+    EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+    const QList<int> levels = sent();
+    ASSERT_GE(levels.size(), 2);
+    EXPECT_EQ(5, levels.first());
+    run(900, 110);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPulseControlTest, DoesNotStartWithoutWatts) {
+    trainer.sends = PulseTrainer::None;
+    run(5, 110);
+    EXPECT_FALSE(control.start());
+    EXPECT_NE(-1, control.refusal().indexOf(QStringLiteral("keine Watt")));
+}
+
+TEST_F(MobeatzPulseControlTest, ALevelByHandPausesIt) {
+    begin(100);
+    resistance.setByHand(9);
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_EQ(PulseEvent::Intervened, last());
+    sent();
+    run(300, 100);
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_TRUE(control.start());
+    run(33, 100);
+    EXPECT_EQ(10, resistance.level()) << "goes on from the level of the person";
+}
+
+TEST_F(MobeatzPulseControlTest, TheWindowIsUpToThePerson) {
+    EXPECT_EQ(5, control.window());
+    control.setWindow(1);
+    EXPECT_EQ(3, control.window());
+    control.setWindow(20);
+    EXPECT_EQ(10, control.window());
+    begin(122);
+    run(120, 122);
+    EXPECT_TRUE(sent().isEmpty());
+    control.setWindow(5);
+    run(5, 122);
+    EXPECT_EQ(QList<int>{7}, sent());
+}
+
+TEST_F(MobeatzPulseControlTest, TheDelayStaysInItsLimits) {
+    EXPECT_EQ(38, control.delay());
+    control.setDelay(5);
+    EXPECT_EQ(20, control.delay());
+    control.setDelay(300);
+    EXPECT_EQ(90, control.delay());
+}
+
 // Packets of the trainer in, bytes to the trainer out
 TEST_F(MobeatzPulseControlTest, WorksThroughTheDriverOfTheCrosstrainer) {
     using Access = TreadmillHeartRateTestAccess;
@@ -492,12 +729,18 @@ TEST_F(MobeatzPulseControlTest, WorksThroughTheDriverOfTheCrosstrainer) {
 }
 
 TEST_F(MobeatzPulseControlTest, EveryKindOfEventSurvivesTheDatabase) {
-    for (int kind = PulseEvent::Started; kind <= PulseEvent::SwitchedOff; kind++) {
-        const PulseEvent event{312, PulseEvent::Kind(kind), 8, 118, 130, 10};
+    for (int kind = PulseEvent::Started; kind <= PulseEvent::Loaded; kind++) {
+        const PulseEvent event{312, PulseEvent::Kind(kind), 8, 118, 130, 10, 7, 141, 150};
         EXPECT_EQ(kind, PulseEvent::fromString(event.toString()).kind);
+        EXPECT_EQ(event.text(), PulseEvent::fromString(event.toString()).text());
         EXPECT_NE(PulseEvent().text(), event.text());
     }
     EXPECT_EQ(PulseEvent::Unknown, PulseEvent::fromString(QStringLiteral("3 later 1 2 3 4")).kind);
+    // Of a training with an earlier version
+    EXPECT_EQ("Stufe 7 auf 8: Puls 118 unter dem Ziel 130",
+              PulseEvent::fromString(QStringLiteral("312 raised 8 118 130 10")).text().toStdString());
+    EXPECT_EQ("Stufe 9 auf 6: 182 W statt 150 W, die der Puls braucht",
+              PulseEvent::fromString(QStringLiteral("312 relieved 6 118 130 10 9 182 150")).text().toStdString());
 }
 
 } // namespace

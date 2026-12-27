@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_PULSECONTROL_H
 #define MOBEATZ_PULSECONTROL_H
 
+#include "powercontrol.h"
 #include "pulseevent.h"
 #include "resistancecontrol.h"
 #include "resistancemode.h"
@@ -11,20 +12,26 @@
 class LiveState;
 
 /**
- * Holds the pulse at a target by the resistance of the trainer (Pulsregelung), part of the live state. Not tried on a
- * real trainer yet.
+ * Holds the pulse at a target (Pulsregelung), part of the live state. Not tried on a real trainer yet.
  *
- * In doubt it does not raise. It goes one level at a time, never above the highest level the person allows, and leaves
- * the level as it is when it ends or pauses. Only start() makes it active: nothing resumes it by itself, and nothing
- * of that is stored.
+ * It decides slowly how many W the person needs for that, one level more or less at a time, and waits for the effect.
+ * PowerControl holds these W meanwhile: when the person pedals faster the level goes down at once, before the pulse
+ * knows. This one alone has the permission in ResistanceControl.
+ *
+ * In doubt it does not raise. It never goes above the highest level the person allows, and leaves the level as it is
+ * when it ends or pauses. Only start() makes it active: nothing resumes it by itself, and nothing of that is stored.
  */
 class PulseControl : public ResistanceMode {
     Q_OBJECT
     /** bpm. Stored, like the next two. */
     Q_PROPERTY(int target READ target WRITE setTarget NOTIFY changed)
     Q_PROPERTY(int maximumLevel READ maximumLevel WRITE setMaximumLevel NOTIFY changed)
-    /** Seconds between two changes. */
+    /** bpm the pulse may be off the target, stored like the next two. */
+    Q_PROPERTY(int window READ window WRITE setWindow NOTIFY changed)
+    /** Seconds after a change until it raises, or lowers because of the pulse. */
     Q_PROPERTY(int interval READ interval WRITE setInterval NOTIFY changed)
+    /** Seconds the pulse follows later (Pulsverzögerung). */
+    Q_PROPERTY(int delay READ delay WRITE setDelay NOTIFY changed)
     /** The last event of this training, empty without one, and its second. */
     Q_PROPERTY(QString lastText READ lastText NOTIFY changed)
     Q_PROPERTY(int lastSecond READ lastSecond NOTIFY changed)
@@ -36,6 +43,8 @@ class PulseControl : public ResistanceMode {
   public:
     static constexpr int shortestInterval = 20, longestInterval = 30; // s
     static constexpr int lowestTarget = 80;                           // bpm
+    static constexpr int smallestWindow = 3, largestWindow = 10;      // bpm
+    static constexpr int shortestDelay = 20, longestDelay = 90;       // s
 
     // All in ms
     static constexpr qint64 silentTime = 10000;  ///< Without a pulse for this long it never raises
@@ -46,7 +55,8 @@ class PulseControl : public ResistanceMode {
     static constexpr qint64 answerTime = 20000;  ///< The trainer has to report the commanded level by then
 
     explicit PulseControl(QObject *parent = nullptr);
-    void connectTo(ResistanceControl *control);
+    /** power: sets the level for this one. */
+    void connectTo(ResistanceControl *control, PowerControl *power);
 
     QString id() const override { return QStringLiteral("pulse"); }
     QString name() const override { return QStringLiteral("Puls"); }
@@ -62,6 +72,12 @@ class PulseControl : public ResistanceMode {
     void setMaximumLevel(int level);
     int interval() const;
     void setInterval(int seconds);
+    int window() const;
+    void setWindow(int beats);
+    int delay() const;
+    void setDelay(int seconds);
+    /** W it wants now, 0 while it does not know. */
+    int power() const { return qIsFinite(m_power) ? qRound(m_power) : 0; }
     QString status() const override { return m_status; }
     QString lastText() const { return m_events.isEmpty() ? QString() : m_events.constLast().text(); }
     int lastSecond() const { return m_events.isEmpty() ? 0 : m_events.constLast().second; }
@@ -75,7 +91,7 @@ class PulseControl : public ResistanceMode {
     bool start() override;
     void stop() override;
 
-    /** After ResistanceControl::update() and LiveState::update(). now: the same clock. */
+    /** After ResistanceControl::update(), LiveState::update() and PowerControl::update(). now: the same clock. */
     void update(const LiveState &live, bluetoothdevice *device, qint64 now);
     /** From LiveState: off, and without the events of the training before. */
     void trainingStarted();
@@ -90,14 +106,19 @@ class PulseControl : public ResistanceMode {
     };
 
     void end(State state, PulseEvent::Kind why);
-    void note(PulseEvent::Kind kind, int level);
+    void note(PulseEvent::Kind kind, int level, const PowerControl::Answer &change = {});
     void readPulse(qint64 now);
     void regulate(qint64 now);
+    /** What the pulse needs now. Returns the status. */
+    QString judge(qint64 now, int level, PowerControl::Order &order) const;
+    /** Some seconds after a step of the pulse: what the level gives is what the person needs. */
+    void measurePower(qint64 now, int level);
     /** Mean of the samples from this long ago until that long ago, NaN with too few. */
     double mean(qint64 now, qint64 from, qint64 to) const;
     void setStatus(const QString &status);
 
     ResistanceControl *m_control = nullptr;
+    PowerControl *m_powerControl = nullptr;
     QPointer<bluetoothdevice> m_device;
     bool m_offered = false;
     bool m_testing = false; // a Standardtest runs, its level has to stay
@@ -120,10 +141,18 @@ class PulseControl : public ResistanceMode {
     qint64 m_pedalingSince = -1;
     QVector<Sample> m_samples; // since start(), at most the last 30 seconds
 
-    qint64 m_changedAt = 0;     // the last change, or start()
-    qint64 m_loweredAt = -1;    // -1 not since start()
-    bool m_lastLowered = false; // the last change went down
-    int m_tooHigh = 0;          // the pulse went over the target on this level, 0 without one
+    double m_power = qQNaN();      // W, so many the person needs. NaN while unknown
+    bool m_measures = false;       // m_power is only expected yet
+    double m_expected = qQNaN();   // W, when it cannot be measured
+    double m_least = 0;            // W, so many it was before a raise
+    double m_cadence = qQNaN();    // then, rpm
+    qint64 m_changedAt = 0;        // the last change of the level, or start()
+    bool m_lastRaised = false;     // it went up
+    qint64 m_steppedAt = 0;        // the last one because of the pulse, or start()
+    bool m_stepped = false;        // there was one since start()
+    qint64 m_loweredAt = -1;       // the last one down because of the pulse, -1 not since start()
+    bool m_lastLowered = false;    // that was the last one because of the pulse
+    double m_tooMuch = qInf();     // W, with them the pulse went over the target
 };
 
 #endif // MOBEATZ_PULSECONTROL_H

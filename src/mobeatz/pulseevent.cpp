@@ -6,18 +6,19 @@ namespace {
 // In the order of PulseEvent::Kind. Stored, never change one
 const char *const ids[] = {"unknown",    "started", "raised",         "lowered", "intervened",   "noanswer",
                            "nopulse",    "implausible", "frozen",     "trainingpaused", "asleep", "abovemaximum",
-                           "stopped",    "disconnected", "replaced",  "switchedoff"};
+                           "stopped",    "disconnected", "replaced",  "switchedoff", "relieved",      "loaded"};
 constexpr int kinds = sizeof(ids) / sizeof(ids[0]);
 } // namespace
 
 QString PulseEvent::toString() const {
-    return QStringLiteral("%1 %2 %3 %4 %5 %6")
-        .arg(second)
-        .arg(QLatin1String(ids[kind]))
-        .arg(level)
-        .arg(heart)
-        .arg(target)
-        .arg(maximumLevel);
+    const QString text = QStringLiteral("%1 %2 %3 %4 %5 %6")
+                             .arg(second)
+                             .arg(QLatin1String(ids[kind]))
+                             .arg(level)
+                             .arg(heart)
+                             .arg(target)
+                             .arg(maximumLevel);
+    return before == 0 ? text : text + QStringLiteral(" %1 %2 %3").arg(before).arg(power).arg(neededPower);
 }
 
 PulseEvent PulseEvent::fromString(const QString &text) {
@@ -31,6 +32,9 @@ PulseEvent PulseEvent::fromString(const QString &text) {
     event.heart = parts.value(3).toInt();
     event.target = parts.value(4).toInt();
     event.maximumLevel = parts.value(5).toInt();
+    event.before = parts.value(6).toInt();
+    event.power = parts.value(7).toInt();
+    event.neededPower = parts.value(8).toInt();
     return event;
 }
 
@@ -42,6 +46,13 @@ QString PulseEvent::text() const {
         return QStringLiteral("Stufe %1 auf %2: Puls %3 unter dem Ziel %4").arg(level - 1).arg(level).arg(heart).arg(target);
     case Lowered:
         return QStringLiteral("Stufe %1 auf %2: Puls %3 über dem Ziel %4").arg(level + 1).arg(level).arg(heart).arg(target);
+    case Relieved:
+    case Loaded:
+        return QStringLiteral("Stufe %1 auf %2: %3 W statt %4 W, die der Puls braucht")
+            .arg(before)
+            .arg(level)
+            .arg(power)
+            .arg(neededPower);
     case Intervened:
         return QStringLiteral("Pausiert: Stufe %1 von Hand gewählt").arg(level);
     case NoAnswer:

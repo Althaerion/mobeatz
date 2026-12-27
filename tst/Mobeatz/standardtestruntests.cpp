@@ -277,10 +277,12 @@ TEST_F(MobeatzStandardTestRunTest, KnowsWhetherATrainingHasBegun) {
 TEST_F(MobeatzStandardTestRunTest, ThePulseControlStaysOffDuringTheTest) {
     settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
     PulseControl &pulse = *live.pulseControl();
-    pulse.connectTo(&control);
+    live.powerControl()->connectTo(&control);
+    pulse.connectTo(&control, live.powerControl());
     pulse.setMaximumLevel(20);
     const auto tick = [&] {
         train(1);
+        live.powerControl()->update(live, trainer, now);
         pulse.update(live, trainer, now);
     };
     load({{1, {section(60, PlanSection::Zone, 2)}}});

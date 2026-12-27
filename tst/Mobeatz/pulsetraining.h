@@ -26,11 +26,15 @@ class PulseTrainer : public StaticTrainer {
     resistance_t maxResistance() override { return 30; }
     void press(double level) { Resistance.setValue(level); }
     void setCadence(double cadence) { Cadence.setValue(cadence); }
-    void setWatts(double watts) { m_watt.setValue(watts); }
+    // Each second: 100 W, or what follows from level and cadence as in EllipticalSimulation
+    enum Power { Even, OfTheLevel, None } sends = Even;
     void second() {
         clock++;
         while (!coming.isEmpty() && coming.first().first <= clock)
             press(coming.takeFirst().second);
+        const double cadence = currentCadence().value();
+        if (sends != None)
+            setWatts(cadence == 0 ? 0 : sends == Even ? 100 : cadence * (0.8 + 0.15 * currentResistance().value()));
         if (!isPaused())
             setSeconds(++seconds);
     }
@@ -49,6 +53,7 @@ class PulseTraining : public testing::Test {
     PulseTrainer trainer;
     ResistanceControl resistance;
     LiveState live;
+    PowerControl power;
     PulseControl control;
     qint64 now = 0;
 
@@ -58,7 +63,8 @@ class PulseTraining : public testing::Test {
         settings.qsettings.setValue(HeartZones::maximumKey, 180);
         settings.qsettings.sync();
         settings.activate();
-        control.connectTo(&resistance);
+        power.connectTo(&resistance);
+        control.connectTo(&resistance, &power);
         control.setTarget(130);
         control.setMaximumLevel(10);
     }
@@ -67,6 +73,7 @@ class PulseTraining : public testing::Test {
             device = &trainer;
         resistance.update(device, now);
         live.update(device);
+        power.update(live, device, now);
         control.update(live, device, now);
     }
     /** Seconds with about this pulse. 0: nothing comes. */

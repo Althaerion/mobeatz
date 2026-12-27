@@ -11,6 +11,9 @@ namespace {
 /** One simulated person on one simulated trainer. All of them have 130 bpm at 143 W. */
 struct Ride {
     const char *name;
+    // Measured on the same ride with the control before (one level by the pulse alone, without looking at the power)
+    int insideBefore; // % within 5 bpm from minute 10
+    int overBefore;   // s more than 5 bpm over the target
     QVector<double> cadences; // rpm, one after the other
     int seconds = 240;        // each of them
     double gain = 0.42;       // bpm per W
@@ -23,26 +26,28 @@ struct Ride {
 };
 
 const QVector<double> music{62, 78, 55, 70, 85, 60};
-const Ride rides[] = {
-    {"even 62 rpm", {62}},
-    {"even 85 rpm", {85}},
-    {"quick pulse (15 s)", {55}, 240, 0.42, 0, 15},
-    {"slow pulse (75 s)", {62}, 240, 0.42, 15, 60},
-    {"very slow pulse (120 s)", {70}, 240, 0.42, 20, 100},
-    {"strong answer of the pulse", {62}, 240, 0.8},
-    {"weak answer of the pulse", {62}, 240, 0.25},
-    {"pulse drifts by 13 bpm", {62}, 240, 0.42, 10, 28, 1, 0.15, 1, 0.3},
-    {"trainer with coarse levels", {62}, 240, 0.42, 10, 28, 1, 0.35},
-    {"music, every 4 min", music, 240},
-    {"music, W ~ rpm^1.7", music, 240, 0.42, 10, 28, 1.7},
-    {"music, trainer 4 s late", music, 240, 0.42, 10, 28, 1, 0.15, 4},
-    {"music, slow pulse", music, 240, 0.42, 15, 60},
-    {"music, strong answer", music, 240, 0.8, 10, 28, 1.7},
-    {"music, every 2 min", music, 120, 0.42, 10, 28, 1.7},
-    {"55 and 85 rpm, every 5 min", {55, 85}, 300, 0.42, 10, 28, 1.7},
+const Ride even[] = {
+    {"even 62 rpm", 100, 0, {62}},
+    {"even 85 rpm", 100, 0, {85}},
+    {"quick pulse (15 s)", 100, 0, {55}, 240, 0.42, 0, 15},
+    {"slow pulse (75 s)", 100, 0, {62}, 240, 0.42, 15, 60},
+    {"very slow pulse (120 s)", 100, 0, {70}, 240, 0.42, 20, 100},
+    {"strong answer of the pulse", 100, 0, {62}, 240, 0.8},
+    {"weak answer of the pulse", 100, 0, {62}, 240, 0.25},
+    {"pulse drifts by 13 bpm", 100, 0, {62}, 240, 0.42, 10, 28, 1, 0.15, 1, 0.3},
+    {"trainer with coarse levels", 100, 0, {62}, 240, 0.42, 10, 28, 1, 0.35},
+};
+const Ride changing[] = {
+    {"music, every 4 min", 36, 271, music, 240},
+    {"music, W ~ rpm^1.7", 37, 530, music, 240, 0.42, 10, 28, 1.7},
+    {"music, trainer 4 s late", 36, 294, music, 240, 0.42, 10, 28, 1, 0.15, 4},
+    {"music, slow pulse", 38, 237, music, 240, 0.42, 15, 60},
+    {"music, strong answer", 23, 564, music, 240, 0.8, 10, 28, 1.7},
+    {"music, every 2 min", 16, 402, music, 120, 0.42, 10, 28, 1.7},
+    {"55 and 85 rpm, every 5 min", 33, 382, {55, 85}, 300, 0.42, 10, 28, 1.7},
 };
 
-class MobeatzPulseSimulation : public PulseTraining {
+class MobeatzPulseSimulationTest : public PulseTraining {
   protected:
     static constexpr int target = 130, minutes = 45;
     quint32 seed = 7;
@@ -137,29 +142,56 @@ class MobeatzPulseSimulation : public PulseTraining {
         result.inside = 100 * result.inside / qMax(1, late);
         return result;
     }
+    /** The first training on this trainer, or one when it knows it already. */
+    Result train(const Ride &one, bool known) {
+        trainer.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothUuid(), QStringLiteral("TEST%1").arg(known ? number : ++number), 0);
+        begin(one, 5);
+        ride(one, minutes * 60, true);
+        EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+        control.stop();
+        const Result r = result();
+        std::cout << (known ? "known   " : "unknown ") << one.name << ": in the window after " << r.settled << " s, at most " << std::fixed
+                  << std::setprecision(1) << r.most << " bpm over, " << r.over5 << " s over 5, " << r.over10
+                  << " s over 10, from minute 10 " << r.inside << " % inside, " << r.lowest << " to " << r.highest << " bpm, "
+                  << r.changes << " changes, " << r.turns << " turns in 10 minutes, " << qRound(r.peak) << " W" << std::endl;
+        return r;
+    }
+    int number = 20000;
+
+    MobeatzPulseSimulationTest() {
+        control.setTarget(target);
+        control.setMaximumLevel(25);
+    }
 };
 
-TEST_F(MobeatzPulseSimulation, ComparesTheRides) {
-    control.setTarget(target);
-    control.setMaximumLevel(25);
-    int number = 0;
-    std::cout << "TABLE ride | until in the window | most over | s over 5 | s over 10 | % inside | lowest to highest | changes | turns | W" << std::endl;
-    for (const int interval : {30, 20}) {
-        control.setInterval(interval);
-        for (const Ride &one : rides) {
-            trainer.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothUuid(), QStringLiteral("TEST%1").arg(++number), 0);
-            for (const char *training : {"first ", "second"}) {
-                begin(one, 5);
-                ride(one, minutes * 60, true);
-                const Result r = result();
-                std::cout << "TABLE " << interval << " s, " << training << ", " << std::setw(28) << std::left << one.name << " | " << r.settled << " | " << std::fixed << std::setprecision(1)
-                          << r.most << " | " << r.over5 << " | " << r.over10 << " | " << r.inside << " | " << r.lowest << " to "
-                          << r.highest << " | " << r.changes << " | " << r.turns << " | " << qRound(r.peak) << std::endl;
-                EXPECT_EQ(Control::Active, control.state()) << one.name << ": " << qPrintable(control.lastText());
-                control.stop();
-            }
-        }
+// It assumes 38 seconds of delay for all of them
+TEST_F(MobeatzPulseSimulationTest, DoesNotSwingWithAnEvenCadenceHoweverThePulseFollows) {
+    for (const Ride &one : even) {
+        SCOPED_TRACE(one.name);
+        const Result r = train(one, false);
+        EXPECT_GE(r.inside, one.insideBefore);
+        EXPECT_LE(r.over5, one.overBefore);
+        EXPECT_LE(r.settled, 360);
+        EXPECT_LE(r.changes, 8);
+        EXPECT_LE(r.turns, 1);
     }
 }
+
+class MobeatzPulseMusicTest : public MobeatzPulseSimulationTest, public testing::WithParamInterface<bool> {};
+
+// The song changes, and with it the cadence. The level follows it, that is no swinging: the pulse stays below
+TEST_P(MobeatzPulseMusicTest, KeepsThePulseLowWhenThePersonPedalsFaster) {
+    for (const Ride &one : changing) {
+        SCOPED_TRACE(one.name);
+        if (GetParam())
+            train(one, false);
+        const Result r = train(one, GetParam());
+        EXPECT_GE(r.inside, one.insideBefore);
+        EXPECT_LE(r.over5, one.overBefore / 5);
+        EXPECT_EQ(0, r.over10);
+        EXPECT_LE(r.turns, 7);
+    }
+}
+INSTANTIATE_TEST_SUITE_P(TrainerUnknownAndKnown, MobeatzPulseMusicTest, testing::Bool());
 
 } // namespace

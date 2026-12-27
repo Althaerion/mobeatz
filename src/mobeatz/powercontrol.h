@@ -19,6 +19,8 @@ class LiveState;
  * change is one level. It looks at the effect before the next one. Only when the person suddenly pedals faster it lowers
  * without waiting, see largestRelief. In doubt it does not raise. It never goes above the highest level the person allows, and leaves the level as it is when it ends
  * or pauses. Only start() makes it active: nothing resumes it by itself, and nothing of that is stored.
+ *
+ * While PulseControl is active this one is off, but sets the level for it, see hold().
  */
 class PowerControl : public ResistanceMode {
     Q_OBJECT
@@ -78,6 +80,31 @@ class PowerControl : public ResistanceMode {
     bool replacesPlan() const { return m_control && m_control->owner() == ResistanceControl::Plan; }
     bool interrupted() const { return m_state == Paused && m_interrupted; }
 
+    /** What PulseControl wants now. It has the permission, and decides about pauses and limits. */
+    struct Order {
+        double power = qQNaN();   ///< W to hold, NaN while unknown: then only step counts
+        double tooMuch = qInf();  ///< W, no raise to a level that gives so many
+        int maximumLevel = 1;
+        bool mayRaise = false;    ///< One level, when the power is too low
+        int step = 0;             ///< The pulse wants one level more (1) or less (-1), whatever the power is
+    };
+    struct Answer {
+        int before = 0, after = 0; ///< Levels, the same when it changed nothing
+        double power = qQNaN();    ///< W before
+        double expected = qQNaN(); ///< W on the level after a step
+    };
+    /** PulseControl has started. */
+    void beginToHold();
+    /** Sets the level for PulseControl by the rules of this control. After update(). */
+    Answer hold(const Order &order);
+    /** The trainer sends W that say something about the level. */
+    bool measures() const;
+    /** Mean W and rpm of the samples that are at least to and less than from ms old, NaN without. */
+    double powerBetween(qint64 from, qint64 to) const { return mean(m_now, from, to).power; }
+    /** The same on this level for the last seconds, while the cadence is steady. */
+    double steadyPower(int level) const { return steady(m_now) ? mean(m_now, 8000, 0, level).power : qQNaN(); }
+    double cadence() const { return mean(m_now, meanTime, 0).cadence; }
+
     /** Takes the resistance from the one before. */
     bool start() override;
     void stop() override;
@@ -103,20 +130,30 @@ class PowerControl : public ResistanceMode {
         double power = qQNaN(), cadence = qQNaN();
         int count = 0;
     };
-    static constexpr qint64 keptTime = 42000; // ms
+    static constexpr qint64 keptTime = 130000; // ms, PulseControl asks for what was some time ago
+    struct Task { // what adjust() has to do, for itself or for PulseControl
+        ResistanceControl::Owner owner;
+        double target, tolerance, tooMuch; // W
+        int maximumLevel, largestRaise;
+        bool mayRaise;
+    };
 
     void end(State state, const QString &why);
     void disconnected();
     void note(const QString &what, int before, int after, const Values &values);
     void readValues(qint64 now);
     void regulate(qint64 now);
+    /** Changes the level if the power needs it. What it does or waits for, for the status. */
+    QString adjust(qint64 now, int level);
     /** The person suddenly pedals faster and that is too much: lowers without waiting. False if not. */
     bool relieve(qint64 now, int level);
     /** The level that comes nearest to the target at this cadence, going from the present one up (1) or down (-1), at
         most so many levels. The present one when none is better, 0 when the model does not know enough. */
     int fitting(int level, const Values &values, double cadence, int direction, int most) const;
+    /** W on the next level at the same cadence, without the model a guess. */
+    double expected(int level, int next, const Values &values) const;
     /** what: with the places level before, after, power and target. */
-    void lower(int level, int levels, const Values &values, const QString &what);
+    bool change(int level, int next, const Values &values, const QString &what);
     /** Of the samples younger than from and at least to ms old. level: only of those on it. */
     Values mean(qint64 now, qint64 from, qint64 to, int level = 0) const;
     /** The cadence is the same for some seconds. */
@@ -141,6 +178,9 @@ class PowerControl : public ResistanceMode {
     qint64 m_valuesAt = -1;  // the last usable ones, -1 without
     QVector<Sample> m_samples; // as long as keptTime
     PowerModel m_model;
+    bool m_learns = false;
+    Task m_task{};
+    Answer m_answer;
     qint64 m_storedAt = 0; // the model
 
     qint64 m_changedAt = 0; // the last change, or start()

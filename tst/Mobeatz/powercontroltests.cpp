@@ -535,7 +535,7 @@ TEST_F(MobeatzPowerControlTest, OnlyOneOfWattAndPulseSetsTheResistance) {
     settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
     settings.qsettings.sync();
     PulseControl pulse;
-    pulse.connectTo(&resistance);
+    pulse.connectTo(&resistance, &control);
     begin();
     pulse.update(live, &trainer, now);
     trainer.setHeart(100);
