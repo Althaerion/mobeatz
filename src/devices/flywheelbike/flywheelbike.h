@@ -27,12 +27,13 @@
 #include <QString>
 
 #include "devices/bike.h"
+#include "mobeatz/icgbike.h"
 
 #ifdef Q_OS_IOS
 #include "ios/lockscreen.h"
 #endif
 
-class flywheelbike : public bike {
+class flywheelbike : public bike, public IcgBike {
     Q_OBJECT
   public:
     flywheelbike(bool noWriteResistance, bool noHeartService);
@@ -42,6 +43,8 @@ class flywheelbike : public bike {
     // Mobeatz
     friend class RawReplay; // feeds a recording
     friend class MobeatzBikeAccess;
+    QList<QLowEnergyService *> bluetoothServices() const override { return {gattCommunicationChannelService}; }
+    RawRecorder *recorder() override { return &rawRecorder; }
     void processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue);
     void updateMetrics();
     uint8_t zero_fix_filter = 0;

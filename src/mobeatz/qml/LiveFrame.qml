@@ -25,7 +25,7 @@ Item {
     signal pageRequested(string source) // a page of the menu, over the training
     signal musicBeatClicked()
     signal timeClicked() // a field with the time of the training
-    signal ftpClicked() // it is missing
+    signal ftpClicked() // it is missing, or chosen in "Mehr"
     signal viewChosen(var view) // of views
 
     // The back button of Android closes a page over the view, see MobeatzShell.goBack()
@@ -238,6 +238,7 @@ Item {
             timeWindow: frame.timeWindow
             templates: frame.templates
             musicBeat: frame.live !== null && frame.live.musicBeat.offered
+            bike: frame.live !== null && frame.live.cycling.bike
             templateChosen: frame.live !== null && frame.live.templateTraining.active
             evaluation: frame.evaluation !== null
             gains: frame.gains
@@ -253,6 +254,7 @@ Item {
             onDevicesRequested: { frame.devicesClicked(); frame.moreOpen = false }
             onPageRequested: { frame.pageRequested(source); frame.moreOpen = false }
             onFieldsRequested: { frame.moreOpen = false; fieldEditor.show(pages.currentItem.view, null) }
+            onFtpRequested: { frame.ftpClicked(); frame.moreOpen = false }
             onMusicBeatRequested: { frame.musicBeatClicked(); frame.moreOpen = false }
         }
     }

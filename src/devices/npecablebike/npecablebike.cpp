@@ -125,6 +125,7 @@ void npecablebike::characteristicChanged(const QLowEnergyCharacteristic &charact
 
 void npecablebike::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue) {
     rawRecorder.packet(uuid, newValue);
+    readIcg(uuid, newValue);
     QDateTime now = QDateTime::currentDateTime();
     // qDebug() << "characteristicChanged" << characteristic.uuid() << newValue << newValue.length();
     QSettings settings;

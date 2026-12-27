@@ -12,6 +12,7 @@
 namespace IcgPackets {
 
 const QBluetoothUuid ownService(QStringLiteral("6e400003-b5a3-f393-e0a9-e50e24dcca9e")); // what the bike sends there
+const QBluetoothUuid toTheBike(QStringLiteral("6e400002-b5a3-f393-e0a9-e50e24dcca9e")); // and gets
 const QBluetoothUuid cadenceMeasurement(quint16(0x2A5B)), powerMeasurement(quint16(0x2A63)),
     heartMeasurement(quint16(0x2A37)), indoorBikeData(quint16(0x2AD2));
 
@@ -61,6 +62,9 @@ inline QByteArray liveMessage(const Second &second) {
     append(20, 2);  // energy
     return message(12, data);
 }
+
+/** The user data that QZ sends to an IC5: 42 years, 91 kg, FTP 226 W and maximum pulse 184, as far as one can guess. */
+inline QByteArray knownUserData() { return QByteArray::fromHex("ff0c02002a5b0200e2b8014a4a2655"); }
 
 inline QList<QByteArray> packets(const QByteArray &message) {
     QList<QByteArray> result;

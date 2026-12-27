@@ -10,6 +10,8 @@
 #include "connectiongap.h"
 #include "deviceselection.h"
 #include "evaluationstate.h"
+#include "ftpsuggestion.h"
+#include "ftptransfer.h"
 #include "healthconnect.h"
 #include "heartzoneeditor.h"
 #include "livestate.h"
@@ -37,6 +39,10 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(HeartZoneEditor *zones READ zones CONSTANT)
     /** Weight, height and sex. */
     Q_PROPERTY(BodyData *body READ body CONSTANT)
+    /** A higher FTP after a good ride. */
+    Q_PROPERTY(FtpSuggestion *ftpSuggestion READ ftpSuggestion CONSTANT)
+    /** The way of the FTP to a bike of ICG. */
+    Q_PROPERTY(FtpTransfer *ftpTransfer READ ftpTransfer CONSTANT)
     /** Keeps weight and height the same in Health Connect. */
     Q_PROPERTY(BodySync *bodySync READ bodySync CONSTANT)
     /** Notification and floating window while another app is in front. */
@@ -75,6 +81,8 @@ class MobeatzApp : public QObject {
     EvaluationState *evaluation() { return &m_evaluation; }
     HeartZoneEditor *zones() { return &m_zones; }
     BodyData *body() { return &m_body; }
+    FtpSuggestion *ftpSuggestion() { return &m_ftpSuggestion; }
+    FtpTransfer *ftpTransfer() { return &m_ftpTransfer; }
     BodySync *bodySync() { return &m_bodySync; }
     BackgroundDisplay *background() { return &m_background; }
     Announcements *announcements() { return &m_announcements; }
@@ -135,6 +143,8 @@ class MobeatzApp : public QObject {
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
     BodyData m_body;
+    FtpSuggestion m_ftpSuggestion{&m_body};
+    FtpTransfer m_ftpTransfer;
     BodySync m_bodySync{&m_body};
     BackgroundDisplay m_background;
     Announcements m_announcements{m_live};

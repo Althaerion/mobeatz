@@ -26,6 +26,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_evaluation, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_zones, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_body, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_ftpSuggestion, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_ftpTransfer, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_bodySync, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_background, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_announcements, QQmlEngine::CppOwnership);
@@ -71,6 +73,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_live.pulseControl()->update(m_live, device, now);
         m_live.powerControl()->update(m_live, device, now);
         m_resistanceBar.update(device);
+        m_ftpTransfer.update(device, now);
         const Qt::ApplicationState state = qGuiApp->applicationState(); // inactive is still visible
         m_live.musicBeat()->update(m_live, device, state == Qt::ApplicationActive || state == Qt::ApplicationInactive);
         m_announcements.update();
@@ -144,6 +147,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
 void MobeatzApp::setTrainings(TrainingStore *trainings) {
     m_trainings = trainings;
     m_live.earlier()->setStore(trainings);
+    m_ftpSuggestion.setStore(trainings);
     m_backup = new Backup(trainings, &m_plans, this);
     QQmlEngine::setObjectOwnership(m_backup, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(trainings, QQmlEngine::CppOwnership);
