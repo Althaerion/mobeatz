@@ -2487,8 +2487,7 @@ void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const Q
             const double level = (double)(((uint16_t)((uint8_t)newValue.at(index + 1)) << 8) |
                                           (uint16_t)((uint8_t)newValue.at(index)));
             // Mobeatz: the same level as the elliptical driver shows for this trainer
-            Resistance = evaluation.sentResistance(
-                level, TrainerDriver::levelsInTenths(bluetoothDevice.name()) ? level / 10.0 : level);
+            Resistance = evaluation.sentResistance(level, TrainerDriver::shownLevel(bluetoothDevice.name(), level));
             index += 2;
             emit debug(QStringLiteral("Current Resistance: ") + QString::number(Resistance.value()));
         }

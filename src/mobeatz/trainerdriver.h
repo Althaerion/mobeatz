@@ -53,9 +53,9 @@ bool bikeWithoutFtms(const QBluetoothDeviceInfo &trainer);
 /** One line for the log: the driver, where the choice came from, and only the end of the address. */
 QString description(const QBluetoothAddress &trainer, const QString &name);
 
-/** The trainer reports its levels in tenths in the Cross Trainer Data (0x2ACE): 110 is level 11. Only for trainers whose
-    recordings show it, by the Bluetooth name. The FTMS standard is no help, others send whole levels. */
-bool levelsInTenths(const QString &trainerName);
+/** The level a trainer reports in the Cross Trainer Data (0x2ACE), as it shows it itself. Some send tenths, 110 is level
+    11: only those whose recordings show it, by the Bluetooth name. The FTMS standard is no help, others send whole ones. */
+double shownLevel(const QString &trainerName, double reported);
 } // namespace TrainerDriver
 
 #endif // MOBEATZ_TRAINERDRIVER_H
