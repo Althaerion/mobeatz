@@ -17,6 +17,8 @@ struct Announcement {
 
     /** Target and duration of a section. */
     static Announcement of(const PlanSection &section, bool withDuration = true);
+    /** From this level to that one, by hand. */
+    static Announcement ofLevel(int from, int to);
     /** Followed by another one. Without a recording for one of them there is none for both. */
     Announcement operator+(const Announcement &next) const;
 };
@@ -41,7 +43,8 @@ class AnnouncementOutput {
 
 /**
  * What is said in the training and when (Ansagen). With a plan: ten seconds before a section ends, the next one with
- * target and duration, the half and the end. Without one what TargetTime tells about the time. Only what is true now is
+ * target and duration, the half and the end. Without one what TargetTime tells about the time. In both cases the level
+ * that the person should set, when a regulation only says it (LevelGuide). Only what is true now is
  * said, nothing is made up for later. Each kind of announcement can be switched off by itself.
  */
 class Announcements : public QObject {
@@ -62,6 +65,8 @@ class Announcements : public QObject {
 
     QVariantList kinds() const;
     Q_INVOKABLE void setKind(const QString &id, bool on);
+    /** sayLevel() can be heard. */
+    Q_INVOKABLE static bool tellsLevels();
     /** Says the sentence of this kind, also when it or all announcements are off. */
     Q_INVOKABLE void playExample(const QString &id);
 
@@ -75,7 +80,13 @@ class Announcements : public QObject {
     /** The second of the plan at which its half is said: not close to a change, 0 if there is no such second. */
     static int halfOf(const QVector<PlanSection> &sections);
 
+  public slots:
+    /** "Drei Stufen höher! Jetzt Stufe neun!" */
+    void sayLevel(int from, int to);
+
   signals:
+    /** Something else than a level is being said. */
+    void otherSaid();
     void volumeChanged();
     void kindsChanged();
 

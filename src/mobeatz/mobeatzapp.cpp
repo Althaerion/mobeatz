@@ -57,6 +57,13 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         if (m_manager->device())
             m_manager->device()->rawRecorder.pulseControl("power " + event.toUtf8());
     });
+    connect(&m_levelGuide, &LevelGuide::due, &m_announcements, &Announcements::sayLevel);
+    connect(&m_announcements, &Announcements::otherSaid, &m_levelGuide, &LevelGuide::otherSpeaks);
+    // For the next look at a recording: what she was told and when she did it
+    connect(resistance(), &ResistanceControl::wantedChanged, this, [this](int level, int wanted) {
+        if (m_manager->device())
+            m_manager->device()->rawRecorder.pulseControl(QStringLiteral("guide %1 %2").arg(level).arg(wanted).toUtf8());
+    });
     m_clock.start();
 
     // The app was closed during a simulation: the next start searches for a real trainer
@@ -78,6 +85,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_live.powerControl()->update(m_live, device, now);
         m_live.pulseControl()->update(m_live, device, now);
         m_resistanceBar.update(device);
+        m_levelGuide.update(*resistance(), now);
         m_ftpTransfer.update(device, now);
         const Qt::ApplicationState state = qGuiApp->applicationState(); // inactive is still visible
         m_live.musicBeat()->update(m_live, device, state == Qt::ApplicationActive || state == Qt::ApplicationInactive);

@@ -25,7 +25,7 @@ const QString volumeKey = QStringLiteral("mobeatz/announcement_volume");
 const QString warningName = QStringLiteral("vorwarnung"), lastName = QStringLiteral("letzter"),
               halfName = QStringLiteral("haelfte"), fiveMinutesName = QStringLiteral("fuenf-minuten"),
               doneName = QStringLiteral("geschafft"), changeName = QStringLiteral("wechsel"),
-              praiseName = QStringLiteral("zeit"), leftName = QStringLiteral("rest");
+              praiseName = QStringLiteral("zeit"), leftName = QStringLiteral("rest"), levelName = QStringLiteral("handstufe");
 
 // The kinds: id, on the page, the recordings of the example
 const struct {
@@ -36,6 +36,7 @@ const struct {
                 {halfName, QStringLiteral("Hälfte"), QStringLiteral("haelfte-2")},
                 {fiveMinutesName, QStringLiteral("Letzte fünf Minuten"), QStringLiteral("fuenf-minuten-1")},
                 {doneName, QStringLiteral("Geschafft"), QStringLiteral("geschafft-1")},
+                {levelName, QStringLiteral("Stufe, die du stellst"), QStringLiteral("hoeher-3+stufe-9")},
                 {changeName, QStringLiteral("Wechsel der Vorgabe"), QStringLiteral("stufe-12+dauer-180s")},
                 {warningName, QStringLiteral("Zehn Sekunden vorher"), QStringLiteral("vorwarnung-1")},
                 {lastName, QStringLiteral("Letzter Abschnitt"), QStringLiteral("letzter-1")}};
@@ -107,6 +108,19 @@ Announcement Announcement::of(const PlanSection &section, bool withDuration) {
         }
     }
     return announcement;
+}
+
+Announcement Announcement::ofLevel(int from, int to) {
+    const bool up = to > from;
+    const int levels = qAbs(to - from);
+    const QString file = (up ? QStringLiteral("hoeher-%1") : QStringLiteral("tiefer-%1")).arg(levels);
+    const QString count = levels == 1 ? QStringLiteral("Eine Stufe ") : QStringLiteral("%1 Stufen ").arg(levels);
+    const Announcement change{recordings().contains(file) ? QStringList(file) : QStringList(),
+                              count + (up ? QStringLiteral("höher!") : QStringLiteral("tiefer!"))};
+    PlanSection section;
+    section.kind = PlanSection::Resistance;
+    section.value = to;
+    return change + of(section, false);
 }
 
 Announcement Announcement::operator+(const Announcement &next) const {
@@ -213,6 +227,7 @@ void Announcements::update() {
             say(sayLast ? now + next(lastName) : now);
         else if (sayLast)
             say(next(lastName));
+        emit otherSaid();
     } else if (!last && section.seconds >= shortestWarned && before > warning && remaining <= warning &&
              remaining >= warning - late)
         sayNext(warningName, warningName);
@@ -228,8 +243,17 @@ void Announcements::say(const Announcement &announcement) {
 }
 
 void Announcements::sayNext(const QString &kind, const QString &name) {
-    if (wanted(kind))
-        say(next(name));
+    if (!wanted(kind))
+        return;
+    say(next(name));
+    emit otherSaid();
+}
+
+bool Announcements::tellsLevels() { return AppFunctions::isOn(QStringLiteral("announcements")) && wanted(levelName); }
+
+void Announcements::sayLevel(int from, int to) {
+    if (wanted(levelName))
+        say(Announcement::ofLevel(from, to));
 }
 
 QVariantList Announcements::kinds() const {
