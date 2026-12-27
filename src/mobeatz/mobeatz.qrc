@@ -50,6 +50,7 @@
         <file>qml/PosterView.qml</file>
         <file>qml/PulseControlBar.qml</file>
         <file>qml/PulseControlPage.qml</file>
+        <file>qml/PulseGlow.qml</file>
         <file>qml/PulsePowerChart.qml</file>
         <file>qml/PulsePowerPanel.qml</file>
         <file>qml/PulseRecoveryPanel.qml</file>

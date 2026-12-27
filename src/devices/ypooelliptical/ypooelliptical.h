@@ -84,7 +84,7 @@ class ypooelliptical : public elliptical {
     metric instantCadence;
     // MX_AS: the levels the trainer accepts, as far as it reports them
     resistance_t mxMinResistance = 1;
-    resistance_t mxMaxResistance = max_resistance;
+    resistance_t mxMaxResistance = 25; // the highest level of the known consoles, for a trainer without a range
     // MX_AS: the format of the resistance command on this connection. Some trainers may refuse 16 bit and take the
     // one byte of the other devices, which ends at level 25
     static constexpr resistance_t mxOneByteMaxResistance = 25;

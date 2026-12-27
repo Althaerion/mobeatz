@@ -449,6 +449,7 @@ TEST_F(MobeatzPulseControlTest, WorksThroughTheDriverOfTheCrosstrainer) {
     RecordingElliptical device;
     Access::selectMatrix(device);
     Access::connectWithoutBluetooth(device);
+    Access::feedResistanceRange(device, QByteArray::fromHex("0a 00 2c 01 0a 00")); // levels 1 to 30
     device.setPaused(false);
     const auto train = [&](int seconds, int level, int heart) {
         for (int i = 0; i < seconds; i++) {

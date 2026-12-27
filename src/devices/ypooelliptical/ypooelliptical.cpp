@@ -568,8 +568,11 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
         
         if (Flags.resistanceLvl) {
             if (!ensurePacketBytes(2, "resistanceLvl")) return;
-            Resistance = evaluation.sentResistance((double)(((uint16_t)((uint8_t)lastPacket.at(index + 1)) << 8) |
-                                                   (uint16_t)((uint8_t)lastPacket.at(index))));
+            const double level = (double)(((uint16_t)((uint8_t)lastPacket.at(index + 1)) << 8) |
+                                          (uint16_t)((uint8_t)lastPacket.at(index)));
+            // Mobeatz: in tenths, as the level is commanded
+            Resistance = evaluation.sentResistance(
+                level, TrainerDriver::levelsInTenths(bluetoothDevice.name()) ? level / 10.0 : level);
             
             // FTMS Spec Compliant Machines (0.1 Resolution, so 50 = 5.0)
             if(TRUE_ELLIPTICAL) {

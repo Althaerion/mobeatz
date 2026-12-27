@@ -202,6 +202,12 @@ LiveView {
         }
     }
 
+    PulseGlow {
+        x: mark.x; y: mark.y; width: mark.width; height: mark.height
+        radius: mark.radius
+        reach: 20
+        live: view.live; beat: heartBeat.beat; still: view.reducedMotion
+    }
     Rectangle { // the pulse now, its heart on the tip of the ridge
         id: mark
         objectName: "mark"

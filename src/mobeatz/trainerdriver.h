@@ -21,6 +21,10 @@ constexpr char chosenProperty[] = "mobeatzCrossTrainer";
 QString choice(const QBluetoothAddress &trainer);
 void choose(const QBluetoothAddress &trainer, const QString &driver);
 bool isCrossTrainer(const QBluetoothAddress &trainer);
+
+/** The trainer reports its levels in tenths in the Cross Trainer Data (0x2ACE): 110 is level 11. Only for trainers whose
+    recordings show it, by the Bluetooth name. The FTMS standard is no help, others send whole levels. */
+bool levelsInTenths(const QString &trainerName);
 } // namespace TrainerDriver
 
 #endif // MOBEATZ_TRAINERDRIVER_H
