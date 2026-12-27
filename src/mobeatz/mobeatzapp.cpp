@@ -63,6 +63,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_gap.update(device);
         m_live.update(device, m_manager->heartRateDevice());
         m_live.pulseControl()->update(m_live, device, now);
+        const Qt::ApplicationState state = qGuiApp->applicationState(); // inactive is still visible
+        m_live.musicBeat()->update(m_live, device, state == Qt::ApplicationActive || state == Qt::ApplicationInactive);
         m_announcements.update();
         m_standardTests.update(m_live, device, now);
         m_recovery.update(device, antHeartRate(), m_live.paused(), PulseRecovery::clock());
@@ -150,9 +152,11 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
         }
         m_live.targetTime()->trainingFinished();
         m_gap.trainingFinished();
+        m_live.musicBeat()->trainingFinished();
     });
     m_recovery.setStore(trainings);
     connect(trainings, &TrainingStore::extended, m_live.targetTime(), &TargetTime::trainingFinished);
+    connect(trainings, &TrainingStore::extended, m_live.musicBeat(), &MusicBeat::trainingFinished);
     connect(trainings, &TrainingStore::extended, &m_gap, &ConnectionGap::trainingFinished);
     m_standardTests.setStore(trainings); // after the plan was noted, it adds to that
     connect(trainings, &TrainingStore::changed, this, [this] {

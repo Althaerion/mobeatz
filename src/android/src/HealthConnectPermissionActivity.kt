@@ -38,7 +38,9 @@ class HealthConnectPermissionActivity : ComponentActivity() {
                         "Distanz, Geschwindigkeit, Pausen und Kalorien.\n\n" +
                         "Wenn du es erlaubst, liest Mobeatz dein Gewicht und deine Größe und berechnet damit deine " +
                         "Kalorien. Änderst du die beiden Werte in Mobeatz, stehen sie danach auch in Health Connect. " +
-                        "Sonst liest Mobeatz dort nichts."
+                        "Sonst liest Mobeatz dort nichts.\n\n" +
+                        "Der Ton für die Beta-Funktion „Musiktakt“ hat damit nichts zu tun: Er bleibt im " +
+                        "Arbeitsspeicher deines Handys. Mobeatz speichert und verschickt ihn nicht."
                 )
                 .setPositiveButton(android.R.string.ok, null)
                 .setOnDismissListener { finish() }

@@ -44,12 +44,11 @@ class MobeatzGapNoticeTest : public testing::Test {
         QObject::connect(&sender, &QTimer::timeout, [this] {
             if (manager->device() != trainer)
                 return;
-            trainer->heartRate(uint8_t(pulse = pulse == 120 ? 121 : 120)); // from a belt
-            if (!trainer->connected())
-                return;
             MatrixPackets::Second second;
             second.level = 11; // this model sends whole ones
-            Access::feed(*trainer, MatrixPackets::crossTrainerData(second));
+            if (trainer->connected())
+                Access::feed(*trainer, MatrixPackets::crossTrainerData(second));
+            trainer->heartRate(uint8_t(pulse = pulse == 120 ? 121 : 120)); // from a belt
         });
         sender.start(200);
         ASSERT_TRUE(QTest::qWaitFor([this] { return app->live()->seconds() >= 2; }, 8000));
