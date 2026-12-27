@@ -121,6 +121,42 @@ class HealthTransferTest {
         assertTrue(store.only<ExerciseSessionRecord>().segments.all { it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE })
     }
 
+    // Paused again before the next value: Health Connect refuses segments that overlap, and the whole training with them
+    @Test
+    fun `several pauses in the same second are one`() {
+        val store = Store()
+        val long = training(power = List(4500) { 150 }, heart = List(4500) { 140 }, cadence = List(4500) { 72 })
+            .put("pauses", JSONArray(listOf(100, 20, 1500, 4, 1500, 26, 1500, 1)))
+        assertEquals(HealthTransfer.Result("sent", ""), send(long, store))
+        val session = store.only<ExerciseSessionRecord>()
+        assertEquals(
+            listOf(start.plusSeconds(100) to start.plusSeconds(120), start.plusSeconds(1520) to start.plusSeconds(1551)),
+            session.segments.map { it.startTime to it.endTime }
+        )
+        assertEquals(start.plusSeconds(4499 + 51), session.endTime)
+        assertEquals(4500, store.only<HeartRateRecord>().samples.size)
+        assertEquals(session.endTime, store.only<HeartRateRecord>().samples.last().time)
+    }
+
+    // Android checks more than the library in this test
+    @Test
+    fun `refused pauses do not take the training with them`() {
+        val store = object : HealthRecords {
+            val kept = Store()
+            override suspend fun grantedPermissions() = kept.grantedPermissions()
+            override suspend fun insert(records: List<Record>) {
+                if (records.any { it is ExerciseSessionRecord && it.segments.isNotEmpty() }) throw IllegalArgumentException("segments")
+                kept.insert(records)
+            }
+        }
+        assertEquals(
+            HealthTransfer.Result("sent", "Es fehlt: Pausen (Health Connect lehnt die Werte ab)."),
+            send(training().put("pauses", JSONArray(listOf(10, 45))), store)
+        )
+        assertEquals(start.plusSeconds(59 + 45), store.kept.only<ExerciseSessionRecord>().endTime)
+        assertEquals(8, store.kept.records.size)
+    }
+
     @Test
     fun `a training without its own name is called by the equipment`() {
         val store = Store()
@@ -220,19 +256,24 @@ class HealthTransferTest {
     }
 
     @Test
-    fun `missing and impossible values are left out and stop nothing`() {
+    fun `impossible values are left out and named, missing ones only left out`() {
         val store = Store()
         val result = send(
             training(
                 heart = listOf(null, 0, 140, 301, -5),
                 power = listOf(null, 0, 150, 100001, -1),
-                cadence = listOf(null, 0, 72, 10001, -1)
-            ), store
+                cadence = listOf(null, 0, 72, 10001, 70)
+            ).put("speed", JSONArray(List(5) { 9 })), store
         )
-        assertEquals(HealthTransfer.Result("sent", ""), result)
+        // No pulse is 0
+        assertEquals(
+            HealthTransfer.Result(
+                "sent", "Es fehlt: Puls (2 ungültige Werte), Leistung (2 ungültige Werte), Tritte (1 ungültiger Wert)."
+            ), result
+        )
         assertEquals(listOf(140L), store.only<HeartRateRecord>().samples.map { it.beatsPerMinute })
         assertEquals(listOf(0.0, 150.0), store.only<PowerRecord>().samples.map { it.power.inWatts })
-        assertEquals(listOf(0.0, 72.0), store.only<CyclingPedalingCadenceRecord>().samples.map { it.revolutionsPerMinute })
+        assertEquals(listOf(0.0, 72.0, 70.0), store.only<CyclingPedalingCadenceRecord>().samples.map { it.revolutionsPerMinute })
     }
 
     @Test
