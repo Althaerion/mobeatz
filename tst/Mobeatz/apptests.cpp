@@ -808,7 +808,7 @@ TEST(MobeatzAppTest, AGapInTheTrainingWithAPlan) {
     EXPECT_NEAR(distance, trainer->odometer(), 0.008);
     EXPECT_EQ(ResistanceControl::Nobody, app.resistance()->owner());
     EXPECT_EQ(ResistanceControl::Plan, app.resistance()->interrupted());
-    EXPECT_FALSE(item("gapNotice")->isVisible());
+
     picture("vorgabe-weiter.png");
     press("resistanceButton");
     EXPECT_EQ(ResistanceControl::Plan, app.resistance()->owner());

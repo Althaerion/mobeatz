@@ -121,9 +121,12 @@ TEST_F(MobeatzResistanceBarViewTest, ItsPartsStandApart) {
     ASSERT_TRUE(QTest::qWaitFor([&] { return app->resistanceBar()->modes().size() == 3; }, 2000));
     for (const char *mode : {"hand", "power", "pulse"}) {
         app->resistanceBar()->choose(mode);
-        for (const QSize &size : {landscape, portrait}) {
+        for (const QSize &size : {landscape, portrait, QSize(411, 891), QSize(360, 640)}) { // also narrow phones
             Shell shell(*app, size);
             QTest::qWait(50);
+            if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+                EXPECT_TRUE(shell.window.grabWindow().save(QStringLiteral("%1/leiste-%2-%3.png").arg(
+                    qEnvironmentVariable("MOBEATZ_SHOTS"), QLatin1String(mode)).arg(size.width())));
             shell["resistanceStatus"]->setProperty("text", "Der Trainer steht auf Stufe 12, das ist über der Höchststufe.");
             QVector<const char *> parts{"resistanceMode_hand", "resistanceMode_power", "resistanceMode_pulse", "resistanceLevel", "resistanceStatus", "resistanceButton"};
             if (qstrcmp(mode, "hand") != 0)

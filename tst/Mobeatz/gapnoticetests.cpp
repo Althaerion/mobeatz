@@ -80,13 +80,19 @@ class MobeatzGapNoticeTest : public testing::Test {
         QQuickItem *item = shell[name];
         return item ? item->mapRectToScene(QRectF(0, 0, item->width(), item->height())) : QRectF();
     }
+    /** The bar tells the gap, readable and beside the view, without anything to set a level. */
     static void picture(Shell &shell, const QString &name) {
-        const QRectF window(0, 0, shell.window.width(), shell.window.height()), notice = box(shell, "gapNotice");
-        EXPECT_TRUE(window.contains(notice)) << qPrintable(name);
-        for (const char *part : {"gapTitle", "gapText", "gapDevicesButton"}) {
-            if (shown(shell, part))
-                EXPECT_TRUE(notice.contains(box(shell, part))) << qPrintable(name) << " " << part;
+        const QRectF window(0, 0, shell.window.width(), shell.window.height()), bar = box(shell, "resistanceBar");
+        EXPECT_TRUE(window.contains(bar)) << qPrintable(name);
+        EXPECT_FALSE(bar.intersects(box(shell, "pages"))) << qPrintable(name) << " covers the view";
+        for (const char *part : {"resistanceStatus", "resistanceButton"}) {
+            ASSERT_TRUE(shown(shell, part)) << qPrintable(name) << " " << part;
+            EXPECT_TRUE(bar.contains(box(shell, part))) << qPrintable(name) << " " << part;
         }
+        EXPECT_FALSE(box(shell, "resistanceStatus").intersects(box(shell, "resistanceButton"))) << qPrintable(name);
+        EXPECT_FALSE(shell["resistanceStatus"]->property("truncated").toBool()) << qPrintable(name);
+        EXPECT_FALSE(shown(shell, "resistanceLevel")) << qPrintable(name);
+        EXPECT_FALSE(shown(shell, "resistanceTarget")) << qPrintable(name);
         if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
             shell.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS")).filePath(name + ".png"));
     }
@@ -103,7 +109,6 @@ TEST_F(MobeatzGapNoticeTest, TheBarOffersAnotherTrainerInALongGap) {
     ASSERT_TRUE(QTest::qWaitFor([&] { return shell.text("resistanceStatus").contains("angehalten"); }, 2000));
     QTest::qWait(300);
     for (Shell *one : {&shell, &upright}) {
-        EXPECT_FALSE(shown(*one, "gapNotice"));
         EXPECT_FALSE((*one)["resistanceStatus"]->property("truncated").toBool());
         EXPECT_FALSE((*one)["resistanceLevelMore"]->isEnabled());
         if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
@@ -123,27 +128,27 @@ TEST_F(MobeatzGapNoticeTest, OffersAnotherTrainerInALongGapWithoutTheBar) {
     Shell shell(*app, landscape), upright(*app, portrait);
     for (Shell *one : {&shell, &upright})
         (*one)["resistanceBar"]->setProperty("control", QVariant::fromValue<QObject *>(nullptr)); // as with a trainer that cannot be controlled
-    EXPECT_FALSE(shown(shell, "gapNotice"));
+    EXPECT_FALSE(shown(shell, "resistanceBar"));
     loseLong();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "gapNotice") && shown(upright, "gapNotice"); }, 3000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "resistanceBar") && shown(upright, "resistanceBar"); }, 3000));
     EXPECT_FALSE(app->live()->paused());
     QTest::qWait(300);
     picture(shell, "luecke-quer");
     picture(upright, "luecke-hochkant");
     trainer->setPaused(true); // after five minutes
-    ASSERT_TRUE(QTest::qWaitFor([&] { return shell.text("gapText").contains("angehalten"); }, 2000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shell.text("resistanceStatus").contains("angehalten"); }, 2000));
     QTest::qWait(300);
     picture(shell, "luecke-pause-quer");
     picture(upright, "luecke-pause-hochkant");
     trainer->setPaused(false);
 
     upright.item->setProperty("classic", true); // two pages would both tell whether the list is open
-    shell.click("gapDevicesButton");
+    shell.click("resistanceButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "devicesPage"); }, 2000));
-    EXPECT_FALSE(shown(shell, "gapNotice"));
     ASSERT_NO_FATAL_FAILURE(findAgain());
-    EXPECT_FALSE(shown(shell, "gapNotice"));
+    EXPECT_FALSE(shown(shell, "resistanceBar"));
     EXPECT_FALSE(shown(shell, "devicesPage"));
+    EXPECT_EQ(landscape.width(), box(shell, "pages").width()) << "the view has the whole screen again";
 }
 
 // The same for a plan needs homeform, see AGapInTheTrainingWithAPlan in apptests.cpp
@@ -161,7 +166,6 @@ TEST_F(MobeatzGapNoticeTest, ThePulseControlGoesOnWithOneTapAfterAGap) {
     ASSERT_NO_FATAL_FAILURE(findAgain());
     EXPECT_EQ(PulseControl::Paused, control.state());
     ASSERT_TRUE(QTest::qWaitFor([&] { return shell["resistanceButton"]->isEnabled(); }, 3000));
-    EXPECT_FALSE(shown(shell, "gapNotice"));
     if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
         shell.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS")).filePath("pulsregelung-weiter-quer.png"));
     shell.click("resistanceButton");

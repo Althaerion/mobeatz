@@ -3,7 +3,7 @@ import "."
 
 // The Widerstandsleiste beside every view: who sets the resistance, the level with minus and plus, the target of a
 // regulation, what happens in one sentence, and one button. The shell gives the views less room for it, so it covers
-// nothing
+// nothing. In a long Verbindungslücke it is there for every trainer, then with the sentence and the button alone
 Rectangle {
     id: bar
     objectName: "resistanceBar"
@@ -17,10 +17,13 @@ Rectangle {
     signal settingsRequested()
     signal devicesRequested()
 
+    readonly property bool offered: control !== null && control.offered // there is a level to set
     readonly property bool regulation: control !== null && control.unit !== ""
+    // Below the view on a narrow phone: the level goes below the modes, beside the target, and the sentence below both
+    readonly property bool narrow: !wide && offered && button.x - modes.x - modes.width < level.width + 6
 
     width: wide ? 164 + insetLeft : parent.width
-    height: wide ? parent.height : 112 + insetBottom
+    height: wide ? parent.height : (narrow ? 164 : 112) + insetBottom
     color: Style.ground
 
     component Stepper: Item {
@@ -85,6 +88,7 @@ Rectangle {
 
     Row {
         id: modes
+        visible: bar.offered
         x: bar.insetLeft + 12
         y: bar.wide ? Math.max(12, bar.insetTop) : 6
         width: bar.wide ? 140 : Math.min(168, 56 * repeater.count)
@@ -105,8 +109,9 @@ Rectangle {
     Stepper {
         id: level
         objectName: "resistanceLevel"
-        x: bar.wide ? modes.x : modes.x + modes.width + Math.max(4, (button.x - modes.x - modes.width - width) / 2)
-        y: bar.wide ? modes.y + modes.height + 10 : 6
+        visible: bar.offered
+        x: bar.wide || bar.narrow ? modes.x : (modes.x + modes.width + button.x - width) / 2
+        y: bar.wide ? modes.y + modes.height + 10 : bar.narrow ? 58 : 6
         value: bar.control && bar.control.level > 0 ? bar.control.level : "–"
         unit: "Stufe"
         label: "Stufe"
@@ -117,7 +122,7 @@ Rectangle {
     Stepper {
         id: target
         objectName: "resistanceTarget"
-        visible: bar.regulation && bar.gap === ""
+        visible: bar.offered && bar.regulation && bar.gap === ""
         x: bar.wide ? modes.x : bar.width - bar.insetRight - 12 - width
         y: bar.wide ? level.y + level.height + 10 : 58
         value: bar.control ? bar.control.target : ""
@@ -130,10 +135,12 @@ Rectangle {
         id: status
         objectName: "resistanceStatus"
         x: modes.x
-        y: !bar.wide ? 58 : (target.visible ? target.y + target.height : level.y + level.height) + 10
-        width: bar.wide ? 140 : (target.visible ? target.x - 12 : bar.width - bar.insetRight - 12) - x
-        height: bar.wide ? button.y - 8 - y : 48
-        verticalAlignment: bar.wide ? Text.AlignTop : Text.AlignVCenter
+        y: !bar.offered ? modes.y : bar.narrow ? 110 : !bar.wide ? 58
+                        : (target.visible ? target.y + target.height : level.y + level.height) + 10
+        width: bar.wide ? 140 : (!bar.offered ? button.x - 12 : target.visible && !bar.narrow ? target.x - 12
+                                                              : bar.width - bar.insetRight - 12) - x
+        height: bar.wide ? button.y - 8 - y : bar.offered ? 48 : 100
+        verticalAlignment: bar.wide || !bar.offered ? Text.AlignTop : Text.AlignVCenter
         text: bar.gap !== "" ? "Keine Verbindung. " + bar.gap : bar.control ? bar.control.status : ""
         color: bar.control && bar.control.warning ? Style.accent : Style.text
         wrapMode: Text.WordWrap
