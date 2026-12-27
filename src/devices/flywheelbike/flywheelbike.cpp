@@ -248,6 +248,7 @@ void flywheelbike::characteristicChanged(const QLowEnergyCharacteristic &charact
 
 void flywheelbike::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue) {
     rawRecorder.packet(uuid, newValue);
+    readIcg(uuid, newValue);
     QDateTime now = QDateTime::currentDateTime();
     // qDebug() << "characteristicChanged" << characteristic.uuid() << newValue << newValue.length();
     QSettings settings;
@@ -336,12 +337,12 @@ double flywheelbike::GetDistanceFromPacket(const QByteArray &packet) {
 
 void flywheelbike::btinit() {
     if (life_fitness_ic5) {
-        // IC5: send 2 new packets
+        // IC5
+        // Mobeatz: QZ sends here the user data of a stranger too (age, weight, FTP). Those of the person go out only on
+        // demand, see FtpTransfer
         uint8_t initData1[] = {0xff, 0x10, 0x05, 0x55, 0x6e, 0x6b, 0x6e, 0x6f, 0x77, 0x6e, 0x20, 0x44, 0x65, 0x76, 0x69, 0x63, 0x65, 0x45, 0x55};
-        uint8_t initData2[] = {0xff, 0x0c, 0x02, 0x00, 0x2a, 0x5b, 0x02, 0x00, 0xe2, 0xb8, 0x01, 0x4a, 0x4a, 0x26, 0x55};
 
         writeCharacteristic(initData1, sizeof(initData1), QStringLiteral("init"), false, true);
-        writeCharacteristic(initData2, sizeof(initData2), QStringLiteral("init"), false, true);
     } else {
         // IC8 and other models: send old packet
         uint8_t initData1[] = {0xf5, 0x20, 0x20, 0x40, 0xf6};

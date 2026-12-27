@@ -26,6 +26,22 @@ struct FtmsBike : ftmsbike {
     FtmsBike(bool noWriteResistance, bool noHeartService) : ftmsbike(noWriteResistance, noHeartService, 4, 1) {}
 };
 
+/** The own service of an ICG bike, as far as a driver sees it. */
+struct IcgService {
+    QScopedPointer<QLowEnergyController> controller{QLowEnergyController::createPeripheral()};
+    QScopedPointer<QLowEnergyService> service;
+    IcgService() {
+        QLowEnergyCharacteristicData characteristic;
+        characteristic.setUuid(IcgPackets::toTheBike);
+        characteristic.setProperties(QLowEnergyCharacteristic::Write);
+        QLowEnergyServiceData data;
+        data.setType(QLowEnergyServiceData::ServiceTypePrimary);
+        data.setUuid(QBluetoothUuid(QStringLiteral("6e400001-b5a3-f393-e0a9-e50e24dcca9e")));
+        data.addCharacteristic(characteristic);
+        service.reset(controller->addService(data));
+    }
+};
+
 class MobeatzBikeRecordingTest : public testing::Test {
   protected:
     TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzBikeRecording")};
@@ -96,6 +112,24 @@ class MobeatzBikeRecordingTest : public testing::Test {
         const QStringList files = QDir(folder.path()).entryList(QDir::Files, QDir::Name);
         return RawRecording::read(folder.filePath(files.value(index)));
     }
+
+    /** All that went to the bike, over its own service. */
+    QStringList commands() {
+        QStringList commands;
+        for (const RawEvent &event : recorded().events) {
+            if (event.type != RawEvent::Command)
+                continue;
+            EXPECT_EQ(IcgPackets::toTheBike, event.characteristic);
+            commands.append(event.data.toHex(' '));
+        }
+        return commands;
+    }
+    void clearRecordings() {
+        RawRecorder::waitForWrites();
+        for (const QString &file : QDir(folder.path()).entryList(QDir::Files))
+            QFile::remove(folder.filePath(file));
+    }
+    template <class Bike> void expectOneMessageWithTheUserData();
 
     template <class Bike> void expectTheSameInAReplay() {
         QMap<QString, double> training;
@@ -250,30 +284,61 @@ TEST_F(MobeatzBikeRecordingTest, RecordsEveryTrainingInAFileOfItsOwn) {
 }
 
 TEST_F(MobeatzBikeRecordingTest, KeepsTheCommandsToTheBike) {
-    QScopedPointer<QLowEnergyController> controller(QLowEnergyController::createPeripheral());
-    QLowEnergyCharacteristicData characteristic;
-    const QBluetoothUuid toTheBike(QStringLiteral("6e400002-b5a3-f393-e0a9-e50e24dcca9e"));
-    characteristic.setUuid(toTheBike);
-    characteristic.setProperties(QLowEnergyCharacteristic::Write);
-    QLowEnergyServiceData data;
-    data.setType(QLowEnergyServiceData::ServiceTypePrimary);
-    data.setUuid(QBluetoothUuid(QStringLiteral("6e400001-b5a3-f393-e0a9-e50e24dcca9e")));
-    data.addCharacteristic(characteristic);
-    QScopedPointer<QLowEnergyService> service(controller->addService(data));
-    ASSERT_TRUE(service);
+    IcgService service;
+    ASSERT_TRUE(service.service);
     {
         flywheelbike bike(false, false);
         connect(bike);
-        Access::start(bike, service.data());
+        Access::start(bike, service.service.data());
         send(bike, {});
     }
-    QList<RawEvent> commands;
-    for (const RawEvent &event : recorded().events)
-        if (event.type == RawEvent::Command)
-            commands.append(event);
-    ASSERT_EQ(1, commands.size());
-    EXPECT_EQ(toTheBike, commands.at(0).characteristic);
-    EXPECT_EQ("f5 20 20 40 f6", commands.at(0).data.toHex(' '));
+    EXPECT_EQ(QStringList({"f5 20 20 40 f6"}), commands());
+}
+
+// QZ sends an IC5 the user data of somebody else, with age, weight and FTP
+TEST_F(MobeatzBikeRecordingTest, NoBikeGetsTheUserDataOfAStrangerWhenItConnects) {
+    settings.qsettings.setValue(QZSettings::life_fitness_ic5, true);
+    settings.qsettings.sync();
+    IcgService service;
+    {
+        flywheelbike bike(false, false);
+        connect(bike);
+        Access::start(bike, service.service.data());
+        send(bike, {});
+    }
+    // Only the name of the phone, "Unknown Device"
+    EXPECT_EQ(QStringList({"ff 10 05 55 6e 6b 6e 6f 77 6e 20 44 65 76 69 63 65 45 55"}), commands());
+}
+
+template <class Bike> void MobeatzBikeRecordingTest::expectOneMessageWithTheUserData() {
+    IcgService service;
+    {
+        Bike bike(false, false);
+        connect(bike);
+        IcgBike &icg = bike;
+        const IcgBike::UserData person{42, 91, 226, 184};
+        Access::setService(bike, service.service.data());
+        EXPECT_FALSE(icg.takesUserData()) << "other devices have such a service too";
+        EXPECT_FALSE(icg.send(person));
+        send(bike, {31, 90, 160, 120, 80});
+        ASSERT_TRUE(icg.takesUserData());
+        EXPECT_EQ(160, icg.live().power);
+        EXPECT_EQ(80, icg.live().ftpPercent);
+        EXPECT_TRUE(icg.send(person));
+        send(bike, {});
+        Access::setService(bike, nullptr);
+        EXPECT_FALSE(icg.takesUserData());
+        EXPECT_FALSE(icg.send(person));
+    }
+    EXPECT_EQ(QStringList({QString(IcgPackets::knownUserData().toHex(' '))}), commands());
+}
+
+TEST_F(MobeatzBikeRecordingTest, EveryDriverOfAnIcgBikeCanSendTheUserData) {
+    expectOneMessageWithTheUserData<flywheelbike>();
+    clearRecordings();
+    expectOneMessageWithTheUserData<npecablebike>();
+    clearRecordings();
+    expectOneMessageWithTheUserData<FtmsBike>();
 }
 
 // The ICG service also has messages with names and data of the person

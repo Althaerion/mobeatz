@@ -3,14 +3,16 @@
 
 #include "bikesimulation.h"
 #include "devices/bike.h"
+#include "icgbike.h"
 
 #include <QTimer>
 
 /**
  * The simulated trainer when it is a spinning bike: levels 0 to 100, turned by hand. Like the drivers of ICG bikes it
- * takes no command of the app for the resistance.
+ * takes no command of the app for the resistance. It has their own service with the live values and takes the user data
+ * there, in the way we believe that they do.
  */
-class SimulatedBike : public bike {
+class SimulatedBike : public bike, public IcgBike {
     Q_OBJECT
   public:
     /** The setting that makes the simulator of QZ (fakedevice_elliptical) this bike. */
@@ -31,14 +33,24 @@ class SimulatedBike : public bike {
     /** Another person, see BikeSimulation. */
     void setPerson(double cadence, double pulseDelay) { m_simulation.setPerson(cadence, pulseDelay); }
 
+    /** The FTP of the bike stays as it is, whatever it gets. */
+    void setIgnoresUserData(bool ignores) { m_ignoresUserData = ignores; }
+
+  protected:
+    bool canWrite() const override { return true; }
+    bool write(const QByteArray &message) override;
+
   public slots:
     void heartRate(uint8_t heart) override { Q_UNUSED(heart) } // the pulse comes from the simulation, not from a belt
 
   private:
     void update();
     void simulateSecond();
+    void sendLiveValues();
 
     BikeSimulation m_simulation;
+    int m_ftp = 200; // the bike's own
+    bool m_ignoresUserData = false;
     double m_time = 0; // passed, but not simulated yet
     QTimer m_timer;
     QDateTime m_lastUpdate = QDateTime::currentDateTime();

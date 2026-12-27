@@ -29,6 +29,7 @@
 
 #include "wheelcircumference.h"
 #include "devices/bike.h"
+#include "icgbike.h"
 #include "inclinationresistancetable.h"
 
 #ifdef Q_OS_IOS
@@ -68,7 +69,7 @@ enum FtmsResultCode {
     FTMS_CONTROL_NOT_PERMITTED
 };
 
-class ftmsbike : public bike {
+class ftmsbike : public bike, public IcgBike {
     Q_OBJECT
   public:
     ftmsbike(bool noWriteResistance, bool noHeartService, int8_t bikeResistanceOffset, double bikeResistanceGain);
@@ -170,6 +171,8 @@ class ftmsbike : public bike {
     // Mobeatz
     friend class RawReplay; // feeds a recording
     friend class MobeatzBikeAccess;
+    QList<QLowEnergyService *> bluetoothServices() const override { return gattCommunicationChannelService; }
+    RawRecorder *recorder() override { return &rawRecorder; }
     void updateMetrics();
 
     struct WriteRequest {

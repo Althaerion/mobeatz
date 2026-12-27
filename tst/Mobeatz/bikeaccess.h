@@ -20,6 +20,13 @@ class MobeatzBikeAccess {
         bike.btinit();
         bike.gattCommunicationChannelService = nullptr;
     }
+    /** The service and its characteristic for messages, as after the search for services. */
+    static void setService(flywheelbike &bike, QLowEnergyService *service) { bike.gattCommunicationChannelService = service; }
+    template <class Bike> static void setService(Bike &bike, QLowEnergyService *service) {
+        bike.gattCommunicationChannelService.clear();
+        if (service)
+            bike.gattCommunicationChannelService.append(service);
+    }
     /** As by the name, before the driver connects. */
     static void setBike(npecablebike &bike) { bike.BIKE_DEVICE = true; }
 };
