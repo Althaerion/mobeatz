@@ -1,6 +1,6 @@
 #include "musicbeat.h"
 
-#include "androidmicrophone.h"
+#include "androidsoundinput.h"
 #include "appfunctions.h"
 #include "livestate.h"
 
@@ -36,8 +36,8 @@ double MusicBeat::clock() {
 }
 
 MusicBeat::MusicBeat(QObject *parent)
-    : QObject(parent), m_microphone(AndroidMicrophone::create()), m_offered(AppFunctions::isOn(function)), m_bpm(qQNaN()),
-      m_reference(qQNaN()) {
+    : QObject(parent), m_microphone(AndroidSoundInput::microphone()), m_phoneSound(AndroidSoundInput::phoneSound()),
+      m_offered(AppFunctions::isOn(function)), m_bpm(qQNaN()), m_reference(qQNaN()) {
     m_beatTimer.setSingleShot(true);
     m_beatTimer.setTimerType(Qt::PreciseTimer);
     connect(&m_beatTimer, &QTimer::timeout, this, [this] {
@@ -46,11 +46,19 @@ MusicBeat::MusicBeat(QObject *parent)
     });
 }
 
-MusicBeat::~MusicBeat() { m_microphone->stop(); }
+MusicBeat::~MusicBeat() {
+    m_microphone->stop();
+    m_phoneSound->stop();
+}
 
 void MusicBeat::setMicrophone(SoundInput *input) {
     m_microphone->stop();
     m_microphone.reset(input);
+}
+
+void MusicBeat::setPhoneSound(SoundInput *input) {
+    m_phoneSound->stop();
+    m_phoneSound.reset(input);
 }
 
 QVariantList MusicBeat::cadences() const {
@@ -69,8 +77,8 @@ void MusicBeat::setPageOpen(bool open) {
         return;
     m_pageOpen = open;
     m_notice.clear();
-    if (!open && m_source == Microphone && !m_listensInTraining)
-        endMicrophone({});
+    if (!open && listening() && !m_listensInTraining)
+        endListening({});
     readObstacle();
     emit changed();
 }
@@ -84,27 +92,38 @@ void MusicBeat::tap() {
 }
 
 void MusicBeat::useMicrophone() {
-    if (!m_offered || m_source == Microphone || !m_obstacle.isEmpty())
+    if (m_obstacle.isEmpty())
+        listen(Microphone);
+}
+
+void MusicBeat::usePhoneSound() {
+    if (phoneSoundOffered())
+        listen(PhoneSound);
+}
+
+void MusicBeat::listen(Source source) {
+    if (!m_offered || m_source == source)
         return;
-    forget();
-    m_notice.clear();
-    m_source = Microphone;
+    endListening({});
+    m_source = source;
     m_listensInTraining = inTraining();
     m_pedalledAt = m_clock();
-    m_microphone->start(m_listensInTraining);
-    m_asking = m_microphone->state() == SoundInput::Asking;
+    SoundInput &input = source == Microphone ? *m_microphone : *m_phoneSound;
+    input.start(m_listensInTraining);
+    m_asking = input.state() == SoundInput::Asking;
     emit changed();
 }
 
 void MusicBeat::useTaps() {
     if (m_source == Taps)
         return;
-    endMicrophone({});
+    endListening({});
     emit changed();
 }
 
-void MusicBeat::endMicrophone(const QString &notice) {
+void MusicBeat::endListening(const QString &notice) {
     m_microphone->stop();
+    m_phoneSound->stop();
     m_source = Taps;
     m_asking = false;
     m_notice = notice;
@@ -141,7 +160,7 @@ void MusicBeat::take(const MusicalBeat &found) {
             m_chosen = false;
         }
         m_cadences = cadencesFor(m_bpm);
-    } else if (m_source == Microphone && m_clock() - m_sureAt > keepTime) {
+    } else if (listening() && m_clock() - m_sureAt > keepTime) {
         m_bpm = qQNaN();
         m_cadences.clear();
     }
@@ -153,7 +172,7 @@ void MusicBeat::update(const LiveState &live, bluetoothdevice *device, bool appV
     if (!offered) {
         if (!m_offered)
             return;
-        endMicrophone({});
+        endListening({});
         m_reference = qQNaN();
         m_offered = false;
         emit changed();
@@ -171,9 +190,9 @@ void MusicBeat::update(const LiveState &live, bluetoothdevice *device, bool appV
         m_pedalledAt = m_clock();
 
     readObstacle();
-    const bool wasListening = m_source == Microphone, wasFast = m_fast;
+    const bool wasListening = listening(), wasFast = m_fast;
     if (wasListening)
-        readMicrophone(appVisible);
+        readSound(appVisible);
 
     const double cadence = device && live.running() ? device->currentCadence().value() : 0;
     if (!m_chosen && m_cadences.size() == 2) {
@@ -193,22 +212,24 @@ void MusicBeat::readObstacle() {
         m_obstacle = m_microphone->obstacle();
 }
 
-void MusicBeat::readMicrophone(bool appVisible) {
-    if (!m_obstacle.isEmpty()) {
-        endMicrophone(QStringLiteral("Das Mikrofon ist aus. ") + m_obstacle);
+void MusicBeat::readSound(bool appVisible) {
+    if (m_source == Microphone && !m_obstacle.isEmpty()) {
+        endListening(QStringLiteral("Das Mikrofon ist aus. ") + m_obstacle);
         return;
     }
     if (m_listensInTraining ? !inTraining() || m_clock() - m_pedalledAt > longestBreak : !m_pageOpen || (!appVisible && !m_asking)) {
-        endMicrophone({});
+        endListening({});
         return;
     }
-    const SoundInput::State state = m_microphone->state();
+    SoundInput &input = m_source == Microphone ? *m_microphone : *m_phoneSound;
+    const SoundInput::State state = input.state();
     m_asking = state == SoundInput::Asking;
     if (state == SoundInput::Failed || state == SoundInput::Off) {
-        endMicrophone(m_microphone->problem());
+        endListening(input.problem());
         return;
     }
-    for (const SoundPiece &piece : m_microphone->read())
+    m_notice = input.problem();
+    for (const SoundPiece &piece : input.read())
         m_tracker.add(piece.samples.data(), int(piece.samples.size()), piece.rate, piece.time);
     if (state == SoundInput::On)
         take(m_tracker.beat());
@@ -216,8 +237,8 @@ void MusicBeat::readMicrophone(bool appVisible) {
 
 void MusicBeat::trainingFinished() {
     m_finished = true;
-    if (m_source == Microphone && m_listensInTraining) {
-        endMicrophone({});
+    if (listening() && m_listensInTraining) {
+        endListening({});
         emit changed();
     }
 }
