@@ -23,6 +23,7 @@ class MobeatzGapNoticeTest : public testing::Test {
     QScopedPointer<MobeatzApp> app;
     ypooelliptical *trainer = nullptr;
     QTimer sender, later;
+    int pulse = 120;
 
     void train() {
         activateForDevices(settings);
@@ -41,11 +42,13 @@ class MobeatzGapNoticeTest : public testing::Test {
         ASSERT_TRUE(trainer);
         Access::replaceBluetooth(*trainer);
         QObject::connect(&sender, &QTimer::timeout, [this] {
-            if (manager->device() != trainer || !trainer->connected())
+            if (manager->device() != trainer)
+                return;
+            trainer->heartRate(uint8_t(pulse = pulse == 120 ? 121 : 120)); // from a belt
+            if (!trainer->connected())
                 return;
             MatrixPackets::Second second;
             second.level = 11; // this model sends whole ones
-            second.heart = 120;
             Access::feed(*trainer, MatrixPackets::crossTrainerData(second));
         });
         sender.start(200);
