@@ -398,7 +398,7 @@ TEST(MobeatzAppTest, ANewTrainingEndsThePulserholungAndIsStoredWhole) {
     EXPECT_GT(app.recovery()->secondsLeft(), 45);
     const Training second = trainings.load(trainings.all().at(0).id);
     EXPECT_NE(first.id, second.info.id);
-    EXPECT_NEAR(trained, second.info.seconds, 1);
+    EXPECT_NEAR(trained, second.info.seconds, 2); // homeform makes up for late ticks with the next one, not at the end
     EXPECT_GT(second.heart.value(0), 0);
     EXPECT_EQ(first.seconds, trainings.info(first.id).seconds);
     EXPECT_TRUE(std::isnan(trainings.info(first.id).heartRecovery));
@@ -793,11 +793,13 @@ TEST(MobeatzAppTest, AGapInTheTrainingWithAPlan) {
     // Short: time and plan go on, the pulse too, all else is missing
     const double distance = trainer->odometer();
     Access::breakConnection(*trainer);
-    const int begin = app.live()->seconds();
+    const int begin = app.live()->seconds(), left = app.live()->plan()->remaining();
+    QElapsedTimer gap; // a busy computer waits longer
+    gap.start();
     QTest::qWait(5000);
     EXPECT_FALSE(app.live()->paused());
-    EXPECT_NEAR(begin + 5, app.live()->seconds(), 1);
-    EXPECT_NEAR(600 - begin - 5, app.live()->plan()->remaining(), 2);
+    EXPECT_NEAR(begin + gap.elapsed() / 1000.0, app.live()->seconds(), 1.5);
+    EXPECT_NEAR(left - gap.elapsed() / 1000.0, app.live()->plan()->remaining(), 2);
     EXPECT_NEAR(120, app.live()->metric(QStringLiteral("heart"))->value(), 1);
     EXPECT_TRUE(std::isnan(app.live()->metric(QStringLiteral("power"))->value()));
     Access::restoreConnection(*trainer);
@@ -1052,7 +1054,7 @@ TEST(MobeatzAppTest, AStoppedTrainingGoesOnAsOneTraining) {
     const TrainingInfo after = trainings.all().at(0);
     const Training whole = trainings.load(after.id);
     EXPECT_EQ(before.id, after.id);
-    EXPECT_GE(after.seconds, before.seconds + 5);
+    EXPECT_GE(after.seconds, before.seconds + 4); // homeform makes up for late ticks with the next one, not at the end
     EXPECT_EQ("test", after.plan.toStdString());
     EXPECT_EQ(shown, after.templateId);
     EXPECT_GT(whole.distance, distance);
