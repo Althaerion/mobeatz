@@ -129,6 +129,21 @@ TEST_F(MobeatzAppFunctionsTest, SaysWhatNeedsARestart) {
     EXPECT_EQ(QStringList("Peloton"), functions.select({}));
 }
 
+// The untried functions are a group of their own. Each ticket adds its own, so only what is built is named
+TEST_F(MobeatzAppFunctionsTest, TheBetaGroupIsOffAtFirstAndKeepsTheChoiceOfBefore) {
+    const auto beta = [this] {
+        QStringList names;
+        for (const QVariant &function : functions.list())
+            if (function.toMap()["group"].toString() == "beta")
+                names << function.toMap()["name"].toString() + (function.toMap()["on"].toBool() ? " an" : " aus");
+        return names;
+    };
+    EXPECT_EQ(QStringList("Puls halten aus"), beta());
+    // stored by the builds before, when it was called Pulsregelung
+    QSettings().setValue("mobeatz/functions/pulseControl", true);
+    EXPECT_EQ(QStringList("Puls halten an"), beta());
+}
+
 // Build 41 had a function for the values QZ reads out. Now Mobeatz has its own announcements, and only one talks
 TEST_F(MobeatzAppFunctionsTest, TheVoiceOfQzIsSilentAndNoFunctionAnyMore) {
     for (const QVariant &function : functions.list())

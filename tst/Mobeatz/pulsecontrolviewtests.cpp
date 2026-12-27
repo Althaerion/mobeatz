@@ -58,6 +58,17 @@ TEST_F(MobeatzPulseControlViewTest, IsNowhereToBeSeenAsLongAsTheFunctionIsOff) {
     EXPECT_FALSE(app->live()->pulseControl()->start());
 }
 
+TEST_F(MobeatzPulseControlViewTest, ComesAndGoesWithTheSwitchInTheRunningTraining) {
+    train(false);
+    Shell shell(*app, landscape);
+    EXPECT_EQ(QStringList(), app->functions()->switchOn("pulseControl")) << "no restart needed";
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "pulseControlBar"); }, 2000));
+    EXPECT_TRUE(app->live()->pulseControl()->start());
+    app->functions()->switchOff("pulseControl");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !shown(shell, "pulseControlBar"); }, 2000));
+    EXPECT_EQ(PulseControl::Off, app->live()->pulseControl()->state());
+}
+
 TEST_F(MobeatzPulseControlViewTest, ThePageClosesWithTheFunctionWithoutABindingLoop) {
     train(true);
     Shell shell(*app, landscape);

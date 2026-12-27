@@ -16,6 +16,7 @@ const QString devices = QStringLiteral("devices");
 const QString sensors = QStringLiteral("sensors");
 const QString services = QStringLiteral("services");
 const QString extras = QStringLiteral("extras");
+const QString beta = QStringLiteral("beta");
 } // namespace
 
 // A setting that fits several entries belongs to the longest one, an exact name wins. What is in no entry is always
@@ -152,9 +153,6 @@ const QVector<AppFunction> &AppFunctions::table() {
           {Q::treadmill_pid_heart_min, 0},
           {Q::treadmill_pid_heart_max, 0},
           {Q::trainprogram_random, false}}},
-        // PulseControl asks isOn()
-        {"pulseControl", extras, "Pulsregelung", "Hält den Puls über den Widerstand. Noch ungeprüft", false, false, {},
-         {}, {}, {}, {}},
         {"history", extras, "Historie", "Gespeicherte Trainings ansehen und vergleichen", true, false, {"history"},
          {"templateGap", "templateEfficiency"},
          {"Workout History Charts"},
@@ -185,6 +183,11 @@ const QVector<AppFunction> &AppFunctions::table() {
           {Q::cycplus_bc2_controller, false},
           {Q::thinkrider_controller, false},
           {Q::gem_module_inclination, false}}},
+
+        // Untried functions, off at first and without a restart. Each comes with its ticket, in this order: Watt
+        // halten, Puls halten, Musiktakt, Stufenvorschlag, FTP ans Rad senden
+        // PulseControl asks isOn(). The id is from the time it was called Pulsregelung
+        {"pulseControl", beta, "Puls halten", "Hält den Puls über den Widerstand", false, false, {}, {}, {}, {}, {}},
     };
     return functions;
 }
