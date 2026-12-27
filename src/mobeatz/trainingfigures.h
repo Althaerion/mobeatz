@@ -12,12 +12,14 @@
  */
 struct TrainingFigures {
     /** Raise it when of() computes something else, the stored ones are then computed again. */
-    static constexpr int version = 2;
+    static constexpr int version = 3;
     static constexpr int warmingUp = 300; // seconds, the pulse is still climbing, whatever the power
 
     QVector<int> zoneSeconds = QVector<int>(5); // zone 1 to 5, with the limits the training was stored with
     double best5 = std::numeric_limits<double>::quiet_NaN();  // highest average over 5 minutes in W
     double best20 = std::numeric_limits<double>::quiet_NaN(); // over 20 minutes
+    /** The same on a bike and in one go, without a pause in between. NaN on other trainers. */
+    double bikeBest20 = std::numeric_limits<double>::quiet_NaN();
 
     struct Pulse {
         int seconds = 0;
