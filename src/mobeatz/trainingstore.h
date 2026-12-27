@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_TRAININGSTORE_H
 #define MOBEATZ_TRAININGSTORE_H
 
+#include "bluetoothdevicetype.h"
 #include "training.h"
 #include "trainingcomparison.h"
 #include "trainingimport.h"
@@ -53,9 +54,31 @@ class TrainingStore : public QObject {
     /**
      * Called some times a second: notes what finish() and a recovery need to know. recording: file of RawRecorder,
      * modes: Evaluation::changes(). plan: what the training will have in its column plan. now: ms since 1970.
+     * resume: ResumeState::toString().
      */
     void track(const LiveState &live, const QString &recording, const QVector<Evaluation::Change> &modes = {},
-               const QString &plan = QString(), qint64 now = QDateTime::currentMSecsSinceEpoch());
+               const QString &plan = QString(), qint64 now = QDateTime::currentMSecsSinceEpoch(),
+               const QString &resume = QString());
+
+    /** The training that can go on (Fortsetzen) on such a machine: the last one, for an hour after its last value.
+        Empty id without one. now: ms since 1970. */
+    TrainingInfo resumable(BLUETOOTH_TYPE machine, bool simulated,
+                           qint64 now = QDateTime::currentMSecsSinceEpoch()) const;
+    /** Whether it can go on at this time, on the machine in its ResumeState. */
+    static bool canGoOn(const TrainingInfo &info, qint64 now = QDateTime::currentMSecsSinceEpoch());
+    /** What a crash has cut off and recover() will store. Empty id without. */
+    TrainingInfo interrupted() const { return m_interrupted.info; }
+    /** A training has begun and is not finished. */
+    bool tracking() const { return m_begin != 0; }
+    /** It is one that was stored before and goes on. */
+    bool resuming() const { return !m_context.resumed.isEmpty(); }
+    /** Its file, for resuming. */
+    QString pathOf(const QString &id) const;
+    /**
+     * From now on track() and finish() are about this training. The time since its last value becomes a pause. It stays
+     * stored as it is until a longer export replaces it. False if there is none with this id.
+     */
+    bool resume(const QString &id, qint64 now = QDateTime::currentMSecsSinceEpoch());
 
     /** After LiveState::goBackTo(): what came after this second was a pause. Before track(). */
     void goBackTo(int second, qint64 now = QDateTime::currentMSecsSinceEpoch());
@@ -95,7 +118,8 @@ class TrainingStore : public QObject {
     Q_INVOKABLE bool correct(const QString &id, double powerFactor, double cadenceFactor);
     /** Out of comparisons and trends, or back in. */
     Q_INVOKABLE bool exclude(const QString &id, bool excluded);
-    Q_INVOKABLE void recover();
+    /** Stores what a crash has cut off, a resumed training becomes longer. Returns its id, empty if that failed. */
+    Q_INVOKABLE QString recover();
     Q_INVOKABLE void discardRecoverable();
 
     /** Brings a database to the last of the steps. PRAGMA user_version counts them. */
@@ -138,10 +162,13 @@ class TrainingStore : public QObject {
         QStringList pauses; // "second duration"
         QString plan; // as in the table trainings
         QString templateId;
+        QString resume; // ResumeState::toString()
+        QString resumed; // the id of the stored training that goes on, else empty
         bool operator==(const Context &other) const {
             return simulated == other.simulated && zoneLimits == other.zoneLimits && ftp == other.ftp &&
                    recordings == other.recordings && modes == other.modes && pulseControl == other.pulseControl &&
-                   pauses == other.pauses && plan == other.plan && templateId == other.templateId;
+                   pauses == other.pauses && plan == other.plan && templateId == other.templateId &&
+                   resume == other.resume && resumed == other.resumed;
         }
     };
     struct Interrupted {
@@ -164,7 +191,6 @@ class TrainingStore : public QObject {
     bool isDeleted(const QString &id) const;
     /** Touches no database, for any thread. */
     static Training read(const TrainingInfo &info, const QString &path);
-    QString pathOf(const QString &id) const;
     void endTracking();
     void writeContext();
     void trackPulseControl(const LiveState &live);

@@ -196,6 +196,12 @@ bool Replay::start(const QString &id, bool allowed) {
     return true;
 }
 
+void Replay::resume() {
+    const QString shown = m_app->live()->templateTraining()->id();
+    if (!shown.isEmpty() && m_app->live()->plan()->active() && m_app->live()->plan()->id() == planId(shown))
+        setId(shown);
+}
+
 void Replay::stop() {
     if (m_id.isEmpty())
         return;

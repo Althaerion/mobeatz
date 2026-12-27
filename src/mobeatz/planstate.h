@@ -4,6 +4,7 @@
 #include "resistancecontrol.h"
 #include "trainingplan.h"
 
+#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <functional>
@@ -89,6 +90,11 @@ class PlanState : public QObject {
     /** The last seconds became a pause. A plan that has ended meanwhile does not come back. */
     void goBack(int seconds);
 
+    /** What resume() needs. Empty without a plan in this training. */
+    QJsonObject toJson() const;
+    /** The training goes on at this second (Fortsetzen), its plan too, without the permission. */
+    void resume(const QJsonObject &noted, int second);
+
   signals:
     void loaded();
     void changed();
@@ -97,6 +103,8 @@ class PlanState : public QObject {
 
   private:
     void over();
+    /** Seconds of the plan that are over. */
+    int elapsed() const;
     /** True if a section has another level now. */
     bool limitLevels();
     void ask();
@@ -114,6 +122,7 @@ class PlanState : public QObject {
     bool m_allowed = false;
     int m_index = 0;
     int m_remaining = 0;
+    int m_ahead = 0; // the plan of the training, s. It has begun later, or a section was skipped
     QString m_trainingId;
     QString m_trainingName;
 };

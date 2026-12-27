@@ -29,6 +29,8 @@ class StandardTests : public QObject {
 
     /** After LiveState::update(). now: a clock in ms that never jumps. */
     void update(const LiveState &live, bluetoothdevice *device, qint64 now);
+    /** The training goes on (Fortsetzen), plan: TrainingInfo::plan. A test in the middle does not count any more. */
+    void resume(const QString &plan, const LiveState &live);
     /** The test of the current training, level 0 without one. */
     const StandardTest::Run &run() const { return m_run; }
 

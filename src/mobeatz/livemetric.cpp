@@ -25,6 +25,12 @@ double total(metric value) { return value.updateSequence() > 0 ? value.value() :
 
 double positive(double value) { return value > 0 ? value : qQNaN(); }
 
+/** Of the seconds with pedaling. The drivers count every packet: what they have got of a resumed training, one value a
+    second, would weigh less than what follows. */
+double mean(const LiveState &live, const char *course, metric value) {
+    return positive(live.resumed() ? live.history().trainedAverage(QLatin1String(course)) : value.average());
+}
+
 double seconds(const QTime &time) { return QTime(0, 0).msecsTo(time) / 1000; }
 
 double power(bluetoothdevice &device) {
@@ -79,7 +85,7 @@ QString deviationText(const LiveState &live, double value) {
 const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
     static const QVector<LiveMetricDefinition> definitions{
         {"power", "Leistung", "Watt", "W", 0, READ(power(device)), "Leistung"},
-        {"averagePower", "Mittlere Leistung", "Ø Watt", "W", 0, READ(positive(device.wattsMetric().average()))},
+        {"averagePower", "Mittlere Leistung", "Ø Watt", "W", 0, READ(mean(live, "power", device.wattsMetric()))},
         {"maximumPower", "Höchste Leistung", "Max. Watt", "W", 0, READ(positive(device.wattsMetric().max()))},
         {"lapPower", "Mittlere Leistung der Runde", "Ø Watt Runde", "W", 0,
          READ(positive(device.wattsMetric().lapAverage()))},
@@ -88,7 +94,7 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
         {"work", "Arbeit", "kJ", "kJ", 0, READ(total(device.jouls()) / 1000)},
 
         {"heart", "Puls", "Puls", "bpm", 0, READ(currentPulse(device)), "Puls"},
-        {"averageHeart", "Mittlerer Puls", "Ø Puls", "bpm", 0, READ(positive(device.currentHeart().average()))},
+        {"averageHeart", "Mittlerer Puls", "Ø Puls", "bpm", 0, READ(mean(live, "heart", device.currentHeart()))},
         {"maximumHeart", "Höchster Puls", "Max. Puls", "bpm", 0, READ(positive(device.currentHeart().max()))},
         {"heartZone", "Pulszone", "Pulszone", "", 0, READ(positive(live.zone()))},
         {"zoneTime1", "Zeit in Pulszone 1", "Zeit Z1", "", duration, READ(live.zoneSeconds(1))},
@@ -105,7 +111,7 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
 
         {"cadence", "Trittfrequenz", "UPM", "UPM", 0, READ(now(device, device.currentCadence())), "Tritt und Widerstand"},
         {"averageCadence", "Mittlere Trittfrequenz", "Ø UPM", "UPM", 0,
-         READ(positive(device.currentCadence().average()))},
+         READ(mean(live, "cadence", device.currentCadence()))},
         {"targetCadence", "Vorgegebene Trittfrequenz", "Ziel-UPM", "UPM", 0,
          ELLIPTICAL(positive(trainer->lastRequestedCadence().value()))},
         {"resistance", "Widerstand", "Stufe", "", 0, READ(now(device, device.currentResistance()))},

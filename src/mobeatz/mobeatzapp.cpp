@@ -1,9 +1,12 @@
 #include "mobeatzapp.h"
 #include "jniexception.h"
 #include "pulsesource.h"
+#include "resumestate.h"
+#include "traininghandover.h"
 
 #include "devices/bluetooth.h"
 #include "homeform.h"
+#include "qfit.h"
 #include "qzsettings.h"
 
 #include <QDateTime>
@@ -37,6 +40,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_replay, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_standardTests, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_recovery, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_resume, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_resistanceBar, QQmlEngine::CppOwnership);
 
     m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
@@ -68,6 +72,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         const qint64 now = m_clock.elapsed();
         resistance()->update(device, now);
         followProgram();
+        m_resume.update(device);
         m_gap.update(device);
         m_live.update(device, m_manager->heartRateDevice());
         m_live.pulseControl()->update(m_live, device, now);
@@ -84,7 +89,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
             m_trainings->track(m_live, device ? device->rawRecorder.file() : QString(),
                                device ? device->evaluation.changes() : QVector<Evaluation::Change>(),
                                m_standardTests.run().level > 0 ? m_standardTests.run().toString()
-                                                               : m_live.plan()->trainingId());
+                                                               : m_live.plan()->trainingId(),
+                               QDateTime::currentMSecsSinceEpoch(), m_resume.state(device));
         readStorage();
         readSimulatedLevel();
         m_evaluation.update(device);
@@ -194,6 +200,41 @@ bool MobeatzApp::chooseTemplate(const QString &id) {
         return true;
     }
     return m_trainings && !m_trainings->info(id).excluded && m_live.templateTraining()->load(m_trainings->load(id));
+}
+
+bool MobeatzApp::resumeTraining(const QString &id) {
+    bluetoothdevice *device = m_manager->device();
+    homeform *home = homeform::singleton();
+    if (!device || !home || !m_trainings)
+        return false;
+    const TrainingInfo info = m_trainings->info(id);
+    const QString file = m_trainings->pathOf(id);
+    const QList<SessionLine> lines = Training::lines(file);
+    Training training = Training::read(file); // without corrections, they stay with the stored one
+    // homeform writes the whole training again. Its file has to replace this one
+    if (info.id.isEmpty() || training.info.id != id || lines.size() != info.seconds ||
+        training.info.seconds != info.seconds || !qfit::isMoving(device->deviceType(), lines.constFirst()))
+        return false;
+    training.info.pauses = info.pauses;
+    const ResumeState state = ResumeState::fromString(info.resume);
+
+    home->resumeTraining(lines);
+    TrainingHandover::resume(*device, lines, info.modes);
+    m_live.resume(training, device);
+    m_trainings->resume(id);
+    resistance()->allow(ResistanceControl::Nobody);
+    if (AppFunctions::isOn(QStringLiteral("targets")))
+        m_live.plan()->resume(state.plan, m_live.seconds());
+    if (AppFunctions::isOn(QStringLiteral("history")) && !info.templateId.isEmpty())
+        chooseTemplate(info.templateId);
+    m_replay.resume();
+    m_live.targetTime()->resume(state.targetMinutes, m_live.seconds());
+    m_standardTests.resume(info.plan, m_live);
+    if (m_live.simulated())
+        home->continueAfterGap(); // it stands still as long as the training is paused
+    else
+        m_gap.waitForMovement(device);
+    return true;
 }
 
 void MobeatzApp::setHealth(HealthConnect *health) {

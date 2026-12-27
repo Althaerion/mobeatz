@@ -51,6 +51,8 @@ class TargetTime : public QObject {
     void goBack(int seconds);
     /** The training is over. What is chosen from now on is for the next one. */
     void trainingFinished();
+    /** The training goes on at this second (Fortsetzen). minutes: as chosen then, 0 without. */
+    void resume(int minutes, int second);
 
   signals:
     void changed();
