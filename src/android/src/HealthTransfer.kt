@@ -83,12 +83,23 @@ object HealthTransfer {
 
         val lost = mutableListOf<String>()
         for (kind in kinds) {
+            var invalid = 0
+            suspend fun write(withPauses: Boolean) {
+                record(kind, training, withPauses) { invalid++ }?.let { withTimeout(TIMEOUT_MS) { target.insert(listOf(it)) } }
+            }
             val problem = if (permission(kind) !in granted) {
                 "keine Berechtigung"
             } else {
                 try {
                     // One call for each kind: a refused one does not take the others with it
-                    record(kind, training)?.let { withTimeout(TIMEOUT_MS) { target.insert(listOf(it)) } }
+                    try {
+                        write(withPauses = true)
+                    } catch (e: IllegalArgumentException) {
+                        if (kind.type != ExerciseSessionRecord::class) throw e
+                        log("${kind.name} not written, trying without the pauses", e)
+                        write(withPauses = false)
+                        lost += "Pausen (${reason(e)})"
+                    }
                     null
                 } catch (e: Exception) {
                     log("${kind.name} not written", e)
@@ -96,6 +107,9 @@ object HealthTransfer {
                 }
             }
             if (problem == null) {
+                if (invalid > 0) {
+                    lost += "${kind.name} (" + (if (invalid == 1) "1 ungültiger Wert" else "$invalid ungültige Werte") + ")"
+                }
                 continue
             }
             if (kind.type == ExerciseSessionRecord::class) {
@@ -118,15 +132,19 @@ object HealthTransfer {
         else -> "Health Connect meldet einen Fehler"
     }
 
-    /** Null if the training has nothing of this kind. */
-    private fun record(kind: Kind, training: JSONObject): Record? {
+    /**
+     * Null if the training has nothing of this kind. onInvalid: called for each value that is left out as impossible.
+     * withPauses: note them in the session, the times count them anyway.
+     */
+    private fun record(kind: Kind, training: JSONObject, withPauses: Boolean, onInvalid: () -> Unit): Record? {
         val start = Instant.ofEpochSecond(training.getLong("start"))
         // The values have the seconds of the training, the pauses before them are missing in between: second and
-        // duration in turn. A pause at second s came after the value of that second
-        val pauses = training.optJSONArray("pauses") ?: JSONArray()
-        fun time(second: Int) = start.plusSeconds(
-            second + (0 until pauses.length() - 1 step 2).filter { pauses.getInt(it) < second }.sumOf { pauses.getLong(it + 1) }
-        )
+        // duration in turn. A pause at second s came after the value of that second. Several can have the same second,
+        // they are one here: Health Connect refuses a session whose segments overlap
+        val noted = training.optJSONArray("pauses") ?: JSONArray()
+        val pauses = (0 until noted.length() - 1 step 2).groupBy({ noted.getInt(it) }, { noted.getLong(it + 1) })
+            .mapValues { it.value.sum() }
+        fun time(second: Int) = start.plusSeconds(second + pauses.filterKeys { it < second }.values.sum())
         // The last value is measured at the end, a second later would be in the future
         val end = time(maxOf(1, training.getJSONArray("power").length() - 1))
         val zone = ZoneId.systemDefault().rules
@@ -146,7 +164,11 @@ object HealthTransfer {
         fun <T> samples(name: String, range: ClosedFloatingPointRange<Double>, sample: (Instant, Double) -> T): List<T> {
             val values = training.optJSONArray(name) ?: return emptyList()
             return (0 until values.length()).mapNotNull { i ->
-                values.optDouble(i, Double.NaN).takeIf { it in range }?.let { sample(time(i), it) }
+                val value = values.optDouble(i, Double.NaN)
+                if (value in range) return@mapNotNull sample(time(i), value)
+                // Missing ones are no error, and a pulse of 0 is none
+                if (!value.isNaN() && !(name == "heart" && value == 0.0)) onInvalid()
+                null
             }
         }
 
@@ -157,9 +179,9 @@ object HealthTransfer {
                     else ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL,
                 title = training.optString("title").ifBlank { if (treadmill) "Laufband" else "Crosstrainer" },
                 metadata = metadata,
-                segments = (0 until pauses.length() - 1 step 2).mapNotNull { i ->
-                    val from = time(pauses.getInt(i))
-                    val to = minOf(from.plusSeconds(pauses.getLong(i + 1)), end) // the last one can go on after the end
+                segments = if (!withPauses) emptyList() else pauses.mapNotNull { (second, duration) ->
+                    val from = time(second)
+                    val to = minOf(from.plusSeconds(duration), end) // the last one can go on after the end
                     if (from < to) ExerciseSegment(from, to, ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE) else null
                 }
             )
