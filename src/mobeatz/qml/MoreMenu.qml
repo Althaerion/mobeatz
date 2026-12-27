@@ -22,6 +22,8 @@ Rectangle {
     signal comparisonRequested()
     signal evaluationRequested()
     signal devicesRequested()
+    signal fieldsRequested()
+    signal pageRequested(string source)
     signal simulatedLevelTurned(int change)
 
     color: "#c0100a12"
@@ -29,7 +31,7 @@ Rectangle {
 
     Rectangle {
         anchors { right: parent.right; top: parent.top; rightMargin: Math.max(12, menu.insetRight + 4); topMargin: Math.max(8, menu.insetTop) }
-        width: Math.min(parent.width - menu.insetLeft - menu.insetRight - 24, 340)
+        width: Math.min(parent.width - menu.insetLeft - menu.insetRight - 24, menu.width > menu.height ? 520 : 340)
         height: Math.min(list.height + 24, parent.height - anchors.topMargin - menu.insetBottom - 8)
         radius: 24
         color: Style.card
@@ -85,37 +87,64 @@ Rectangle {
                         }
                     }
                 }
-                FrameButton {
-                    objectName: "templateButton"
-                    width: list.width
-                    visible: menu.templates
-                    text: menu.templateChosen ? "Vorlage ändern" : "Vorlage wählen"
-                    fill: "transparent"; ink: Style.text
-                    onClicked: menu.templateRequested()
-                }
-                FrameButton {
-                    objectName: "comparisonButton"
-                    width: list.width
-                    visible: menu.templates
-                    text: "Vergleich und Trends"
-                    fill: "transparent"; ink: Style.text
-                    onClicked: menu.comparisonRequested()
-                }
-                FrameButton {
-                    objectName: "evaluationButton"
-                    width: list.width
-                    visible: menu.evaluation
-                    text: "Werte prüfen"
-                    Accessible.name: text + (menu.gains ? ", alte QZ-Faktoren aktiv" : "")
-                    fill: "transparent"; ink: menu.gains ? Style.accent : Style.text
-                    onClicked: menu.evaluationRequested()
-                }
-                FrameButton {
-                    objectName: "devicesButton"
-                    width: list.width
-                    text: "Geräte"
-                    fill: "transparent"; ink: Style.text
-                    onClicked: menu.devicesRequested()
+                Grid { // two beside each other in landscape, else the list does not fit
+                    id: entries
+                    width: parent.width
+                    columns: menu.width > menu.height ? 2 : 1
+                    readonly property real cell: width / columns
+                    FrameButton {
+                        objectName: "templateButton"
+                        width: entries.cell
+                        visible: menu.templates
+                        text: menu.templateChosen ? "Vorlage ändern" : "Vorlage wählen"
+                        fill: "transparent"; ink: Style.text
+                        onClicked: menu.templateRequested()
+                    }
+                    FrameButton {
+                        objectName: "comparisonButton"
+                        width: entries.cell
+                        visible: menu.templates
+                        text: "Vergleich und Trends"
+                        fill: "transparent"; ink: Style.text
+                        onClicked: menu.comparisonRequested()
+                    }
+                    FrameButton {
+                        objectName: "evaluationButton"
+                        width: entries.cell
+                        visible: menu.evaluation
+                        text: "Werte prüfen"
+                        Accessible.name: text + (menu.gains ? ", alte QZ-Faktoren aktiv" : "")
+                        fill: "transparent"; ink: menu.gains ? Style.accent : Style.text
+                        onClicked: menu.evaluationRequested()
+                    }
+                    FrameButton {
+                        objectName: "fieldsButton"
+                        width: entries.cell
+                        text: "Felder und Effekt"
+                        fill: "transparent"; ink: Style.text
+                        onClicked: menu.fieldsRequested()
+                    }
+                    FrameButton {
+                        objectName: "viewsButton"
+                        width: entries.cell
+                        text: "Ansichten"
+                        fill: "transparent"; ink: Style.text
+                        onClicked: menu.pageRequested("ViewsPage.qml")
+                    }
+                    FrameButton {
+                        objectName: "announcementsButton"
+                        width: entries.cell
+                        text: "Ansagen"
+                        fill: "transparent"; ink: Style.text
+                        onClicked: menu.pageRequested("AnnouncementsPage.qml")
+                    }
+                    FrameButton {
+                        objectName: "devicesButton"
+                        width: entries.cell
+                        text: "Geräte"
+                        fill: "transparent"; ink: Style.text
+                        onClicked: menu.devicesRequested()
+                    }
                 }
             }
         }

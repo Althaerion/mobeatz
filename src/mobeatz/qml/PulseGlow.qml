@@ -3,7 +3,8 @@ import QtQuick 2.15
 // Glow around the part of a view that shows the pulse. In zone 4 a band that beats with the heart, in zone 5 it breaks
 // into flames, the longer the farther the pulse is above the limit. The zone is always that of the pulse.
 // Put it before the part it surrounds and give it the same place and size. Only its width changes, never how bright it
-// is: at a high pulse a whole area would flash three times a second
+// is: at a high pulse a whole area would flash three times a second.
+// The user switches it off for single views (FieldEditor). It asks the LiveView around it, so a view has nothing to do
 Item {
     id: glow
     objectName: "pulseGlow"
@@ -25,8 +26,14 @@ Item {
         return 0.15 + 0.85 * Math.max(0, Math.min(1, (heart.value - from) / Math.max(1, to - from)))
     }
 
+    readonly property bool wanted: { // by the nearest item around that says so (LiveView.pulseEffect)
+        for (var item = parent; item; item = item.parent)
+            if (item.pulseEffect !== undefined) return item.pulseEffect
+        return true
+    }
+
     visible: opacity > 0
-    opacity: zone > 3 ? 1 : 0
+    opacity: wanted && zone > 3 ? 1 : 0
     property bool ready: false
     Component.onCompleted: ready = true
     Behavior on opacity { enabled: glow.ready && !glow.still; NumberAnimation { duration: 400 } }
