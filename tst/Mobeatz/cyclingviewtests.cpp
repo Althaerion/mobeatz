@@ -204,7 +204,7 @@ TEST_F(MobeatzCyclingViewTest, StaysAwayWhenItIsHidden) {
 // It is not on the list any more, but the first bike without it would be a riddle. It stands behind the others for this ride
 TEST_F(MobeatzCyclingViewTest, ComesOnceAlsoWhenItWasRemoved) {
     showView("orbit");
-    setViews("landscape,orbit,map,-poster,-core,-mountains,-ladder,-cycling,-comic");
+    setViews("landscape,orbit,map,-poster,-core,-mountains,-ladder,-cycling,-comic,-horizont");
     enter("200");
     MobeatzApp app(&manager);
     app.functions()->skip();
@@ -263,7 +263,7 @@ TEST_F(MobeatzCyclingViewTest, TheFirstShownOneComesWhenThereAreSeveral) {
 
 TEST_F(MobeatzCyclingViewTest, GoesWhenItIsRemovedDuringTheRide) {
     showView("map");
-    setViews("cycling,landscape,map,-orbit,-poster,-core,-mountains,-ladder,-comic");
+    setViews("cycling,landscape,map,-orbit,-poster,-core,-mountains,-ladder,-comic,-horizont");
     enter("200");
     MobeatzApp app(&manager);
     app.functions()->skip();
