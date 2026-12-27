@@ -54,13 +54,20 @@ class MobeatzMatrixResistanceTest : public MobeatzResistanceTest {
         MobeatzResistanceTest::SetUp();
         TreadmillHeartRateTestAccess::selectMatrix(matrix);
     }
+    // Minimum 1.0, maximum 72.0, increment 1.0
+    void reportLevelsTo72() {
+        TreadmillHeartRateTestAccess::feedResistanceRange(matrix, QByteArray::fromHex("0a 00 d0 02 0a 00"));
+    }
 };
 
 // Above 25 the level in tenths does not fit into one byte.
-TEST_F(MobeatzMatrixResistanceTest, SendsLevel26InFull) { EXPECT_EQ("04 04 01", sent(matrix, 26)); }
+TEST_F(MobeatzMatrixResistanceTest, SendsLevel26InFull) {
+    reportLevelsTo72();
+    EXPECT_EQ("04 04 01", sent(matrix, 26));
+}
 
-// 72 is the highest level the driver asks for while the trainer reports no range.
 TEST_F(MobeatzMatrixResistanceTest, SendsEveryLevelAsSixteenBitTenths) {
+    reportLevelsTo72();
     EXPECT_EQ("04 0a 00", sent(matrix, 1));
     EXPECT_EQ("04 fa 00", sent(matrix, 25));
     EXPECT_EQ("04 d0 02", sent(matrix, 72));
@@ -76,7 +83,7 @@ TEST_F(MobeatzMatrixResistanceTest, StaysWithinTheRangeTheTrainerReports) {
 }
 
 TEST_F(MobeatzMatrixResistanceTest, TellsTheHighestLevel) {
-    EXPECT_EQ(72, matrix.maxResistance());
+    EXPECT_EQ(25, matrix.maxResistance()) << "the trainer reports no range";
 
     // Maximum 30.0
     TreadmillHeartRateTestAccess::feedResistanceRange(matrix, QByteArray::fromHex("0a 00 2c 01 0a 00"));
@@ -96,7 +103,7 @@ TEST_F(MobeatzMatrixResistanceTest, IgnoresAnUnusableRange) {
     for (const char *value : {"", "0a 00 2c 01", "2c 01 0a 00 0a 00", "00 00 05 00 0a 00"}) {
         TreadmillHeartRateTestAccess::feedResistanceRange(matrix, QByteArray::fromHex(value));
 
-        EXPECT_EQ("04 d0 02", sent(matrix, 72)) << value;
+        EXPECT_EQ("04 fa 00", sent(matrix, 72)) << value;
     }
 }
 
@@ -116,6 +123,8 @@ class MobeatzResistanceFallbackTest : public MobeatzResistanceTest {
         MobeatzResistanceTest::SetUp();
         connect(trainer);
         Access::selectMatrix(trainer);
+        // Minimum 1.0, maximum 72.0, increment 1.0
+        Access::feedResistanceRange(trainer, QByteArray::fromHex("0a 00 d0 02 0a 00"));
     }
     static void connect(RecordingElliptical &device) { Access::connectWithoutBluetooth(device); }
     /** What the driver sends for this level, by its timer. */

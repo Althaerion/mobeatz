@@ -84,7 +84,7 @@ TEST_F(MobeatzGateTest, ConnectsATrainerWithTheChosenDriverWhateverItsNameSays) 
 
     TrainerDriver::choose(unclear.address(), TrainerDriver::crossTrainer);
     EXPECT_EQ("ypooelliptical", driverOf(unclear));
-    EXPECT_EQ(72, manager->device()->maxResistance()); // treated like the Matrix
+    EXPECT_EQ(25, manager->device()->maxResistance()); // treated like the Matrix
     manager->deviceDiscovered(unclear);                // found again while it is connected
     EXPECT_EQ("ypooelliptical", std::string(manager->device()->metaObject()->className()));
     EXPECT_EQ("horizontreadmill", driverOf(twin));

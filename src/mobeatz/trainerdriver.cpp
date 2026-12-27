@@ -21,3 +21,8 @@ void TrainerDriver::choose(const QBluetoothAddress &trainer, const QString &driv
 }
 
 bool TrainerDriver::isCrossTrainer(const QBluetoothAddress &trainer) { return choice(trainer) == crossTrainer; }
+
+// Matrix, the same name test as in bluetooth::deviceDiscovered
+bool TrainerDriver::levelsInTenths(const QString &trainerName) {
+    return trainerName.startsWith(QStringLiteral("CTM"), Qt::CaseInsensitive) && trainerName.length() >= 15;
+}

@@ -70,7 +70,8 @@ class Evaluation {
     double sentCadence(double raw, double decoded);
     double sentCadence(double raw) { return sentCadence(raw, raw); }
     double calculatedCadence(double rpm);
-    double sentResistance(double raw);
+    double sentResistance(double raw, double decoded);
+    double sentResistance(double raw) { return sentResistance(raw, raw); }
     void resistanceEstimated() { m_resistance.source = Calculated; }
     void crossTrainerDataReceived() { m_crossTrainerData = true; }
     /** A treadmill driver got Cross Trainer Data (0x2ACE): the trainer is probably an elliptical. */

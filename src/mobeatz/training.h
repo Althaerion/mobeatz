@@ -32,6 +32,9 @@ struct TrainingInfo {
     double cadenceFactor = 1;
     bool excluded = false; // from comparisons and trends
     bool simulated = false;
+    /** The levels are stored as the trainer shows them. False is unknown: from files, a crash, or before the drivers
+        converted those a trainer sends in tenths. */
+    bool levelsAsShown = false;
     QString device = QStringLiteral("crosstrainer"); // or "laufband", what was trained on
     QVector<Evaluation::Change> modes; // what the values were corrected with while training, empty is unknown
     /** A break in the training: its second and how long it was. The time of a value is the start, its second and the
@@ -63,8 +66,12 @@ struct Training {
     QVector<double> power, heart, cadence, resistance, speed; // speed in km/h
     double calories = 0;
     double distance = 0; // km
+    bool cycling = false; // the sport of the file
 
     bool isValid() const { return !power.isEmpty(); }
+    /** The course has ten times the levels of the trainer: only tens, and more than the 25 levels of a Matrix. Tells
+        nothing certain for bikes (up to 100 levels), so it is false for them. */
+    bool hasTenfoldLevels() const;
     /** Seconds in zone 1 to 5 with the limits the training was stored with. */
     int zoneSeconds(int zone) const;
 
