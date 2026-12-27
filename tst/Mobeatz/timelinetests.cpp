@@ -137,6 +137,7 @@ TEST_F(MobeatzTimelineTest, TheBeltGoesOnInTheGapOfTheFile) {
     QList<SessionLine> lines = trainingLines(evening, 700);
     for (int second = 200; second < 700; second++) // the training ends in it
         lines[second].setMissing(second < 500 ? 140 : 0);
+    lines[350].lapTrigger = lines[550].lapTrigger = true; // the next section of a plan
     const Training stored = Training::read(writeTraining(folder.filePath("a.fit"), lines));
     ASSERT_EQ(700, stored.info.seconds);
     EXPECT_EQ(100, stored.info.averagePower);

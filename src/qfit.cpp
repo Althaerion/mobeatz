@@ -1083,16 +1083,18 @@ void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_T
 
         fit::RecordMesg newRecord;
         sl = session.at(i);
-        if (sl.missing && !sl.lapTrigger) { // Mobeatz: a gap, the timestamps of the other records count it
+        if (sl.missing) { // Mobeatz: a gap, the timestamps of the other records count it
             if (sl.heart > 0 || i == session.length() - 1) { // the last one has the duration
+                fit::RecordMesg pulse;
                 if (sl.heart > 0)
-                    newRecord.SetHeartRate(sl.heart);
-                newRecord.SetDistance((sl.distance - startingDistanceOffset) * 1000.0);
-                newRecord.SetCalories(sl.calories);
-                newRecord.SetTimestamp(date.GetTimeStamp() + i);
-                encode.Write(newRecord);
+                    pulse.SetHeartRate(sl.heart);
+                pulse.SetDistance((sl.distance - startingDistanceOffset) * 1000.0);
+                pulse.SetCalories(sl.calories);
+                pulse.SetTimestamp(date.GetTimeStamp() + i);
+                encode.Write(pulse);
             }
-            continue;
+            if (!sl.lapTrigger)
+                continue;
         }
 
         fit::DeveloperField targetCadenceField(targetCadenceMesg, devIdMesg);
@@ -1201,7 +1203,8 @@ void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_T
             lapCoreTempCount++;
         }
 
-        encode.Write(newRecord);
+        if (!sl.missing) // Mobeatz: else only its lap
+            encode.Write(newRecord);
 
         // Write HRV messages with RR-intervals (standard FIT format)
         // Each HrvMesg can contain up to 5 RR-interval values
