@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QScopedPointer>
 #include <QTimer>
+#include <functional>
 
 class QBluetoothDeviceInfo;
 class bluetoothdevice;
@@ -52,7 +53,11 @@ class RawReplay : public QObject {
     QElapsedTimer m_clock;
     QTimer m_timer;
 
-    template <class Bike> void prepareBike(Bike *bike, const QBluetoothDeviceInfo &trainer);
+    // Of the driver
+    std::function<void(const QBluetoothUuid &characteristic, const QByteArray &data)> m_packet;
+    std::function<void()> m_tick;
+
+    template <class Driver> void prepare(Driver *device, void (Driver::*tick)(), const QBluetoothDeviceInfo &trainer);
     void applySettings(const QJsonObject &settings);
     void applyNext();
     void applyDue();
