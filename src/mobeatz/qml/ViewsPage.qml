@@ -2,7 +2,7 @@ import QtQuick 2.15
 import QtQuick.Templates 2.15 as T
 import "."
 
-// The page for the views of the training: their order and which of them are shown
+// The page for the views of the training: add, sort, hide and remove them
 Rectangle {
     id: page
     objectName: "viewsPage"
@@ -20,7 +20,27 @@ Rectangle {
     Keys.onReleased: {
         if (event.key !== Qt.Key_Back && event.key !== Qt.Key_Escape) return
         event.accepted = true
-        page.closeRequested()
+        if (!page.goBack()) page.closeRequested()
+    }
+
+    property bool choosing: false // a design, for another view
+    property var removed: [] // views taken off the list since the page is open, the last one first
+    readonly property var lastRemoved: removed[0] || null
+    // The back button of Android, see MobeatzShell.goBack()
+    function goBack() {
+        if (!choosing) return false
+        choosing = false
+        return true
+    }
+    function remove(id) { // here and not in the row, which is gone in between
+        var last = ViewOrder.remove(id)
+        if (last) removed = [last].concat(removed)
+    }
+    function add(design) {
+        choosing = false
+        removed = [] // one may have had the id of the new one
+        ViewOrder.add(design)
+        list.contentY = Math.max(0, list.contentHeight - list.height) // there it is
     }
 
     MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: wheel.accepted = true } // nothing reaches the page below
@@ -59,9 +79,22 @@ Rectangle {
             fill: Style.accent; ink: Style.ink
             onClicked: page.closeRequested()
         }
+        FrameButton { // stays in its place while the list moves. Landscape is too low for a row of its own
+            id: addButton
+            objectName: "addButton"
+            readonly property bool beside: page.width > page.height
+            x: beside ? doneButton.x - width - 8 : 0
+            y: beside ? 0 : doneButton.height + 8
+            width: beside ? implicitWidth : parent.width
+            text: "Ansicht hinzufügen"
+            fill: Style.card
+            onClicked: page.choosing = true
+        }
 
         Flickable {
-            anchors { fill: parent; topMargin: doneButton.height + 8 }
+            id: list
+            objectName: "viewList"
+            anchors { fill: parent; topMargin: addButton.y + addButton.height + 8; bottomMargin: undoBar.visible ? undoBar.height + 8 : 0 }
             contentHeight: content.height
             boundsBehavior: Flickable.StopAtBounds
             clip: true
@@ -83,7 +116,8 @@ Rectangle {
                     model: ViewOrder.sorted.length // the rows stay while they are sorted
                     Rectangle {
                         id: row
-                        readonly property var entry: ViewOrder.sorted[index]
+                        readonly property var entry: ViewOrder.sorted[index] || { id: "", name: "" } // the row goes, too
+                        readonly property string name: entry.name
                         readonly property bool shown: ViewOrder.isShown(entry.id)
                         objectName: "row_" + entry.id
                         width: content.width
@@ -142,6 +176,17 @@ Rectangle {
                                 Accessible.name: row.entry.name + " nach unten"
                                 onClicked: ViewOrder.move(row.entry.id, 1)
                             }
+                            FrameButton {
+                                id: removeButton
+                                objectName: "remove_" + row.entry.id
+                                enabled: ViewOrder.canRemove(row.entry.id)
+                                fill: "transparent"
+                                ink: enabled ? Style.text : "#6f6076"
+                                Accessible.name: row.entry.name + " entfernen"
+                                onClicked: page.remove(row.entry.id)
+                                Rectangle { anchors.centerIn: parent; width: 20; height: 3; radius: 1; color: removeButton.ink; rotation: 45 }
+                                Rectangle { anchors.centerIn: parent; width: 20; height: 3; radius: 1; color: removeButton.ink; rotation: -45 }
+                            }
                         }
                     }
                 }
@@ -154,6 +199,48 @@ Rectangle {
                     font { family: Style.textFont; pixelSize: 15 }
                 }
             }
+        }
+
+        Rectangle {
+            id: undoBar
+            objectName: "undoBar"
+            visible: page.lastRemoved !== null
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            width: Math.min(parent.width, 560)
+            height: 60
+            radius: 14
+            color: Style.text
+            Text {
+                objectName: "undoText"
+                anchors { left: parent.left; leftMargin: 16; right: undoButton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                text: !page.lastRemoved ? "" : page.lastRemoved.name + " entfernt."
+                      + (page.lastRemoved.design === "cycling" && !ViewOrder.has("cycling") ? " Am Rad erscheint sie trotzdem einmal." : "")
+                color: Style.ink
+                wrapMode: Text.WordWrap
+                font { family: Style.textFont; pixelSize: 16 }
+            }
+            FrameButton {
+                id: undoButton
+                objectName: "undoButton"
+                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                text: "Rückgängig"
+                fill: Style.ground
+                onClicked: {
+                    ViewOrder.putBack(page.lastRemoved)
+                    page.removed = page.removed.slice(1)
+                }
+            }
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: page.choosing
+        sourceComponent: DesignGallery {
+            insetLeft: page.insetLeft; insetRight: page.insetRight
+            insetTop: page.insetTop; insetBottom: page.insetBottom
+            onChosen: page.add(design)
+            onCloseRequested: page.choosing = false
         }
     }
 }

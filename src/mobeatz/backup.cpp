@@ -764,6 +764,11 @@ void Backup::applySettings() {
     settings.remove(pendingKey); // first: whatever happens, only once
     settings.remove(QStringLiteral("mobeatz/kept")); // both belong together
     settings.remove(QStringLiteral("mobeatz/functions"));
+    if (pending.contains(QStringLiteral("mobeatz/view_order"))) { // there since the page or a view was opened once
+        // "poster-2" of today and of the backup are two different views, see ViewOrder.qml
+        settings.remove(QStringLiteral("mobeatz/hidden_views"));
+        settings.remove(QStringLiteral("mobeatz/fields"));
+    }
     for (const QString &key : {QZSettings::weight, QZSettings::height, QZSettings::ftp})
         if (pending.contains(key)) {
             BodyData::forgetTimes(key); // it comes with its own, or without any

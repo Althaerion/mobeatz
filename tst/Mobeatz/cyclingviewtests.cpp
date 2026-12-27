@@ -41,6 +41,20 @@ class MobeatzCyclingViewTest : public testing::Test {
     static bool gone(const Shell &shell, const char *name) {
         return QTest::qWaitFor([&] { return !shell[name] || !shell[name]->isVisible(); }, 3000);
     }
+    void setViews(const char *order, const char *hidden = "") {
+        settings.qsettings.setValue(QStringLiteral("mobeatz/view_order"), QLatin1String(order));
+        settings.qsettings.setValue(QStringLiteral("mobeatz/hidden_views"), QLatin1String(hidden));
+        settings.qsettings.sync();
+    }
+    static QString current(const Shell &shell) {
+        QQuickItem *pages = shell["pages"];
+        return pages ? pages->parentItem()->property("currentView").toString() : QStringLiteral("no view");
+    }
+    static int count(const Shell &shell) { return shell["pages"] ? shell["pages"]->property("count").toInt() : 0; }
+    static void openViews(Shell &shell) {
+        QMetaObject::invokeMethod(shell.item.data(), "openPage", Q_ARG(QVariant, QStringLiteral("ViewsPage.qml")));
+        ASSERT_TRUE(shows(shell, "viewsPage"));
+    }
     static void wipe(Shell &shell) { // to the view before
         const QPoint from(200, 300), to(800, 300);
         QTest::mousePress(&shell.window, Qt::LeftButton, Qt::NoModifier, from);
@@ -184,6 +198,84 @@ TEST_F(MobeatzCyclingViewTest, StaysAwayWhenItIsHidden) {
     EXPECT_TRUE(shows(shell, "orbitView"));
     QTest::qWait(500);
     EXPECT_FALSE(shell["cyclingView"]);
+    app.stopSimulation();
+}
+
+// It is not on the list any more, but the first bike without it would be a riddle. It stands behind the others for this ride
+TEST_F(MobeatzCyclingViewTest, ComesOnceAlsoWhenItWasRemoved) {
+    showView("orbit");
+    setViews("landscape,orbit,map,-poster,-core,-mountains,-ladder,-cycling");
+    enter("200");
+    MobeatzApp app(&manager);
+    app.functions()->skip();
+    Shell shell(app, landscape);
+    app.startSimulation(false);
+    ASSERT_TRUE(shows(shell, "orbitView"));
+    EXPECT_EQ(3, count(shell));
+
+    app.startSimulation(true);
+    ASSERT_TRUE(shows(shell, "cyclingView"));
+    EXPECT_EQ(4, count(shell));
+    QTest::qWait(500); // it has slid in
+    wipe(shell);
+    EXPECT_EQ("map", current(shell));
+    openViews(shell);
+    EXPECT_FALSE(shell["row_cycling"]) << "it stays removed";
+    shell.click("doneButton");
+    ASSERT_TRUE(shows(shell, "mapView")) << "only once";
+
+    app.startSimulation(false);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return count(shell) == 3; }, 3000));
+    EXPECT_EQ("map", current(shell));
+    app.startSimulation(true); // the next bike again
+    EXPECT_TRUE(shows(shell, "cyclingView"));
+    app.startSimulation(false); // and from there back to the last other view
+    ASSERT_TRUE(QTest::qWaitFor([&] { return count(shell) == 3; }, 3000));
+    EXPECT_EQ("map", current(shell));
+    app.stopSimulation();
+    settings.qsettings.sync();
+    EXPECT_EQ("map", settings.qsettings.value(QStringLiteral("mobeatz/last_view")).toString());
+}
+
+TEST_F(MobeatzCyclingViewTest, TheFirstShownOneComesWhenThereAreSeveral) {
+    showView("orbit");
+    setViews("cycling-2,orbit,cycling,map,cycling-3", "cycling-2");
+    enter("200");
+    MobeatzApp app(&manager);
+    app.functions()->skip();
+    Shell shell(app, landscape);
+    app.startSimulation(true);
+    ASSERT_TRUE(shows(shell, "cyclingView"));
+    EXPECT_EQ("cycling", current(shell));
+    shell["pages"]->setProperty("currentIndex", 3); // Cycling 3 by hand: the page of the views leads back to it
+    QTest::qWait(500);
+    ASSERT_EQ("cycling-3", current(shell));
+    openViews(shell);
+    shell.click("doneButton");
+    ASSERT_TRUE(shows(shell, "cyclingView"));
+    EXPECT_EQ("cycling-3", current(shell));
+    app.startSimulation(false);
+    QTest::qWait(1000);
+    settings.qsettings.sync();
+    EXPECT_EQ("orbit", settings.qsettings.value(QStringLiteral("mobeatz/last_view")).toString()); // none of the three
+    app.stopSimulation();
+}
+
+TEST_F(MobeatzCyclingViewTest, GoesWhenItIsRemovedDuringTheRide) {
+    showView("map");
+    setViews("cycling,landscape,map,-orbit,-poster,-core,-mountains,-ladder");
+    enter("200");
+    MobeatzApp app(&manager);
+    app.functions()->skip();
+    Shell shell(app, landscape);
+    app.startSimulation(true);
+    ASSERT_TRUE(shows(shell, "cyclingView"));
+    openViews(shell);
+    shell.click("remove_cycling");
+    EXPECT_EQ("Cycling entfernt. Am Rad erscheint sie trotzdem einmal.", shell.text("undoText"));
+    shell.click("doneButton");
+    ASSERT_TRUE(shows(shell, "mapView"));
+    EXPECT_EQ(2, count(shell));
     app.stopSimulation();
 }
 

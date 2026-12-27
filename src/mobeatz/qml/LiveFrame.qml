@@ -17,7 +17,7 @@ Item {
     property bool templates: false // earlier trainings can be chosen to run along
     property int simulatedLevel: -1 // at the knob of the simulated bike, -1 without one
     signal simulatedLevelTurned(int change)
-    property bool cyclingFirst: false // begins with the view Cycling instead of the last one
+    property string firstView // id of the view to begin with instead of the last one
     signal pauseClicked()
     signal templateClicked()
     signal comparisonClicked()
@@ -26,7 +26,7 @@ Item {
     signal musicBeatClicked()
     signal timeClicked() // a field with the time of the training
     signal ftpClicked() // it is missing, or chosen in "Mehr"
-    signal viewChosen(string id)
+    signal viewChosen(var view) // of views
 
     // The back button of Android closes a page over the view, see MobeatzShell.goBack()
     readonly property bool canGoBack: evaluationPage.active || moreOpen
@@ -34,16 +34,17 @@ Item {
         evaluationPage.active = false
         moreOpen = false
     }
-    // The view of a bike comes by itself, unless the user has hidden it
-    function showCycling() {
-        var place = views.map(function (view) { return view.id }).indexOf("cycling")
+    function show(id) {
+        var place = views.map(function (view) { return view.id }).indexOf(id)
         if (place >= 0) pages.currentIndex = place
     }
+    function showLast() { show(stored.last_view) }
     property bool moreOpen: false // the menu "Mehr"
     readonly property bool gains: evaluation !== null && evaluation.gains.length > 0 // old factors of QZ change the values
 
     property var views: ViewOrder.shown // in the order of wiping
-    readonly property string currentView: pages.currentIndex >= 0 ? views[pages.currentIndex].id : ""
+    readonly property var current: views[pages.currentIndex] || null
+    readonly property string currentView: current ? current.id : ""
     readonly property color topColor: pages.currentItem && pages.currentItem.view ? pages.currentItem.view.topColor : Style.ground
     readonly property alias timeWindow: stored.time_window // seconds, 0 for the whole training
 
@@ -77,19 +78,32 @@ Item {
         highlightMoveDuration: frame.reducedMotion ? 0 : 250
         boundsBehavior: Flickable.StopAtBounds
         interactive: count > 1 && !fieldEditor.active && !finger.fromEdge
-        model: frame.views.length
+        // One row for each view. Only the last one comes and goes while the frame is there (cyclingGuest of the shell), the
+        // others stay in their place then. With the plain number all would begin again with the first
+        model: ListModel { id: rows }
+        function fill() {
+            while (rows.count < frame.views.length) rows.append({ place: rows.count })
+            while (rows.count > frame.views.length) rows.remove(rows.count - 1)
+        }
+        Connections {
+            target: frame
+            function onViewsChanged() { if (pages.ready) pages.fill() }
+        }
         property bool ready: false
         onCurrentIndexChanged: {
             if (!ready) return
-            var id = frame.views[currentIndex].id
-            if (id !== "cycling" || !frame.live || !frame.live.cycling.bike) // else the next elliptical would begin with it
-                stored.last_view = id
-            frame.viewChosen(id)
+            var view = frame.views[currentIndex]
+            if (!view) return
+            if (view.design !== "cycling" || !frame.live || !frame.live.cycling.bike) // else the next elliptical would begin with it
+                stored.last_view = view.id
+            frame.viewChosen(view)
         }
         Component.onCompleted: {
-            var first = frame.cyclingFirst && ViewOrder.isShown("cycling") ? "cycling" : stored.last_view
-            for (var i = 0; i < frame.views.length; i++) {
-                if (frame.views[i].id === first) {
+            fill()
+            var ids = frame.views.map(function (view) { return view.id })
+            var first = ids.indexOf(frame.firstView) >= 0 ? frame.firstView : stored.last_view
+            for (var i = 0; i < ids.length; i++) {
+                if (ids[i] === first) {
                     currentIndex = i
                     positionViewAtIndex(i, ListView.Beginning)
                 }
@@ -105,11 +119,11 @@ Item {
             onWantedChanged: load()
             Component.onCompleted: load()
             function load() {
-                if (wanted) loader.setSource(frame.views[index].source, { frame: frame, viewId: frame.views[index].id })
+                if (wanted && frame.views[index]) loader.setSource(frame.views[index].source, { frame: frame, viewId: frame.views[index].id })
                 else loader.source = ""
             }
             readonly property alias view: loader.item
-            readonly property bool extended: fieldEditor.extended(frame.views[index].id, frame.landscape)
+            readonly property bool extended: frame.views[index] !== undefined && fieldEditor.extended(frame.views[index].id, frame.landscape)
             Loader {
                 id: loader
                 width: parent.width
@@ -220,7 +234,7 @@ Item {
         anchors.fill: parent
         active: frame.moreOpen
         sourceComponent: MoreMenu {
-            timeAxis: frame.views[pages.currentIndex] !== undefined && frame.views[pages.currentIndex].timeAxis !== false
+            timeAxis: frame.current !== null && frame.current.timeAxis !== false
             timeWindow: frame.timeWindow
             templates: frame.templates
             musicBeat: frame.live !== null && frame.live.musicBeat.offered

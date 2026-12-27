@@ -6,6 +6,14 @@
         <file>fonts/FamiljenGrotesk-Bold.ttf</file>
         <file>fonts/FamiljenGrotesk-Medium.ttf</file>
         <file>fonts/Lexend-ExtraBold.ttf</file>
+        <file>previews/core.png</file>
+        <file>previews/cycling.png</file>
+        <file>previews/ladder.png</file>
+        <file>previews/landscape.png</file>
+        <file>previews/map.png</file>
+        <file>previews/mountains.png</file>
+        <file>previews/orbit.png</file>
+        <file>previews/poster.png</file>
         <file>qml/AnnouncementsPage.qml</file>
         <file>qml/BackgroundPage.qml</file>
         <file>qml/BackupPage.qml</file>
@@ -18,6 +26,7 @@
         <file>qml/CoreView.qml</file>
         <file>qml/CorrectionPage.qml</file>
         <file>qml/CyclingView.qml</file>
+        <file>qml/DesignGallery.qml</file>
         <file>qml/DeviceRow.qml</file>
         <file>qml/DevicesPage.qml</file>
         <file>qml/EvaluationPage.qml</file>
@@ -35,6 +44,7 @@
         <file>qml/ImportPage.qml</file>
         <file>qml/LadderView.qml</file>
         <file>qml/LandscapeView.qml</file>
+        <file>qml/Later.qml</file>
         <file>qml/LiveFrame.qml</file>
         <file>qml/LiveView.qml</file>
         <file>qml/MainMenu.qml</file>
