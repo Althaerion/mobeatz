@@ -438,7 +438,7 @@ TEST(MobeatzAppTest, ANewTrainingEndsThePulserholungAndIsStoredWhole) {
     EXPECT_GT(app.recovery()->secondsLeft(), 45);
     const Training second = trainings.load(trainings.all().at(0).id);
     EXPECT_NE(first.id, second.info.id);
-    EXPECT_NEAR(trained, second.info.seconds, 1);
+    EXPECT_NEAR(trained, second.info.seconds, 2); // homeform makes up for late ticks with the next one, not at the end
     EXPECT_GT(second.heart.value(0), 0);
     EXPECT_EQ(first.seconds, trainings.info(first.id).seconds);
     EXPECT_TRUE(std::isnan(trainings.info(first.id).heartRecovery));
@@ -1092,7 +1092,7 @@ TEST(MobeatzAppTest, AStoppedTrainingGoesOnAsOneTraining) {
     const TrainingInfo after = trainings.all().at(0);
     const Training whole = trainings.load(after.id);
     EXPECT_EQ(before.id, after.id);
-    EXPECT_GE(after.seconds, before.seconds + 5);
+    EXPECT_GE(after.seconds, before.seconds + 4); // homeform makes up for late ticks with the next one, not at the end
     EXPECT_EQ("test", after.plan.toStdString());
     EXPECT_EQ(shown, after.templateId);
     EXPECT_GT(whole.distance, distance);
