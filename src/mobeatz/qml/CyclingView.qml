@@ -188,7 +188,7 @@ LiveView {
     MetricField {
         objectName: "field0"
         host: view; name: "main"; standard: "power"; standardText: view.powerText
-        readonly property real room: block.height - 12 - 40 - 24 - 12 - labelSize - 14 // name of the color, target, its own name
+        readonly property real room: block.height - 12 - 40 - targetText.height - 12 - labelSize - 14 // name of the color, target, its own name
         x: block.x + 20; y: zoneName.y + zoneName.height + 4 + (room - size) / 2
         width: block.width - 40
         size: Math.min(room, 170)
@@ -196,17 +196,21 @@ LiveView {
         ink: view.blockInk
     }
     Text {
+        id: targetText
         objectName: "targetText"
         visible: view.colored
         x: block.x + 20; y: block.y + block.height - height - 12
-        width: block.width - 40; height: 24
+        width: block.width - 40
+        height: width < 100 ? 90 : width < 240 ? 44 : 24 // on small phones in several lines
         verticalAlignment: Text.AlignVCenter
+        wrapMode: Text.WordWrap
+        elide: Text.ElideRight
         text: view.targetZone === 0 ? "Tippe eine Farbe an, sie wird dein Ziel."
               : "Ziel " + view.cycling.targetPower + " W, " + view.cycling.name(view.targetZone)
                 + (view.targetZone === 1 || view.targetZone === 5 ? "" : [" Mitte", " oben", " unten"][view.cycling.targetPart])
                 + (view.suggestionText !== "" && levelField.metricId !== "resistance" ? ", " + view.suggestionText : "")
         color: view.blockInk
-        fontSizeMode: Text.HorizontalFit
+        fontSizeMode: Text.Fit
         minimumPixelSize: 12
         font { family: Style.boldFont; bold: true; pixelSize: 18 }
     }

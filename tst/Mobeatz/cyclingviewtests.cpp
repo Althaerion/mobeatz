@@ -245,6 +245,29 @@ TEST_F(MobeatzCyclingViewTest, KeepsItsPartsApartWithTheColors) {
 }
 
 // The glow follows the pulse and not the color of the power
+// Also on small phones, there beside the bar of the resistance
+TEST_F(MobeatzCyclingViewTest, TheSentenceStaysInTheColor) {
+    enter("200");
+    ride(150);
+    for (const int target : {0, 3}) {
+        live.cycling()->choose(target);
+        for (const QSize &size : {landscape, portrait, QSize(788, 427), QSize(640, 480), QSize(640, 360), QSize(476, 360), QSize(360, 616)}) {
+            Page page("LiveFrame.qml", properties(), size);
+            QTest::qWait(50);
+            const std::string where = QStringLiteral("%1 x %2, %3").arg(size.width()).arg(size.height()).arg(page.text("targetText")).toStdString();
+            QQuickItem *text = page["targetText"];
+            ASSERT_TRUE(text->isVisible());
+            EXPECT_LE(text->property("contentWidth").toDouble(), text->width()) << where;
+            EXPECT_LE(text->property("contentHeight").toDouble(), text->height()) << where;
+            EXPECT_FALSE(text->property("truncated").toBool()) << where;
+            EXPECT_TRUE(boxOf(page["block"]).contains(boxOf(text))) << where;
+            EXPECT_FALSE(boxOf(text).intersects(boxOf(page["field0"]))) << where;
+            if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+                page.window.grabWindow().save(QStringLiteral("%1/cycling-satz-%2-%3x%4.png").arg(qEnvironmentVariable("MOBEATZ_SHOTS")).arg(target).arg(size.width()).arg(size.height()));
+        }
+    }
+}
+
 TEST_F(MobeatzCyclingViewTest, TheGlowBelongsToTheZoneOfThePulse) {
     enter("200");
     ride(300, 120); // red with a calm pulse
