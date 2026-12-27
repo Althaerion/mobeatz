@@ -28,6 +28,7 @@ struct TrainingInfo {
     int effort = 0; // 1 to 10, 0 is not entered
 
     QVector<int> zoneLimits; // lower limits of the zones 1 to 5 in bpm when it was trained
+    int ftp = 0; // in W when it was trained, 0 is not known
     double powerFactor = 1;
     double cadenceFactor = 1;
     bool excluded = false; // from comparisons and trends

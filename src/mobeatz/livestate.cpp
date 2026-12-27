@@ -21,6 +21,7 @@ LiveState::LiveState(QObject *parent) : QObject(parent) {
     QQmlEngine::setObjectOwnership(&m_template, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_earlier, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_pulseControl, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_cycling, QQmlEngine::CppOwnership);
     const char *group = nullptr;
     for (LiveMetricDefinition definition : liveMetricDefinitions()) {
         if (!definition.group)
@@ -142,6 +143,7 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     m_template.update(*this);
     for (QObject *object : m_metrics)
         static_cast<LiveMetric *>(object)->update(*this, device);
+    m_cycling.update(*this, device);
     if (statusIsNew)
         emit statusChanged();
     if (zoneIsNew)
@@ -159,6 +161,7 @@ void LiveState::clear() {
     m_seconds = 0;
     m_clock = m_begin = -1;
     m_targetTime.trainingFinished();
+    m_cycling.trainingFinished();
     m_trainerName.clear();
     emit statusChanged();
     std::fill_n(m_zoneSeconds, 5, 0);

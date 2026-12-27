@@ -16,8 +16,9 @@ struct Value {
     int decimals;
 };
 Value valueOf(const QString &key) {
-    return key == QZSettings::weight ? Value{QZSettings::default_weight, 30, 250, 1}
-                                     : Value{QZSettings::default_height, 100, 250, 0};
+    return key == QZSettings::weight   ? Value{QZSettings::default_weight, 30, 250, 1}
+           : key == QZSettings::height ? Value{QZSettings::default_height, 100, 250, 0}
+                                       : Value{QZSettings::default_ftp, 50, 600, 0};
 }
 
 QString seen(const QString &key) { return QStringLiteral("mobeatz/") + key + QStringLiteral("_seen"); }
@@ -60,6 +61,8 @@ QString BodyData::weight() const { return shown(QZSettings::weight); }
 
 QString BodyData::height() const { return shown(QZSettings::height); }
 
+QString BodyData::ftp() const { return shown(QZSettings::ftp); }
+
 QString BodyData::sex() const {
     const QSettings settings;
     const QString sex = settings.value(QZSettings::sex, QZSettings::default_sex).toString();
@@ -101,6 +104,14 @@ QString BodyData::save(const QString &weight, const QString &height, const QStri
             settings.setValue(QZSettings::sex, sex);
         settings.setValue(sexEntered, !sex.isEmpty());
     }
+    emit changed();
+    return QString();
+}
+
+QString BodyData::saveFtp(const QString &ftp) {
+    if (!ftp.trimmed().isEmpty() && std::isnan(read(QZSettings::ftp, ftp)))
+        return QStringLiteral("Bitte gib deinen FTP zwischen 50 und 600 Watt ein.");
+    write(QZSettings::ftp, ftp);
     emit changed();
     return QString();
 }
@@ -164,7 +175,7 @@ void BodyData::postponeReminder() { QSettings().setValue(asked, m_clock()); }
 void BodyData::update() {
     QSettings settings;
     bool any = false;
-    for (const QString &key : {QZSettings::weight, QZSettings::height}) {
+    for (const QString &key : {QZSettings::weight, QZSettings::height, QZSettings::ftp}) {
         const double standard = valueOf(key).standard, number = settings.value(key, standard).toDouble();
         if (!settings.contains(key) && (settings.contains(changedAt(key)) || settings.contains(confirmedAt(key)) ||
                                         differ(settings.value(seen(key), standard).toDouble(), standard)))

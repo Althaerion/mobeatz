@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_LIVESTATE_H
 #define MOBEATZ_LIVESTATE_H
 
+#include "cycling.h"
 #include "earliertrainings.h"
 #include "heartzones.h"
 #include "livehistory.h"
@@ -46,6 +47,8 @@ class LiveState : public QObject {
     Q_PROPERTY(EarlierTrainings *earlier READ earlier CONSTANT)
     /** The control of the resistance by the pulse. Always there, look at pulseControl.offered. */
     Q_PROPERTY(PulseControl *pulseControl READ pulseControl CONSTANT)
+    /** The colors of the power and the target among them. Always there, look at cycling.ftp. */
+    Q_PROPERTY(Cycling *cycling READ cycling CONSTANT)
     /** All metrics (LiveMetric) in the order of the list. */
     Q_PROPERTY(QList<QObject *> metrics READ metrics CONSTANT)
 
@@ -84,6 +87,8 @@ class LiveState : public QObject {
     EarlierTrainings *earlier() { return &m_earlier; }
     PulseControl *pulseControl() { return &m_pulseControl; }
     const PulseControl &pulseControl() const { return m_pulseControl; }
+    Cycling *cycling() { return &m_cycling; }
+    const Cycling &cycling() const { return m_cycling; }
     const LiveHistory &history() const { return m_history; }
 
     /** The metric with this id, null for an unknown one. */
@@ -120,6 +125,7 @@ class LiveState : public QObject {
     TemplateState m_template;
     EarlierTrainings m_earlier{*this};
     PulseControl m_pulseControl;
+    Cycling m_cycling;
     QList<QObject *> m_metrics;
     bool m_connected = false;
     bool m_running = false;

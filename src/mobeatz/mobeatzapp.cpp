@@ -134,9 +134,11 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
             m_trainings->set(id, {{QStringLiteral("template"), templateId}});
         }
         m_live.targetTime()->trainingFinished();
+        m_live.cycling()->trainingFinished();
     });
     m_recovery.setStore(trainings);
     connect(trainings, &TrainingStore::extended, m_live.targetTime(), &TargetTime::trainingFinished);
+    connect(trainings, &TrainingStore::extended, m_live.cycling(), &Cycling::trainingFinished);
     m_standardTests.setStore(trainings); // after the plan was noted, it adds to that
     connect(trainings, &TrainingStore::changed, this, [this] {
         TemplateState *current = m_live.templateTraining();

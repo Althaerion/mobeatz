@@ -764,7 +764,7 @@ void Backup::applySettings() {
     settings.remove(pendingKey); // first: whatever happens, only once
     settings.remove(QStringLiteral("mobeatz/kept")); // both belong together
     settings.remove(QStringLiteral("mobeatz/functions"));
-    for (const QString &key : {QZSettings::weight, QZSettings::height})
+    for (const QString &key : {QZSettings::weight, QZSettings::height, QZSettings::ftp})
         if (pending.contains(key)) {
             BodyData::forgetTimes(key); // it comes with its own, or without any
             BodySync::forget(key);
