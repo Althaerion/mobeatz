@@ -142,7 +142,8 @@ void ResistanceControl::expect(int level) {
     m_low = qMin(qMin(from, level), busy ? m_low : level);
     m_high = qMax(qMax(from, level), busy ? m_high : level);
     m_level = level;
-    m_sentAt = m_now;
+    m_sentAt = m_nearerAt = m_now;
+    m_nearest = qAbs(level - from);
     m_otherSince = -1;
     m_moved = false;
     m_held = busy && m_reportedBefore == level;
@@ -186,8 +187,13 @@ void ResistanceControl::update(bluetoothdevice *device, qint64 now) {
     if (m_level == 0 || m_state == Intervened)
         return;
 
-    const bool settled = now - m_sentAt >= settlingTime;
     const int level = reported();
+    if (level > 0 && qAbs(level - m_level) < m_nearest) {
+        m_nearest = qAbs(level - m_level);
+        if (m_nearest > 0) // arrived: from now on another level is one of the person
+            m_nearerAt = now;
+    }
+    const bool settled = now - m_sentAt >= settlingTime && (m_nearest == 0 || now - m_nearerAt >= travelTime);
     if (level == 0) {
         if (settled)
             setState(NoAnswer);
