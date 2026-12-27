@@ -17,12 +17,18 @@ Item {
     property bool templates: false // earlier trainings can be chosen to run along
     signal pauseClicked()
     signal templateClicked()
+    signal comparisonClicked()
     signal devicesClicked()
     signal timeClicked() // a field with the time of the training
 
     // The back button of Android closes a page over the view, see MobeatzShell.goBack()
-    readonly property bool canGoBack: evaluationPage.active
-    function goBack() { evaluationPage.active = false }
+    readonly property bool canGoBack: evaluationPage.active || moreOpen
+    function goBack() {
+        evaluationPage.active = false
+        moreOpen = false
+    }
+    property bool moreOpen: false // the menu "Mehr"
+    readonly property bool gains: evaluation !== null && evaluation.gains.length > 0 // old factors of QZ change the values
 
     property var views: ViewOrder.shown // in the order of wiping
     readonly property string currentView: pages.currentIndex >= 0 ? views[pages.currentIndex].id : ""
@@ -31,7 +37,7 @@ Item {
 
     readonly property bool landscape: width > height
     readonly property real controlsWidth: controls.width + Math.max(16, insetRight + 4)
-    readonly property real upperControlsWidth: buttons.width + Math.max(16, insetRight + 4) // of the first row alone
+    readonly property real upperControlsWidth: buttons.width + Math.max(16, insetRight + 4) // of the buttons without the badge
     readonly property real controlsHeight: controls.y + controls.height
 
     Settings {
@@ -97,33 +103,34 @@ Item {
         }
     }
 
+    // Only what a training needs all the time, everything else is under "Mehr"
     Item {
         id: controls
         objectName: "controls"
         visible: !fieldEditor.active
         anchors { right: parent.right; rightMargin: Math.max(16, frame.insetRight + 4) }
         y: Math.max(8, frame.insetTop)
-        // Of the buttons that are not always there, each with a gap
-        readonly property real more: (evaluationButton.visible ? evaluationButton.width + 8 : 0) + (skipButton.visible ? skipButton.width + 8 : 0)
-                                     + (templateButton.visible ? templateButton.width + 8 : 0)
-        width: frame.landscape ? Math.max(buttons.width, more - 8) : buttons.width + more
-        height: badgeEnd + (devicesButton.visible ? devicesButton.height + 8 : 0)
-        readonly property real badgeEnd: badge.visible ? badge.y + badge.height : below - 8
-        // Landscape: the button is under the others, beside them it would come too close to the middle of the view
-        readonly property real below: buttons.height + 8 + (frame.landscape && more > 0 ? skipButton.height + 8 : 0)
+        width: Math.max(buttons.width, badge.widest)
+        height: badge.y + badge.height // also without the badge: nothing in a view moves when it appears
 
         Row {
             id: buttons
             anchors.right: parent.right
             spacing: 8
-            FrameButton {
-                objectName: "timeWindowButton"
-                readonly property var choices: [60, 300, 900, 0]
-                width: 84
-                visible: frame.views[pages.currentIndex] !== undefined && frame.views[pages.currentIndex].timeAxis !== false
-                text: frame.timeWindow > 0 ? frame.timeWindow / 60 + " min" : "Alles"
-                Accessible.name: "Zeitachse: " + text
-                onClicked: stored.time_window = choices[(choices.indexOf(frame.timeWindow) + 1) % choices.length]
+            FrameButton { // the next section of the plan
+                id: skipButton
+                objectName: "skipButton"
+                visible: frame.live !== null && frame.live.plan.started
+                Accessible.name: "Abschnitt überspringen"
+                onClicked: frame.live.plan.skip()
+                Shape {
+                    width: 18; height: 18
+                    ShapePath {
+                        fillColor: skipButton.ink
+                        strokeWidth: -1
+                        PathSvg { path: "M0 0 L12 9 L0 18 Z M14 0 H18 V18 H14 Z" }
+                    }
+                }
             }
             FrameButton {
                 objectName: "pauseButton"
@@ -132,107 +139,27 @@ Item {
                 Rectangle { x: 2; width: 5; height: 18; radius: 1 }
                 Rectangle { x: 11; width: 5; height: 18; radius: 1 }
             }
-        }
-        // Trainer and source of the pulse, always visible. The badge says it for the simulator
-        FrameButton {
-            id: devicesButton
-            objectName: "devicesButton"
-            visible: frame.live !== null && !frame.live.simulated && (frame.live.connected || frame.live.trainerName !== "")
-            anchors.right: parent.right
-            y: controls.badgeEnd + 8
-            width: 140; height: 48
-            readonly property string trainer: frame.live && frame.live.trainerName !== "" ? frame.live.trainerName : "Trainer"
-            readonly property string pulse: frame.live && frame.live.pulseSource !== "" ? "Puls: " + frame.live.pulseSource : "Kein Puls"
-            Accessible.name: "Geräte: " + trainer + ", " + pulse
-            onClicked: frame.devicesClicked()
-            Column {
-                anchors.centerIn: parent
-                Repeater {
-                    model: [devicesButton.trainer, devicesButton.pulse]
-                    Text {
-                        objectName: index === 0 ? "trainerName" : "pulseSource"
-                        width: devicesButton.width - 24
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        text: modelData
-                        color: devicesButton.ink
-                        font { family: Style.boldFont; bold: true; pixelSize: 14 }
-                    }
-                }
-            }
-        }
-        FrameButton { // compare the values with the trainer: not equal
-            id: evaluationButton
-            objectName: "evaluationButton"
-            readonly property bool warning: frame.evaluation !== null && frame.evaluation.gains.length > 0
-            visible: frame.evaluation !== null
-            x: frame.landscape ? controls.width - width : 0
-            y: frame.landscape ? buttons.height + 8 : 0
-            Accessible.name: "Werte prüfen" + (warning ? ", alte QZ-Faktoren aktiv" : "")
-            fill: warning ? Style.accent : "#73000000"
-            ink: warning ? Style.ink : "#ffffff"
-            onClicked: evaluationPage.active = true
-            Rectangle { y: 4; width: 18; height: 3; radius: 1; color: evaluationButton.ink }
-            Rectangle { y: 11; width: 18; height: 3; radius: 1; color: evaluationButton.ink }
-            Rectangle { x: 7.5; y: -1; width: 3; height: 20; radius: 1; rotation: 30; color: evaluationButton.ink }
-        }
-        FrameButton { // the next section of the plan
-            id: skipButton
-            objectName: "skipButton"
-            visible: frame.live !== null && frame.live.plan.started
-            x: frame.landscape ? controls.width - width - (evaluationButton.visible ? evaluationButton.width + 8 : 0)
-                               : evaluationButton.visible ? evaluationButton.width + 8 : 0
-            y: frame.landscape ? buttons.height + 8 : 0
-            Accessible.name: "Abschnitt überspringen"
-            onClicked: frame.live.plan.skip()
-            Shape {
-                width: 18; height: 18
-                ShapePath {
-                    fillColor: skipButton.ink
-                    strokeWidth: -1
-                    PathSvg { path: "M0 0 L12 9 L0 18 Z M14 0 H18 V18 H14 Z" }
-                }
-            }
-        }
-        FrameButton { // another training runs along
-            id: templateButton
-            objectName: "templateButton"
-            readonly property bool chosen: frame.live !== null && frame.live.templateTraining.active
-            readonly property real others: (evaluationButton.visible ? evaluationButton.width + 8 : 0) + (skipButton.visible ? skipButton.width + 8 : 0)
-            visible: frame.templates
-            x: frame.landscape ? controls.width - width - others : others
-            y: frame.landscape ? buttons.height + 8 : 0
-            Accessible.name: chosen ? "Vorlage ändern: " + frame.live.templateTraining.title : "Vorlage wählen"
-            fill: chosen ? "#fffbe9" : "#73000000"
-            ink: chosen ? Style.ink : "#ffffff"
-            onClicked: frame.templateClicked()
-            Shape { // a line and a dashed one beside it
-                width: 18; height: 18
-                ShapePath {
-                    strokeColor: templateButton.ink; strokeWidth: 2.5
-                    fillColor: "transparent"
-                    PathSvg { path: "M0 16 L6 8 L11 11 L18 3" }
-                }
-                ShapePath {
-                    strokeColor: templateButton.ink; strokeWidth: 2
-                    fillColor: "transparent"
-                    strokeStyle: ShapePath.DashLine; dashPattern: [1.5, 1.2]
-                    PathSvg { path: "M0 9 L6 1 L11 4 L16 -2" }
-                }
+            FrameButton {
+                objectName: "moreButton"
+                text: "Mehr"
+                onClicked: frame.moreOpen = true
             }
         }
         // No real training, no values from it, or changed ones
         Rectangle {
             id: badge
             objectName: "badge"
+            readonly property real widest: 150
+            readonly property QtObject heart: frame.live ? frame.live.metric("heart") : null
             readonly property string text: !frame.live ? "" : !frame.live.connected ? "Keine Verbindung"
                                                       : frame.storageFull ? "Speicher voll"
                                                       : frame.live.simulated ? "Simuliert"
-                                                      : evaluationButton.warning ? "QZ-Faktoren aktiv" : ""
+                                                      : frame.gains ? "QZ-Faktoren aktiv" // the views show themselves that the pulse is missing
+                                                      : heart.offered && !heart.available ? "Kein Puls" : ""
             visible: text !== ""
             anchors.right: parent.right
-            y: controls.below
-            width: Math.min(badgeText.implicitWidth + 20, 170); height: 30; radius: 15
+            y: buttons.height + 8
+            width: Math.min(badgeText.implicitWidth + 20, widest); height: 30; radius: 15
             color: "#fff6ea"
             Text {
                 id: badgeText
@@ -252,6 +179,27 @@ Item {
         id: fieldEditor
         anchors.fill: parent
         frame: frame
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: frame.moreOpen
+        sourceComponent: MoreMenu {
+            timeAxis: frame.views[pages.currentIndex] !== undefined && frame.views[pages.currentIndex].timeAxis !== false
+            timeWindow: frame.timeWindow
+            templates: frame.templates
+            templateChosen: frame.live !== null && frame.live.templateTraining.active
+            evaluation: frame.evaluation !== null
+            gains: frame.gains
+            insetLeft: frame.insetLeft; insetRight: frame.insetRight
+            insetTop: frame.insetTop; insetBottom: frame.insetBottom
+            onCloseRequested: frame.moreOpen = false
+            onTimeWindowChosen: { stored.time_window = seconds; frame.moreOpen = false }
+            onTemplateRequested: { frame.templateClicked(); frame.moreOpen = false }
+            onComparisonRequested: { frame.comparisonClicked(); frame.moreOpen = false }
+            onEvaluationRequested: { evaluationPage.active = true; frame.moreOpen = false }
+            onDevicesRequested: { frame.devicesClicked(); frame.moreOpen = false }
+        }
     }
 
     Loader {

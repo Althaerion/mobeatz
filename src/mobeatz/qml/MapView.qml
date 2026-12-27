@@ -132,7 +132,7 @@ LiveView {
     // ---- Picture
     Rectangle { anchors.fill: parent; color: view.ground }
 
-    readonly property real columnX: Math.min(width * 0.68, width - controlsWidth - 12 - 80) // of the fields, landscape
+    readonly property real columnX: Math.min(width * 0.68, width - controlsWidth - 12 - (inPlan ? 116 : 80)) // of the fields, landscape. With a plan room for its targets
     Item {
         id: plot
         objectName: "plot"
@@ -347,8 +347,7 @@ LiveView {
     readonly property var places: {
         var all, half, i, list
         if (landscape) {
-            // Also below the button of the devices, and below the badge too if both are there
-            var x = columnX, y = Math.max(controlsRoom + 34, controlsHeight + 8)
+            var x = columnX, y = controlsRoom + 8
             all = width - marginRight - x
             half = (all - 16) / 2
             var room = height - marginBottom - y, row = Math.min(68, room * 0.27), big = Math.min(88, room - 2 * row - 26)

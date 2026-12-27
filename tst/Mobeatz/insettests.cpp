@@ -43,7 +43,7 @@ TEST_P(MobeatzInsetTest, NumbersStayReadableAndApart) {
         if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
             page.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS"))
                 .filePath(QStringLiteral("rand-%1-%2x%3.png").arg(QLatin1String(GetParam())).arg(room.size.width()).arg(room.size.height())));
-        const QVector<const char *> names{"badge", "pauseButton", "evaluationButton", "fieldTime", "field0", "field1", "field2", "field3",
+        const QVector<const char *> names{"badge", "pauseButton", "moreButton", "fieldTime", "field0", "field1", "field2", "field3",
                                          "floorName5", "floorName4", "floorName1", "floorLimits5", "floorLimits1"};
         const QRectF free(0, room.top, room.size.width(), room.size.height() - room.top - room.bottom);
         for (int i = 0; i < names.size(); i++) {

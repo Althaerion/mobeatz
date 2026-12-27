@@ -196,7 +196,7 @@ TEST_F(MobeatzTemplateViewTest, KeepsTheButtonsApart) {
             Page page("LiveFrame.qml", properties(), size);
             QTest::qWait(50);
             EXPECT_GE(box(page, "fieldTime").width(), size.width() == 788 ? 75 : 60) << view;
-            const QVector<const char *> buttons{"templateButton", "skipButton", "evaluationButton", "pauseButton"};
+            const QVector<const char *> buttons{"skipButton", "pauseButton", "moreButton"};
             for (int i = 0; i < buttons.size(); i++) {
                 EXPECT_TRUE(page[buttons.at(i)]->isVisible());
                 EXPECT_TRUE(box(page, "controls").adjusted(-1, -1, 1, 1).contains(box(page, buttons.at(i)))) << buttons.at(i);
@@ -204,7 +204,7 @@ TEST_F(MobeatzTemplateViewTest, KeepsTheButtonsApart) {
                     EXPECT_FALSE(box(page, buttons.at(i)).intersects(box(page, buttons.at(k)))) << view << size.width();
             }
             for (const char *part : {"fieldTime", "field0", "sun", "planPanel", "zoneName"})
-                for (const char *button : {"templateButton", "skipButton", "evaluationButton", "pauseButton", "badge"})
+                for (const char *button : {"skipButton", "pauseButton", "moreButton", "badge"})
                     if (page[part] && page[part]->isVisible())
                         EXPECT_FALSE(box(page, button).intersects(box(page, part)))
                             << view << " " << part << " " << button << size.width();
