@@ -169,8 +169,8 @@ TEST_F(MobeatzPowerRegulationTest, GoesToTheLevelForAnotherTarget) {
         for (const double weak : {1e9, 200.0}) {
             for (const double today : {1.0, 1.15}) {
                 for (const bool up : {true, false}) {
-                    SCOPED_TRACE(testing::Message() << "exponent " << heavier << ", weak above "
-                                                    << weak << ", gives " << today << ", up " << up);
+                    SCOPED_TRACE(testing::Message() << "exponent " << heavier << ", weak above " << weak
+                                                    << ", gives " << today << ", up " << up);
                     exponent = heavier;
                     trainer.delay = 3;
                     weakAbove = 1e9;
@@ -191,8 +191,9 @@ TEST_F(MobeatzPowerRegulationTest, GoesToTheLevelForAnotherTarget) {
                                              : target - *std::min_element(power.begin(), power.end());
                     const int there = settledAfter(target);
                     EXPECT_GE(there, 0);
-                    EXPECT_LE(changes(0, 120), 4);
-                    EXPECT_LE(turns(0, 120), 1);
+                    // Who is too weak pedals faster with every level less, and needs another level then
+                    EXPECT_LE(changes(0, 120), weak < 1000 ? 6 : 2);
+                    EXPECT_LE(turns(0, 120), weak < 1000 ? 2 : 1);
                     if (weak > 1000 && today == 1.0) {
                         EXPECT_EQ(1, changes(0, 120));
                         EXPECT_LE(there, 10);
