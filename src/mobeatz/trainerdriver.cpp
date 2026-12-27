@@ -104,6 +104,14 @@ QString TrainerDriver::forced(const QBluetoothDeviceInfo &trainer) {
     return made.driver;
 }
 
+bool TrainerDriver::bikeWithoutFtms(const QBluetoothDeviceInfo &trainer) {
+    const QList<QBluetoothUuid> services = trainer.serviceUuids();
+    return !services.contains(QBluetoothUuid(quint16(0x1826))) &&
+           (services.contains(QBluetoothUuid(QBluetoothUuid::CyclingSpeedAndCadence)) ||
+            services.contains(QBluetoothUuid(QBluetoothUuid::CyclingPower)) ||
+            services.contains(QBluetoothUuid(QStringLiteral("6e400001-b5a3-f393-e0a9-e50e24dcca9e")))); // ICG
+}
+
 QString TrainerDriver::description(const QBluetoothAddress &trainer, const QString &name) {
     static const char *const origins[] = {"no choice", "chosen, found by the name", "chosen, found by the address",
                                           "preselected, chosen for the same model"}; // Origin

@@ -15,11 +15,16 @@
 #include <gtest/gtest.h>
 
 // The two drivers that QZ takes for ICG bikes: flywheelbike for "IC7-BIKE-..." and, by a setting, for "BIKE 1", else
-// npecablebike for "BIKE 1"
+// npecablebike for "BIKE 1". And the two that TrainerDriver takes for "Cycling" when QZ does not know the name: ftmsbike
+// and npecablebike
 
 namespace {
 
 using Access = MobeatzBikeAccess;
+
+struct FtmsBike : ftmsbike {
+    FtmsBike(bool noWriteResistance, bool noHeartService) : ftmsbike(noWriteResistance, noHeartService, 4, 1) {}
+};
 
 class MobeatzBikeRecordingTest : public testing::Test {
   protected:
@@ -27,6 +32,7 @@ class MobeatzBikeRecordingTest : public testing::Test {
     QTemporaryDir folder;
     qint64 now = 1750000000000;
     int turns = 65500; // of the crank
+    static constexpr char unknownName[] = "SPIN 7000";
 
     void SetUp() override {
         settings.qsettings.clear();
@@ -43,13 +49,20 @@ class MobeatzBikeRecordingTest : public testing::Test {
         for (const QByteArray &packet : IcgPackets::packets(IcgPackets::liveMessage(second)))
             Access::feed(bike, IcgPackets::ownService, packet);
     }
-    void send(npecablebike &bike, const IcgPackets::Second &second) {
+    void send(npecablebike &bike, const IcgPackets::Second &second) { sendWithoutFtms(bike, second); }
+    template <class Bike> void sendWithoutFtms(Bike &bike, const IcgPackets::Second &second) {
         for (const QByteArray &packet : IcgPackets::packets(IcgPackets::liveMessage(second)))
             Access::feed(bike, IcgPackets::ownService, packet);
         turns += 1 + second.cadence / 100;
         Access::feed(bike, IcgPackets::cadenceMeasurement, IcgPackets::cadencePacket(turns, int(now % 64000 * 1024 / 1000)));
         Access::feed(bike, IcgPackets::powerMeasurement, IcgPackets::powerPacket(second.watt));
         Access::feed(bike, IcgPackets::heartMeasurement, IcgPackets::heartPacket(second.heart));
+    }
+
+    // Not every bike with FTMS has the other services, but what the driver ignores must be recorded too
+    void send(FtmsBike &bike, const IcgPackets::Second &second) {
+        sendWithoutFtms(bike, second);
+        Access::feed(bike, IcgPackets::indoorBikeData, IcgPackets::fitnessMachinePacket(second));
     }
 
     // Uneven times as over the air, and now and then the feet stand still
@@ -72,6 +85,7 @@ class MobeatzBikeRecordingTest : public testing::Test {
         bike.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(QStringLiteral("11:22:33:AB:CD:EF")), name, 0);
     }
     static void connect(flywheelbike &bike) { connectAs(bike, QStringLiteral("IC7-BIKE-1")); }
+    static void connect(FtmsBike &bike) { connectAs(bike, unknownName); }
     static void connect(npecablebike &bike) {
         connectAs(bike, QStringLiteral("BIKE 1"));
         Access::setBike(bike);
@@ -115,6 +129,51 @@ class MobeatzBikeRecordingTest : public testing::Test {
 TEST_F(MobeatzBikeRecordingTest, ReplaysABikeWithOnlyTheIcgService) { expectTheSameInAReplay<flywheelbike>(); }
 
 TEST_F(MobeatzBikeRecordingTest, ReplaysABikeWithCadenceAndPowerService) { expectTheSameInAReplay<npecablebike>(); }
+
+TEST_F(MobeatzBikeRecordingTest, ReplaysABikeWithFtms) { expectTheSameInAReplay<FtmsBike>(); }
+
+// Why such a bike needs npecablebike. The recording is all that is left when it gets ftmsbike anyway
+TEST_F(MobeatzBikeRecordingTest, FtmsDriverShowsOnlyThePowerOfABikeWithoutFtmsButRecordsAll) {
+    {
+        FtmsBike bike(false, false);
+        connect(bike);
+        for (int i = 0; i < 20; i++) {
+            DriverDateTime::setReplayTime(now += 1000);
+            sendWithoutFtms(bike, {});
+            Access::tick(bike);
+        }
+        EXPECT_EQ(0, bike.currentCadence().value());
+        EXPECT_EQ(160, bike.wattsMetric().value());
+        EXPECT_EQ(0, bike.calories().value());
+        EXPECT_EQ(0, bike.odometer());
+        EXPECT_EQ(0, bike.currentResistance().value());
+    }
+    QMap<QBluetoothUuid, int> packets;
+    int ticks = 0;
+    for (const RawEvent &event : recorded().events) {
+        if (event.type == RawEvent::Packet)
+            packets[event.characteristic]++;
+        ticks += event.type == RawEvent::Tick;
+    }
+    EXPECT_EQ(20, ticks);
+    EXPECT_EQ(40, packets[IcgPackets::ownService]);
+    for (const QBluetoothUuid &characteristic :
+         {IcgPackets::cadenceMeasurement, IcgPackets::powerMeasurement, IcgPackets::heartMeasurement})
+        EXPECT_EQ(20, packets[characteristic]) << qPrintable(characteristic.toString());
+}
+
+TEST_F(MobeatzBikeRecordingTest, ABikeWithAnUnknownNameHasItsLevelToo) {
+    {
+        npecablebike bike(false, false);
+        connectAs(bike, unknownName);
+        ride(bike, 20, 140);
+    }
+    RawReplay replay(recorded());
+    replay.runToEnd();
+    EXPECT_GE(replay.device()->currentResistance().value(), 31);
+    EXPECT_GT(replay.device()->currentCadence().value(), 50);
+    EXPECT_GT(replay.device()->wattsMetric().value(), 100);
+}
 
 TEST_F(MobeatzBikeRecordingTest, DecodesWithTheRecordedSettingsOnRequest) {
     settings.qsettings.setValue(QZSettings::cadence_sensor_speed_ratio, 0.5);

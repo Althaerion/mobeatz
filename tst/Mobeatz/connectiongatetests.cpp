@@ -100,6 +100,27 @@ TEST_F(MobeatzGateTest, ConnectsATrainerWithTheChosenDriverWhateverItsNameSays) 
     EXPECT_EQ("horizontreadmill", driverOf(unclear));
 }
 
+TEST_F(MobeatzGateTest, CyclingTakesTheDriverForTheAdvertisedServices) {
+    manager->mobeatzGate.closed = true;
+    const QBluetoothUuid ftms(quint16(0x1826)), cadence(quint16(0x1816)), power(quint16(0x1818)),
+        icg(QStringLiteral("6e400001-b5a3-f393-e0a9-e50e24dcca9e")), heart(quint16(0x180D));
+    const auto driverFor = [&](const QVector<QBluetoothUuid> &services) {
+        QBluetoothDeviceInfo bike = foundTrainer("AA:00:00:00:00:05", -60, "SPIN 7000");
+        bike.setServiceUuids(services);
+        manager->restart();
+        manager->mobeatzGate.trainer = bike.address();
+        TrainerDriver::choose(bike.address(), bike.name(), TrainerDriver::cycling);
+        manager->deviceDiscovered(bike);
+        return manager->device() ? std::string(manager->device()->metaObject()->className()) : std::string();
+    };
+    EXPECT_EQ("npecablebike", driverFor({cadence, power, icg})); // as the IC6
+    EXPECT_EQ("npecablebike", driverFor({power}));
+    EXPECT_EQ("npecablebike", driverFor({icg}));
+    EXPECT_EQ("ftmsbike", driverFor({cadence, power, icg, ftms}));
+    EXPECT_EQ("ftmsbike", driverFor({heart}));
+    EXPECT_EQ("ftmsbike", driverFor({})); // not known before the connection
+}
+
 TEST_F(MobeatzGateTest, MakesAnythingATreadmillIfItIsChosen) {
     manager->mobeatzGate.closed = true;
     manager->mobeatzGate.trainer = mine.address();

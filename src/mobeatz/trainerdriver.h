@@ -45,6 +45,11 @@ void crossTrainerDataSeen(const QBluetoothAddress &trainer, const QString &name)
     decides, also where its driver for this name is one of the wanted kind. */
 QString forced(const QBluetoothDeviceInfo &trainer);
 
+/** For a forced "cycling": the trainer advertises cadence, power or the service of ICG, but not FTMS. ftmsbike would show
+    the power at most, no cadence and no level. npecablebike knows these services. Without any service in the advertisement it
+    is false, the others are only known after the connection. */
+bool bikeWithoutFtms(const QBluetoothDeviceInfo &trainer);
+
 /** One line for the log: the driver, where the choice came from, and only the end of the address. */
 QString description(const QBluetoothAddress &trainer, const QString &name);
 
