@@ -1,12 +1,12 @@
 #include "deviceselection.h"
 
 #include "devices/bluetooth.h"
+#include "devices/heartratebelt/heartratebelt.h"
 #include "devices/deviceregistry.h"
 #include "knowntrainers.h"
 #include "livestate.h"
 #include "qzsettings.h"
 #include "trainerdriver.h"
-#include "traininghandover.h"
 
 #include <QQmlEngine>
 #include <QSettings>
@@ -17,6 +17,8 @@ const QString automaticKey = QStringLiteral("mobeatz/auto_connect");
 const QString beltNameKey = QStringLiteral("mobeatz/belt_name"), beltAddressKey = QStringLiteral("mobeatz/belt_address");
 
 constexpr qint64 silentMs = 20000;       // a connection takes some seconds
+constexpr qint64 lostLongMs = 30000;
+constexpr qint64 stuckMs = 60000;        // the drivers try again by themselves, but Android may never answer them
 constexpr qint64 searchedLongMs = 15000; // one search takes 10 s
 constexpr qint64 searchAgainMs = 15000;  // Android allows 5 starts in 30 s
 constexpr qint64 beltDelayMs = 5000;     // bluetooth connects a belt it has seen by itself
@@ -93,6 +95,8 @@ void DeviceSelection::setTraining(bool training) {
     if (m_training == training)
         return;
     m_training = training;
+    m_released.reset();
+    m_lostSince = m_now;
     emit changed();
 }
 
@@ -118,26 +122,34 @@ void DeviceSelection::chooseTrainer(const QString &address) {
         return;
     emit trainerWanted();
     m_manager->onlyDiscover = false; // left by the device list of QZ, restart() would do nothing
-    if (m_manager->device())
+    std::unique_ptr<TrainingHandover> training = std::move(m_released);
+    if (training)
+        training->skipTimeUntilNow();
+    else if (m_training && m_manager->device())
+        training = std::make_unique<TrainingHandover>(*m_manager->device());
+    if (m_manager->device() && !training)
         m_manager->restart();
     m_manager->mobeatzGate.trainer = device.address();
     m_trainerName = device.name();
     m_wasConnected = false;
-    m_changingDriver = false;
-    m_trainerSilent = false;
-    m_silentSince = m_lastTry = m_now;
+    m_trainerSilent = m_lostLong = false;
+    m_silentSince = m_lostSince = m_lastTry = m_now;
     m_beltSearches = 0;
     // Was seen a moment ago: no new search is needed
-    m_manager->deviceDiscovered(device);
+    if (training)
+        handOver(*training, device);
+    else
+        m_manager->deviceDiscovered(device);
     emit changed();
 }
 
 void DeviceSelection::releaseTrainer() {
     m_waitForChoice = true;
+    if (m_training && m_manager->device())
+        m_released = std::make_unique<TrainingHandover>(*m_manager->device());
     m_manager->mobeatzGate.trainer.clear();
     m_trainerName.clear();
-    m_changingDriver = false;
-    m_trainerSilent = false;
+    m_trainerSilent = m_lostLong = false;
     m_manager->onlyDiscover = false;
     if (m_manager->device())
         m_manager->restart();
@@ -163,23 +175,29 @@ void DeviceSelection::changeDriver() {
     m_silentSince = m_lastTry = m_now;
     m_beltSearches = 0;
     m_manager->onlyDiscover = false;
-    if (m_training) {
-        m_changingDriver = true;
-        reconnectInTraining();
-    } else {
+    if (m_training)
+        handOver(TrainingHandover(*m_manager->device()), m_manager->device()->bluetoothDevice);
+    else
         m_manager->restart(); // the search finds the trainer again as soon as it is let go
-    }
 }
 
 // Without waiting for the search: homeform and the live state need a device at any time, else the training stands still
-// and cannot be stored
-void DeviceSelection::reconnectInTraining() {
-    const QBluetoothDeviceInfo trainer = m_manager->device()->bluetoothDevice;
-    const TrainingHandover training(*m_manager->device());
-    m_manager->restart();
-    m_manager->deviceDiscovered(trainer);
+// and cannot be stored. The belt stays connected
+void DeviceSelection::handOver(const TrainingHandover &training, const QBluetoothDeviceInfo &trainer) {
+    const QBluetoothDeviceInfo found = trainer; // may be the one of the device that restart() deletes
+    m_manager->mobeatzGate.keepsBelt = true;
     if (m_manager->device())
-        training.giveTo(*m_manager->device());
+        m_manager->restart();
+    m_manager->mobeatzGate.keepsBelt = false;
+    m_manager->deviceDiscovered(found);
+    bluetoothdevice *device = m_manager->device();
+    if (!device)
+        return;
+    training.giveTo(*device);
+    if (auto *belt = qobject_cast<heartratebelt *>(m_manager->heartRateDevice())) {
+        connect(belt, &heartratebelt::heartRate, device, &bluetoothdevice::heartRate, Qt::UniqueConnection);
+        connect(belt, &heartratebelt::rrIntervalReceived, device, &bluetoothdevice::rrIntervalReceived, Qt::UniqueConnection);
+    }
 }
 
 void DeviceSelection::forgetTrainer(const QString &address) {
@@ -244,20 +262,22 @@ void DeviceSelection::update(bluetoothdevice *device, qint64 now) {
         const QBluetoothDeviceInfo &info = device->bluetoothDevice;
         if (!m_wasConnected && !trainerAddress().isEmpty() && info.address() == m_manager->mobeatzGate.trainer) {
             m_wasConnected = true;
-            m_changingDriver = false;
             KnownTrainers::remember(trainerAddress(), m_trainerName, QDateTime::currentDateTime());
         }
         if (!m_connectedSince)
             m_connectedSince = now;
-        m_silentSince = now;
+        m_silentSince = m_lostSince = m_lastTry = now;
         connectBelt(device);
     } else {
         m_connectedSince = 0;
         // Most drivers do not try again when the first connection fails. Later they do, or they ask for a restart
-        if (device && !trainerAddress().isEmpty() && !m_wasConnected && now - m_lastTry > silentMs) {
+        const bool again = m_wasConnected ? m_training && now - m_lastTry > stuckMs : now - m_lastTry > silentMs;
+        if (device && !trainerAddress().isEmpty() && again) {
             m_lastTry = now;
-            if (m_changingDriver) {
-                reconnectInTraining();
+            if (m_training) {
+                if (m_problem.isEmpty()) // else it cannot work, and Android would refuse more searches
+                    handOver(TrainingHandover(*device), device->bluetoothDevice);
+                device = m_manager->device();
             } else {
                 m_manager->restart();
                 device = nullptr;
@@ -267,6 +287,7 @@ void DeviceSelection::update(bluetoothdevice *device, qint64 now) {
             connectKnownTrainer();
     }
     m_trainerSilent = !connected && !trainerAddress().isEmpty() && now - m_silentSince > silentMs;
+    m_lostLong = m_training && !connected && !trainerAddress().isEmpty() && now - m_lostSince >= lostLongMs;
     m_searchedLong = m_open && now - m_openSince > searchedLongMs;
     search(connected);
     if (connected && device->deviceType() == TREADMILL && device->evaluation.hasCrossTrainerData() &&
@@ -320,12 +341,13 @@ void DeviceSelection::search(bool connected) {
     if (!problem.isEmpty() || searching() || (!solved && (!m_open || m_now - m_lastSearch < searchAgainMs)))
         return;
     m_lastSearch = m_now;
-    if (connected || !m_manager->device()) // not while a connection is being made
+    // Not while the first connection is being made. In a gap the person may look for another trainer
+    if (connected || !m_manager->device() || m_training)
         m_manager->searchForDeviceList();
 }
 
 void DeviceSelection::emitChanges() {
-    const QVariantList shown{searching(),     m_searchedLong, m_problem,  trainerAddress(), m_trainerName, m_trainerSilent,
+    const QVariantList shown{searching(),     m_searchedLong, m_problem,  trainerAddress(), m_trainerName, m_trainerSilent, m_lostLong,
                              knownTrainers(), automatic(),    beltName(), beltAddress(),    beltConnected(), trainerDriver(),
                              driverPreselected(), crossTrainerSeen()};
     if (shown == m_shown)

@@ -12,7 +12,6 @@ const QString targetKey = QStringLiteral("mobeatz/pulse_target");
 const QString maximumLevelKey = QStringLiteral("mobeatz/pulse_maximum_level");
 const QString intervalKey = QStringLiteral("mobeatz/pulse_interval");
 constexpr int cautiousLevel = 8; // preset for the first try
-constexpr int highestLevel = 100;
 
 // A heart has these values, and changes this much from one value to the next
 constexpr double lowestPulse = 40, highestPulse = 230, largestJump = 20; // bpm
@@ -33,15 +32,19 @@ constexpr qint64 raiseAfterLowering = 180000;  // ms
 constexpr qint64 againTooHigh = 600000;        // ms, until a level that was too high is tried again
 } // namespace
 
-PulseControl::PulseControl(QObject *parent) : QObject(parent), m_offered(AppFunctions::isOn(function)) {}
+PulseControl::PulseControl(QObject *parent) : ResistanceMode(parent), m_offered(AppFunctions::isOn(function)) {}
 
 void PulseControl::connectTo(ResistanceControl *control) {
     m_control = control;
     connect(control, &ResistanceControl::changed, this, [this] {
-        if (m_state == Active && m_control->owner() != ResistanceControl::HeartRate)
-            end(Off, PulseEvent::Replaced);
-        else
+        if (m_state != Active || m_control->owner() == ResistanceControl::HeartRate)
             emit changed();
+        else if (m_control->owner() == ResistanceControl::Hand)
+            end(Paused, PulseEvent::Intervened);
+        else if (m_control->interrupted() == ResistanceControl::HeartRate)
+            end(Paused, PulseEvent::Disconnected);
+        else
+            end(Off, PulseEvent::Replaced);
     });
 }
 
@@ -59,11 +62,11 @@ void PulseControl::setTarget(int target) {
 }
 
 int PulseControl::maximumLevel() const {
-    return qBound(1, QSettings().value(maximumLevelKey, cautiousLevel).toInt(), highestLevel);
+    return qBound(1, QSettings().value(maximumLevelKey, cautiousLevel).toInt(), ResistanceControl::maximumLevel());
 }
 
 void PulseControl::setMaximumLevel(int level) {
-    QSettings().setValue(maximumLevelKey, qBound(1, level, highestLevel));
+    QSettings().setValue(maximumLevelKey, qBound(1, level, ResistanceControl::maximumLevel()));
     emit changed();
 }
 
@@ -85,8 +88,8 @@ QString PulseControl::refusal() const {
         return QStringLiteral("Dieser Trainer lässt sich nicht steuern.");
     if (!m_control->controllable())
         return m_control->refusal();
-    const int level = m_control->reported();
-    if (level == 0)
+    const int level = m_control->expected();
+    if (level == 0 || m_control->reported() == 0)
         return QStringLiteral("Der Trainer meldet keine Stufe.");
     if (level > maximumLevel())
         return QStringLiteral("Der Trainer steht auf Stufe %1, das ist über der Höchststufe.").arg(level);
@@ -98,9 +101,9 @@ QString PulseControl::refusal() const {
 bool PulseControl::start() {
     if (!m_offered || m_state == Active || !refusal().isEmpty())
         return false;
-    m_control->allow(ResistanceControl::HeartRate);
     // The level it already has: nothing changes, but from now on a level set by the person is noticed
-    const int level = m_control->reported();
+    const int level = m_control->expected();
+    m_control->allow(ResistanceControl::HeartRate);
     if (!m_control->request(ResistanceControl::HeartRate, level)) {
         m_control->allow(ResistanceControl::Nobody);
         return false;
@@ -135,7 +138,9 @@ void PulseControl::end(State state, PulseEvent::Kind why) {
     m_status.clear();
     if (m_control && m_control->owner() == ResistanceControl::HeartRate)
         m_control->allow(ResistanceControl::Nobody);
-    note(why, m_control ? m_control->reported() : 0);
+    note(why, m_control ? m_control->expected() : 0);
+    if (state == Paused)
+        setStatus(lastText());
 }
 
 void PulseControl::note(PulseEvent::Kind kind, int level) {
@@ -182,9 +187,9 @@ void PulseControl::update(const LiveState &live, bluetoothdevice *device, qint64
             end(Off, PulseEvent::SwitchedOff);
         else if (m_testing)
             end(Off, PulseEvent::Replaced);
-        else if (other || !live.connected())
-            end(Off, PulseEvent::Disconnected);
-    } else if (m_state == Paused && (!offered || m_testing || other || !live.connected())) {
+        else if (other || !live.connected()) // ResistanceControl has noticed it before
+            end(Paused, PulseEvent::Disconnected);
+    } else if (m_state == Paused && (!offered || m_testing)) {
         m_state = Off;
         emit changed();
     }
@@ -311,7 +316,7 @@ void PulseControl::regulate(qint64 now) {
         return setStatus(QStringLiteral("Puls steht still: erhöht nicht"));
     if (m_pedalingSince < 0 || now - m_pedalingSince < watchTime)
         return setStatus(QStringLiteral("Kein gleichmäßiger Tritt: erhöht nicht"));
-    if (level >= qMin(maximum, int(m_device->maxResistance())))
+    if (level >= qMin(maximum, m_control->highest()))
         return setStatus(QStringLiteral("Höchststufe erreicht"));
     setStatus(QStringLiteral("Puls noch zu niedrig"));
     const qint64 sinceLowered = m_loweredAt < 0 ? againTooHigh : now - m_loweredAt;

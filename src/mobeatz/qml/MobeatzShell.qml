@@ -23,6 +23,9 @@ Item {
     readonly property bool inTraining: running || (live !== null && live.seconds > 0 && !ended) // or in a pause of it
     readonly property QtObject pulseControl: live ? live.pulseControl : null
     property bool pulseControlOpen: false // its page
+    readonly property QtObject powerControl: live ? live.powerControl : null
+    property bool powerControlOpen: false
+    property bool resistanceOpen: false // the page of the bar beside the views
     property bool targetTimeOpen: false // the choice of the Zielzeit
     property bool ftpOpen: false // the question for the FTP
 
@@ -145,9 +148,9 @@ Item {
             app.functions.voiceReplacementSeen()
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || reminderOpen || targetTimeCard.active || ftpCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
+    readonly property bool canGoBack: classic || reminderOpen || targetTimeCard.active || ftpCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || powerControlPage.active || resistancePage.active || trainingsLayer.canGoBack
     // A bright view reaches below the status bar, everything else is dark there
-    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active && !targetTimeCard.active && !ftpCard.active
+    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active && !powerControlPage.active && !resistancePage.active && !targetTimeCard.active && !ftpCard.active
                                       && !trainingsLayer.canGoBack && frameLoader.item !== null && Style.luminance(frameLoader.item.topColor) > 0.18
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
@@ -163,6 +166,10 @@ Item {
             ftpOpen = false
         else if (pulseControlPage.active)
             pulseControlOpen = false
+        else if (powerControlPage.active)
+            powerControlOpen = false
+        else if (resistancePage.active)
+            resistanceOpen = false
         else if (trainingsLayer.canGoBack)
             trainingsLayer.goBack()
         else if (openPages.length > 0) {
@@ -213,7 +220,7 @@ Item {
 
         Loader {
             id: frameLoader
-            anchors { fill: parent; leftMargin: pulseBar.roomLeft; bottomMargin: pulseBar.roomBottom }
+            anchors { fill: parent; leftMargin: resistanceBar.roomLeft; bottomMargin: resistanceBar.roomBottom }
             active: shell.training && !shell.classic && shell.openPages.indexOf("ViewsPage.qml") < 0 // comes back with the new order
             sourceComponent: LiveFrame {
                 live: shell.live
@@ -222,8 +229,8 @@ Item {
                 storageFull: shell.app.storageFull
                 simulatedLevel: shell.app.simulatedLevel
                 onSimulatedLevelTurned: shell.app.turnSimulatedLevel(change)
-                insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
-                insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
+                insetLeft: resistanceBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
+                insetTop: shell.insetTop; insetBottom: resistanceBar.roomBottom > 0 ? 0 : shell.insetBottom
                 views: shell.views
                 firstView: shell.cyclingView
                 onViewChosen: shell.cyclingView = shell.onBike && view.design === "cycling" ? view.id : ""
@@ -239,17 +246,27 @@ Item {
             }
         }
 
-        PulseControlBar {
-            id: pulseBar
+        ResistanceBar {
+            id: resistanceBar
             anchors { left: parent.left; bottom: parent.bottom }
-            control: shell.pulseControl
+            control: shell.app ? shell.app.resistanceBar : null
             visible: frameLoader.active && control !== null && control.offered
             wide: parent.width > parent.height
             readonly property real roomLeft: visible && wide ? width : 0
             readonly property real roomBottom: visible && !wide ? height : 0
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
-            onSettingsRequested: shell.pulseControlOpen = true
+            onSettingsRequested: control.mode === "pulse" ? shell.pulseControlOpen = true
+                                 : control.mode === "power" ? shell.powerControlOpen = true : shell.resistanceOpen = true
+        }
+
+        GapNotice {
+            app: shell.app
+            visible: shown && frameLoader.active && !shell.choosing && !shell.menuOpen
+            anchors { bottom: frameLoader.bottom; bottomMargin: (resistanceBar.roomBottom > 0 ? 0 : shell.insetBottom) + 12
+                      horizontalCenter: frameLoader.horizontalCenter }
+            width: Math.min(frameLoader.width - 32, 480)
+            onDevicesRequested: shell.devicesOpen = true
         }
 
         // Before the training, in a pause and in a break of the connection
@@ -361,8 +378,8 @@ Item {
         id: menuButton
         objectName: "menuButton"
         visible: !shell.classic && !shell.choosing && !shell.running && (shell.connected || shell.menuOpen) // the page of the devices has its own
-        anchors { left: parent.left; bottom: parent.bottom; leftMargin: (pulseBar.roomLeft > 0 ? pulseBar.roomLeft : shell.insetLeft) + 12
-                  bottomMargin: (pulseBar.roomBottom > 0 ? pulseBar.roomBottom : shell.insetBottom) + 12 }
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: (resistanceBar.roomLeft > 0 ? resistanceBar.roomLeft : shell.insetLeft) + 12
+                  bottomMargin: (resistanceBar.roomBottom > 0 ? resistanceBar.roomBottom : shell.insetBottom) + 12 }
         text: "Menü"
         onClicked: shell.openPage("MainMenu.qml")
     }
@@ -428,7 +445,7 @@ Item {
     Loader {
         id: pulseControlPage
         anchors.fill: parent
-        readonly property bool possible: pulseBar.visible
+        readonly property bool possible: resistanceBar.visible && shell.pulseControl.offered
         onPossibleChanged: if (!possible) shell.pulseControlOpen = false
         active: shell.pulseControlOpen && possible
         sourceComponent: PulseControlPage {
@@ -436,6 +453,34 @@ Item {
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
             onCloseRequested: shell.pulseControlOpen = false
+        }
+    }
+
+    Loader {
+        id: powerControlPage
+        anchors.fill: parent
+        readonly property bool possible: resistanceBar.visible && shell.powerControl.offered
+        onPossibleChanged: if (!possible) shell.powerControlOpen = false
+        active: shell.powerControlOpen && possible
+        sourceComponent: PowerControlPage {
+            control: shell.powerControl
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onCloseRequested: shell.powerControlOpen = false
+        }
+    }
+
+    Loader {
+        id: resistancePage
+        anchors.fill: parent
+        readonly property bool possible: resistanceBar.visible
+        onPossibleChanged: if (!possible) shell.resistanceOpen = false
+        active: shell.resistanceOpen && possible
+        sourceComponent: ResistancePage {
+            resistance: shell.app.resistance
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onCloseRequested: shell.resistanceOpen = false
         }
     }
 
@@ -461,6 +506,8 @@ Item {
         active: shell.ftpOpen && possible
         sourceComponent: FtpCard {
             body: shell.app.body
+            suggestion: shell.app.ftpSuggestion
+            transfer: shell.app.ftpTransfer
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
             onCloseRequested: shell.ftpOpen = false

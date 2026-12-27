@@ -41,6 +41,8 @@ TEST_F(MobeatzHandoverTest, ADriverThatAddsGoesOnAsWell) {
     CountingTrainer before, after;
     before.count(3, 100);
     TrainingHandover(before).giveTo(after);
+    after.add(0.4); // for the time since it had its last packet, or since it exists
+    EXPECT_NEAR(3, after.odometer(), 1e-9);
     after.add(0.1);
     EXPECT_NEAR(3.1, after.odometer(), 1e-9);
     after.clearStats(); // a new training

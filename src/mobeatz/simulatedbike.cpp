@@ -48,6 +48,7 @@ void SimulatedBike::simulateSecond() {
     Heart = qRound(m_simulation.heart());
     METS = calculateMETS();
     WattKg = m_watt.value() / weight;
+    sendLiveValues();
     if (paused)
         return;
 
@@ -57,6 +58,21 @@ void SimulatedBike::simulateSecond() {
     m_jouls += m_watt.value();
     KCal += metric::cyclingCaloriesPerMinute(m_watt.value(), weight) / 60;
     WeightLoss = metric::calculateWeightLoss(KCal.value());
+}
+
+// Only power and percent of the FTP, nobody reads the rest
+void SimulatedBike::sendLiveValues() {
+    const int watt = qRound(m_watt.value()), percent = qRound(watt * 100.0 / m_ftp);
+    QByteArray data;
+    for (const int byte : {watt >> 8, watt & 0xFF, percent >> 8, percent & 0xFF})
+        data.append(char(byte));
+    readIcg(fromBike, message(12, data));
+}
+
+bool SimulatedBike::write(const QByteArray &message) {
+    if (!m_ignoresUserData)
+        m_ftp = qMax(1, uchar(message.at(7)) << 8 | uchar(message.at(8)));
+    return true;
 }
 
 void SimulatedBike::clearStats() {

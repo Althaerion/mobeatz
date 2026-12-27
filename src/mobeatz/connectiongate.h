@@ -12,6 +12,7 @@
 struct ConnectionGate {
     bool closed = false;
     QBluetoothAddress trainer; // null: none is released
+    bool keepsBelt = false;    // bluetooth::restart() is for the trainer only
     QBluetoothAddress belt;    // null: the belt is chosen by its name only, in the settings of QZ
 
     bool allowsTrainer(const QBluetoothDeviceInfo &device) const {

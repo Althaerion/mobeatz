@@ -8,6 +8,7 @@
 #include "livemetric.h"
 #include "musicbeat.h"
 #include "planstate.h"
+#include "powercontrol.h"
 #include "pulsecontrol.h"
 #include "targettime.h"
 #include "templatestate.h"
@@ -25,6 +26,8 @@ class LiveState : public QObject {
     Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
     /** The training runs: connected and not paused. */
     Q_PROPERTY(bool running READ running NOTIFY statusChanged)
+    /** Paused, or no device at all. False while the connection is broken: the training goes on. */
+    Q_PROPERTY(bool paused READ paused NOTIFY statusChanged)
     Q_PROPERTY(bool simulated READ simulated NOTIFY statusChanged)
     /** The connected trainer, or the last one while the connection is broken. */
     Q_PROPERTY(QString trainerName READ trainerName NOTIFY statusChanged)
@@ -48,6 +51,8 @@ class LiveState : public QObject {
     Q_PROPERTY(EarlierTrainings *earlier READ earlier CONSTANT)
     /** The control of the resistance by the pulse. Always there, look at pulseControl.offered. */
     Q_PROPERTY(PulseControl *pulseControl READ pulseControl CONSTANT)
+    /** The same by the power. */
+    Q_PROPERTY(PowerControl *powerControl READ powerControl CONSTANT)
     /** The colors of the power and the target among them. Always there, look at cycling.ftp. */
     Q_PROPERTY(Cycling *cycling READ cycling CONSTANT)
     /** The beat of the music. Always there, look at musicBeat.offered. */
@@ -90,6 +95,7 @@ class LiveState : public QObject {
     EarlierTrainings *earlier() { return &m_earlier; }
     PulseControl *pulseControl() { return &m_pulseControl; }
     const PulseControl &pulseControl() const { return m_pulseControl; }
+    PowerControl *powerControl() { return &m_powerControl; }
     Cycling *cycling() { return &m_cycling; }
     const Cycling &cycling() const { return m_cycling; }
     MusicBeat *musicBeat() { return &m_musicBeat; }
@@ -110,6 +116,8 @@ class LiveState : public QObject {
     /** Reads the device, null without one. Called some times a second by MobeatzApp. belt: the one that is connected
      * besides the trainer, or null. */
     void update(bluetoothdevice *device, bluetoothdevice *belt = nullptr);
+    /** The clock of the trainer was set back in the training: what came after this second of it was a pause. */
+    void goBackTo(int clock);
     /** Forgets the training. A new one on the same device does that by itself. */
     void clear();
 
@@ -130,6 +138,7 @@ class LiveState : public QObject {
     TemplateState m_template;
     EarlierTrainings m_earlier{*this};
     PulseControl m_pulseControl;
+    PowerControl m_powerControl;
     Cycling m_cycling;
     MusicBeat m_musicBeat;
     QList<QObject *> m_metrics;

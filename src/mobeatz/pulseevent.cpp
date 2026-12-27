@@ -43,7 +43,7 @@ QString PulseEvent::text() const {
     case Lowered:
         return QStringLiteral("Stufe %1 auf %2: Puls %3 über dem Ziel %4").arg(level + 1).arg(level).arg(heart).arg(target);
     case Intervened:
-        return QStringLiteral("Pausiert: Stufe %1 am Trainer gewählt").arg(level);
+        return QStringLiteral("Pausiert: Stufe %1 von Hand gewählt").arg(level);
     case NoAnswer:
         return QStringLiteral("Pausiert: Der Trainer bestätigt die Stufe nicht");
     case NoPulse:
@@ -61,9 +61,9 @@ QString PulseEvent::text() const {
     case Stopped:
         return QStringLiteral("Von dir gestoppt");
     case Disconnected:
-        return QStringLiteral("Beendet: Verbindung zum Trainer verloren");
+        return QStringLiteral("Pausiert: Verbindung zum Trainer verloren");
     case Replaced:
-        return QStringLiteral("Beendet: Die Vorgabe stellt den Widerstand");
+        return QStringLiteral("Beendet: Die Vorgabe oder „Watt halten“ stellt den Widerstand");
     case SwitchedOff:
         return QStringLiteral("Beendet: Funktion abgeschaltet");
     case Unknown:

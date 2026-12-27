@@ -12,6 +12,7 @@ Rectangle {
     property bool evaluation: false // the values can be compared with the trainer
     property bool gains: false      // old factors of QZ change them
     property bool musicBeat: false  // the function is on
+    property bool bike: false       // the trainer is one
     property int simulatedLevel: -1 // at the knob of the simulated bike, -1 without one
     property real insetLeft: 0
     property real insetRight: 0
@@ -26,6 +27,7 @@ Rectangle {
     signal fieldsRequested()
     signal pageRequested(string source)
     signal musicBeatRequested()
+    signal ftpRequested()
     signal simulatedLevelTurned(int change)
 
     color: "#c0100a12"
@@ -101,6 +103,14 @@ Rectangle {
                         text: "Musiktakt"
                         fill: "transparent"; ink: Style.text
                         onClicked: menu.musicBeatRequested()
+                    }
+                    FrameButton {
+                        objectName: "ftpEntryButton"
+                        width: entries.cell
+                        visible: menu.bike
+                        text: "FTP"
+                        fill: "transparent"; ink: Style.text
+                        onClicked: menu.ftpRequested()
                     }
                     FrameButton {
                         objectName: "templateButton"

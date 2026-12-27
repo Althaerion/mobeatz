@@ -39,6 +39,22 @@ class Window {
     int m_count = 0;
 };
 
+/** Highest average over this many seconds between two pauses. */
+double bestWithoutPause(const Training &training, int seconds) {
+    double best = missing;
+    int from = 0;
+    const auto look = [&](int to) {
+        const double value = TrainingFigures::best(training.power.mid(from, qMax(0, to - from)), seconds);
+        if (!std::isnan(value) && !(value <= best))
+            best = value;
+        from = to;
+    };
+    for (const TrainingInfo::Pause &pause : training.info.pauses)
+        look(qBound(from, pause.second, training.power.size()));
+    look(training.power.size());
+    return best;
+}
+
 // NaN is no number in JSON
 void put(QJsonObject &json, const char *key, double value) {
     if (!std::isnan(value))
@@ -53,6 +69,8 @@ TrainingFigures TrainingFigures::of(const Training &training) {
         figures.zoneSeconds[zone - 1] = training.zoneSeconds(zone);
     figures.best5 = best(training.power, 300);
     figures.best20 = best(training.power, 1200);
+    if (training.cycling)
+        figures.bikeBest20 = bestWithoutPause(training, 1200);
 
     Window minute(training.power, minuteBefore);
     for (int second = 0; second < qMin(training.power.size(), training.heart.size()); second++) {
@@ -92,6 +110,7 @@ double TrainingFigures::powerAt(int pulse) const {
 void TrainingFigures::scale(double powerFactor) {
     best5 *= powerFactor;
     best20 *= powerFactor;
+    bikeBest20 *= powerFactor;
     for (Pulse &pulse : pulses)
         pulse.watts *= powerFactor;
     pulseByPower.factor *= powerFactor;
@@ -105,6 +124,7 @@ QString TrainingFigures::toString() const {
     json[QStringLiteral("zones")] = zones;
     put(json, "best5", best5);
     put(json, "best20", best20);
+    put(json, "bike20", bikeBest20);
     QJsonArray all; // bpm, seconds, watts, bpm ...
     for (auto pulse = pulses.cbegin(); pulse != pulses.cend(); ++pulse) {
         all.append(pulse.key());
@@ -131,6 +151,7 @@ TrainingFigures TrainingFigures::fromString(const QString &text) {
         figures.zoneSeconds[i] = zones.at(i).toInt();
     figures.best5 = json[QStringLiteral("best5")].toDouble(missing);
     figures.best20 = json[QStringLiteral("best20")].toDouble(missing);
+    figures.bikeBest20 = json[QStringLiteral("bike20")].toDouble(missing);
     const QJsonArray all = json[QStringLiteral("pulses")].toArray();
     for (int i = 0; i + 2 < all.size(); i += 3)
         figures.pulses[all.at(i).toInt()] = {all.at(i + 1).toInt(), all.at(i + 2).toDouble()};

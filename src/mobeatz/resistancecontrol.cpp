@@ -1,8 +1,15 @@
 #include "resistancecontrol.h"
 
 #include "devices/elliptical.h"
+#include "traininghandover.h"
 
 #include <QQmlEngine>
+#include <QSettings>
+
+namespace {
+const QString maximumLevelKey = QStringLiteral("mobeatz/maximum_level");
+constexpr int noMaximumLevel = 100;
+} // namespace
 
 ResistanceControl *ResistanceControl::instance() {
     static ResistanceControl *control = [] {
@@ -27,12 +34,58 @@ QString ResistanceControl::refusal() const {
 }
 
 void ResistanceControl::allow(Owner owner) {
-    if (owner == m_owner)
+    if (owner == m_owner && m_interrupted == Nobody)
         return;
+    m_interrupted = Nobody;
+    m_lost = false;
     m_owner = owner;
     m_level = 0;
     m_state = Idle;
+    m_held = false;
     emit changed();
+}
+
+void ResistanceControl::release(Owner owner) {
+    if (owner == Nobody)
+        return;
+    if (m_owner == owner) {
+        allow(Nobody);
+    } else if (m_interrupted == owner) {
+        m_interrupted = Nobody;
+        m_lost = false;
+        emit changed();
+    }
+}
+
+int ResistanceControl::maximumLevel() {
+    return qBound(1, QSettings().value(maximumLevelKey, noMaximumLevel).toInt(), noMaximumLevel);
+}
+
+void ResistanceControl::setMaximumLevel(int level) {
+    const int trainer = controllable() ? qMax(1, int(m_device->maxResistance())) : noMaximumLevel;
+    QSettings().setValue(maximumLevelKey, qBound(1, level, trainer));
+    emit changed();
+}
+
+int ResistanceControl::highest() const {
+    return controllable() ? qBound(1, int(m_device->maxResistance()), maximumLevel()) : 0;
+}
+
+int ResistanceControl::expected() const {
+    const int level = reported();
+    return m_state == Waiting || level == 0 ? m_level : level;
+}
+
+bool ResistanceControl::setByHand(int level) {
+    if (!controllable())
+        return false;
+    if (m_owner != Hand) {
+        if (m_owner != Nobody)
+            m_interrupted = m_owner;
+        m_owner = Hand;
+    }
+    m_state = Idle; // the last word, also after an intervention
+    return request(Hand, level);
 }
 
 bool ResistanceControl::request(Owner owner, int level) {
@@ -54,6 +107,10 @@ void ResistanceControl::programPower(int32_t power) {
         const int before = qRound(trainer->lastRequestedResistance().value());
         trainer->changePower(power);
         const int after = qMin(qRound(trainer->lastRequestedResistance().value()), highest()); // the driver sends no more
+        if (qRound(trainer->lastRequestedResistance().value()) > maximumLevel()) { // which the driver does not know
+            request(Plan, after);
+            return;
+        }
         if (after > 0 && (after != before || after != m_level))
             expect(after);
         return;
@@ -66,6 +123,8 @@ void ResistanceControl::programPower(int32_t power) {
 }
 
 void ResistanceControl::resume(Owner owner) {
+    if (owner == Plan && returns())
+        return allow(Plan);
     if (owner != m_owner || m_state != Intervened)
         return;
     m_level = 0;
@@ -83,13 +142,14 @@ void ResistanceControl::expect(int level) {
     m_sentAt = m_now;
     m_otherSince = -1;
     m_moved = false;
+    m_held = busy && m_reportedBefore == level;
     m_state = m_reportedBefore == level && !busy ? Following : Waiting;
     emit sent(level);
     emit changed();
 }
 
 int ResistanceControl::reported() const {
-    if (!m_device)
+    if (!m_device || TrainingHandover::waitsForValues(*m_device))
         return 0;
     // Some drivers estimate a level from the power, or begin with a fixed one. That says nothing about the trainer
     if (m_device->evaluation.enabled() && m_device->evaluation.resistance().source != Evaluation::Sent)
@@ -102,6 +162,12 @@ void ResistanceControl::update(bluetoothdevice *device, qint64 now) {
     m_now = now;
     const bool connected = device && device->connected();
     if (device != m_device || connected != m_connected) {
+        if (m_connected && m_owner != Nobody) {
+            if (m_owner != Hand)
+                m_interrupted = m_owner;
+            m_owner = Nobody;
+            m_lost = true;
+        }
         m_device = device;
         m_connected = connected;
         m_sentAt = -1;
@@ -121,6 +187,10 @@ void ResistanceControl::update(bluetoothdevice *device, qint64 now) {
     }
     if (level != m_reportedBefore)
         m_moved = true;
+    if (m_held && level != m_level) { // the command before has arrived, now the driver sends this one
+        m_held = false;
+        m_device->changeResistance(m_level - qRound(static_cast<elliptical *>(m_device.data())->gears()));
+    }
     if (level == m_level) {
         m_otherSince = -1;
         if (m_moved || settled)

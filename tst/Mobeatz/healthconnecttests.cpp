@@ -66,6 +66,21 @@ TEST_F(MobeatzHealthConnectTest, SendsAFinishedTrainingByItself) {
     EXPECT_EQ("Es fehlt: Puls (keine Berechtigung).", store->info(id).transferError);
 }
 
+TEST_F(MobeatzHealthConnectTest, AGapHasNothingButThePulse) {
+    QList<SessionLine> lines = trainingLines(start, 600);
+    for (int second = 200; second < 400; second++)
+        lines[second].setMissing(130);
+    QTemporaryDir folder;
+    store->finish(writeTraining(folder.filePath("gap.fit"), lines));
+    ASSERT_EQ(1, health->sent.size());
+    const QJsonObject training = health->sent.at(0);
+    ASSERT_EQ(600, training["power"].toArray().size());
+    for (const char *course : {"power", "cadence", "speed"})
+        EXPECT_TRUE(training[QLatin1String(course)].toArray().at(300).isNull()) << course;
+    EXPECT_EQ(130, training["heart"].toArray().at(300).toDouble());
+    EXPECT_NEAR(training["calories"].toDouble() - 1674.0 * 400 / 86400, training["activeCalories"].toDouble(), 0.1);
+}
+
 TEST_F(MobeatzHealthConnectTest, CountsTheActiveCaloriesWithTheEnteredBodyData) {
     QSettings().setValue(QZSettings::age, 40);
     ASSERT_EQ(QString(), BodyData().save("95", "190", "Female"));

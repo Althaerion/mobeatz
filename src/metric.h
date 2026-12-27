@@ -53,7 +53,7 @@ class metric {
     /** Mobeatz: the value stays as it is set, without gain, offset and cap of the settings. */
     void setRaw(bool raw) { m_raw = raw; }
     /** Mobeatz: goes on with a total of another driver. If this driver then sets the count of the trainer itself, that
-        one is the start and not an increase. */
+        one is the start and not an increase. If it adds, the first time is left out: it would cover the gap. */
     void carryOn(const metric &before) {
         *this = before;
         m_carriedOn = true;

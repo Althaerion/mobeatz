@@ -36,7 +36,10 @@
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
         <file>qml/FtpCard.qml</file>
+        <file>qml/FtpSuggestionPanel.qml</file>
+        <file>qml/FtpTransferPanel.qml</file>
         <file>qml/FunctionRow.qml</file>
+        <file>qml/GapNotice.qml</file>
         <file>qml/HealthConnectPage.qml</file>
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
@@ -64,7 +67,7 @@
         <file>qml/PlansPage.qml</file>
         <file>qml/PlanStepper.qml</file>
         <file>qml/PosterView.qml</file>
-        <file>qml/PulseControlBar.qml</file>
+        <file>qml/PowerControlPage.qml</file>
         <file>qml/PulseControlPage.qml</file>
         <file>qml/PulseGlow.qml</file>
         <file>qml/PulsePowerChart.qml</file>
@@ -93,6 +96,8 @@
         <file>qml/ViewsPage.qml</file>
         <file>qml/qmldir</file>
         <file>qml/RawRecordings.qml</file>
+        <file>qml/ResistanceBar.qml</file>
+        <file>qml/ResistancePage.qml</file>
         <file>qml/SeriesKey.qml</file>
         <file>qml/WeightReminder.qml</file>
     </qresource>

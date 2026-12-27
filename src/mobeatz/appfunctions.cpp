@@ -186,11 +186,15 @@ const QVector<AppFunction> &AppFunctions::table() {
 
         // Untried functions, off at first and without a restart. Each comes with its ticket, in this order: Watt
         // halten, Puls halten, Musiktakt, Stufenvorschlag, FTP ans Rad senden
+        // PowerControl asks isOn()
+        {"powerHold", beta, "Watt halten", "Hält die Watt über den Widerstand", false, false, {}, {}, {}, {}, {}},
         // PulseControl asks isOn(). The id is from the time it was called Pulsregelung
         {"pulseControl", beta, "Puls halten", "Hält den Puls über den Widerstand", false, false, {}, {}, {}, {}, {}},
         // MusicBeat asks isOn()
         {"musicBeat", beta, "Musiktakt", "Erkennt den Takt deiner Musik aus dem Ton des Handys, mit dem Mikrofon oder durch Mittippen", false,
          false, {}, {"musicBeat"}, {}, {}, {}},
+        // FtpTransfer asks isOn()
+        {"ftpTransfer", beta, "FTP ans Rad senden", "Schickt deinen FTP auf Knopfdruck an ein Rad von ICG", false, false, {}, {}, {}, {}, {}},
     };
     return functions;
 }

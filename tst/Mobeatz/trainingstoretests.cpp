@@ -94,6 +94,37 @@ TEST_F(MobeatzTrainingStoreTest, MakesOneTrainingOfSeveralExports) {
     EXPECT_EQ("gut", store.info(id).note.toStdString());
 }
 
+TEST_F(MobeatzTrainingStoreTest, ALongGapIsAPauseFromItsBeginning) {
+    TrainingStore store(folder.path());
+    LiveState live;
+    StaticTrainer trainer(100, 120, 60, 6);
+    qint64 now = evening.toMSecsSinceEpoch();
+    const auto at = [&](int second) {
+        trainer.setSeconds(second);
+        live.update(&trainer);
+        store.track(live, QString(), {}, QString(), now += 1000);
+    };
+    for (int second = 1; second <= 100; second++)
+        at(second);
+    trainer.online = false;
+    for (int second = 101; second <= 400; second++)
+        at(second);
+    live.goBackTo(100);
+    store.goBackTo(100, now);
+    trainer.setPaused(true);
+    for (int i = 0; i < 60; i++)
+        at(100);
+    trainer.online = true;
+    trainer.setPaused(false);
+    for (int second = 101; second <= 200; second++)
+        at(second);
+    const QString id = store.finish(exported("fit/a.fit", trainingLines(evening, 201)));
+    const QVector<TrainingInfo::Pause> pauses = store.info(id).pauses;
+    ASSERT_EQ(1, pauses.size());
+    EXPECT_EQ(100, pauses.at(0).second);
+    EXPECT_NEAR(361, pauses.at(0).duration, 1);
+}
+
 TEST_F(MobeatzTrainingStoreTest, KeepsNothingWhenNobodyPedaled) {
     TrainingStore store(folder.path());
     EXPECT_EQ(QString(), store.finish(exported("fit/a.fit", trainingLines(evening, 60, [](int) {
