@@ -69,3 +69,11 @@ src/translations/*.qm
 
 # macOS
 *.DS_Store
+
+# Werkstatt (local state)
+.claude/leitstand.json
+.claude/sitzung.json
+.claude/kontext.json
+.claude/signal.json
+.claude/befehl.json
+.claude/befehl-ergebnis.json

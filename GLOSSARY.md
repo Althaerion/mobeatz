@@ -30,6 +30,14 @@ _Avoid_: Trainingsprogramm, Plan, Vorlage
 Die freiwillig gewählte Dauer eines **Trainings** ohne **Vorgabe**. Das Training läuft danach weiter.
 _Avoid_: Trainingsdauer, Timer
 
+**Fortsetzen**:
+Ein beendetes oder abgebrochenes **Training** weiterführen. Es bleibt ein **Training**, die Zeit dazwischen zählt als Pause.
+_Avoid_: Wiederherstellen
+
+**Verbindungslücke**:
+Die Zeit in einem laufenden **Training**, in der der **Trainer** nicht verbunden ist.
+_Avoid_: Abbruch, Pause
+
 **Ansage**:
 Ein kurzer gesprochener Satz im **Training**, zum Wechsel in einer **Vorgabe** oder zum Stand der **Zielzeit**.
 _Avoid_: Sprachausgabe, TTS
@@ -82,6 +90,22 @@ _Avoid_: Ruhepuls, Erholungspuls
 Einer von fünf aneinandergrenzenden Pulsbereichen, die die Belastung einordnen.
 _Avoid_: Herzzone, Level
 
+**FTP**:
+Die höchste Leistung, die eine Person etwa eine Stunde lang halten kann, in Watt.
+_Avoid_: Schwellenleistung, Maximalleistung
+
+**Farbzone**:
+Einer von fünf Leistungsbereichen beim Cycling, in Prozent der **FTP** und mit einer Farbe von Weiß bis Rot benannt.
+_Avoid_: Pulszone, Wattzone
+
+**Stufenvorschlag**:
+Die Stufe, mit der eine Person bei ihrer Trittfrequenz die gewählte **Farbzone** erreicht. Die App zeigt sie nur an.
+_Avoid_: Empfehlung, Prädiktion
+
+**Takt**:
+Die Schläge je Minute der laufenden Musik.
+_Avoid_: Tempo, Beat
+
 ### Geräte
 
 **Trainer**:
@@ -96,6 +120,14 @@ _Avoid_: FHEM
 Die App verändert den Widerstand des **Trainers**, damit der Puls einen Zielwert hält.
 _Avoid_: Herzfrequenzsteuerung, PID
 
+**Leistungsregelung**:
+Die App verändert den Widerstand des **Trainers**, damit die Leistung in einem Fenster um den Zielwert bleibt.
+_Avoid_: ERG-Modus, Watt-Modus
+
 **Funktion**:
 Ein im Wizard wählbarer Teil der App, etwa eine Geräteart oder ein Dienst. Abgewählt ist sie unsichtbar und abgeschaltet.
 _Avoid_: Modul, Feature
+
+**Beta-Funktion**:
+Eine **Funktion**, die noch nicht am echten Gerät erprobt ist und ab Werk abgeschaltet bleibt.
+_Avoid_: Experiment, Testmodus
