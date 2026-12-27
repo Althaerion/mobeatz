@@ -86,6 +86,7 @@ TEST_F(MobeatzResistanceBarTest, TellsThatTheTrainerTakesNoLevelsAtAll) {
     EXPECT_EQ(6, bar.level()) << "it still reports it";
     EXPECT_FALSE(bar.canLower());
     EXPECT_FALSE(bar.canRaise());
+    EXPECT_EQ("max. –", bar.action()) << "as on its page, not a level that nobody has";
     bar.step(1);
     EXPECT_EQ(QList<int>{}, sent());
     bar.choose("pulse");

@@ -1,9 +1,12 @@
 #include "Tools/testsettings.h"
 #include "devices/bluetooth.h"
 #include "devices/fakeelliptical/fakeelliptical.h"
+#include "driveraccess.h"
+#include "matrixpackets.h"
 #include "mobeatzapp.h"
 #include "screenshot.h"
 #include "shell.h"
+#include "trainerdriver.h"
 #include "viewchecks.h"
 
 #include <gtest/gtest.h>
@@ -180,6 +183,47 @@ TEST_F(MobeatzResistanceBarViewTest, WattHaltenIsChosenStartedAndStoppedByTouch)
         settings.qsettings.sync();
         EXPECT_TRUE(QTest::qWaitFor([&] { return !shell["resistanceMode_power"]; }, 2000)) << "switched off, nothing of it is to be seen";
         EXPECT_FALSE(shown(shell, "resistanceTarget"));
+    }
+}
+
+// The cross trainer in the studio: it reports its level, but its Bluetooth has nothing to send one to
+TEST_F(MobeatzResistanceBarViewTest, ATrainerWithoutControlPointSaysSoReadably) {
+    using Access = TreadmillHeartRateTestAccess;
+    train();
+    app->devices()->releaseTrainer(); // the simulated one
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/powerHold"), true);
+    settings.qsettings.sync();
+    const QBluetoothDeviceInfo info(QBluetoothAddress(QStringLiteral("AA:00:00:00:00:01")), MatrixPackets::name, 0);
+    TrainerDriver::choose(info.address(), info.name(), TrainerDriver::crossTrainer);
+    manager->mobeatzGate.trainer = info.address();
+    manager->deviceDiscovered(info);
+    auto *trainer = dynamic_cast<ypooelliptical *>(manager->device());
+    ASSERT_TRUE(trainer);
+    Access::replaceBluetooth(*trainer);
+    Access::servicesDiscovered(*trainer);
+    QTimer sender;
+    QObject::connect(&sender, &QTimer::timeout, [&] { Access::feed(*trainer, MatrixPackets::crossTrainerData({})); });
+    sender.start(200);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->resistanceBar()->modes().size() == 3 && app->resistanceBar()->level() > 0; }, 5000));
+
+    const QSize smallPhone(360, 640);
+    for (const char *mode : {"hand", "power", "pulse"}) {
+        app->resistanceBar()->choose(mode);
+        for (const QSize &size : {landscape, portrait, smallPhone.transposed(), smallPhone}) {
+            Shell shell(*app, size);
+            QTest::qWait(300);
+            const std::string where = QStringLiteral("%1 %2 x %3").arg(mode).arg(size.width()).arg(size.height()).toStdString();
+            QQuickItem *status = shell["resistanceStatus"];
+            ASSERT_TRUE(status) << where;
+            EXPECT_TRUE(shell.text("resistanceStatus").contains(app->resistance()->refusal())) << where;
+            EXPECT_FALSE(status->property("truncated").toBool()) << where;
+            EXPECT_GE(status->height(), status->property("contentHeight").toDouble()) << where;
+            EXPECT_GE(status->width(), status->property("contentWidth").toDouble()) << where;
+            if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+                EXPECT_TRUE(shell.window.grabWindow().save(QStringLiteral("%1/keine-stufen-%2-%3x%4.png").arg(
+                    qEnvironmentVariable("MOBEATZ_SHOTS"), QLatin1String(mode)).arg(size.width()).arg(size.height())));
+        }
     }
 }
 
