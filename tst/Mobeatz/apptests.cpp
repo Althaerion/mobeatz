@@ -1050,6 +1050,7 @@ TEST(MobeatzAppTest, AStoppedTrainingGoesOnAsOneTraining) {
         ASSERT_TRUE(QTest::qWaitFor([&] { return !app.resume()->offer().isEmpty(); }, 3000));
     };
 
+    const QString shown = storeTraining(trainings, QDateTime(QDate(2026, 12, 1), QTime(18, 0)));
     press("simulationButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->connected(); }, 5000));
     TrainingPlan plan;
@@ -1057,10 +1058,11 @@ TEST(MobeatzAppTest, AStoppedTrainingGoesOnAsOneTraining) {
     plan.name = QStringLiteral("Test");
     plan.groups = {PlanGroup{1, {PlanSection{600, PlanSection::Resistance, 12}}}};
     ASSERT_TRUE(app.loadPlan(plan));
+    ASSERT_TRUE(app.chooseTemplate(shown));
     app.resistance()->allow(ResistanceControl::Plan);
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 8 && app.live()->plan()->started(); }, 20000));
     ASSERT_NO_FATAL_FAILURE(stop());
-    ASSERT_EQ(1, trainings.all().size());
+    ASSERT_EQ(2, trainings.all().size()); // with the Vorlage
     const TrainingInfo before = trainings.all().at(0);
     const Training first = trainings.load(before.id);
     const double distance = first.distance;
@@ -1073,6 +1075,7 @@ TEST(MobeatzAppTest, AStoppedTrainingGoesOnAsOneTraining) {
     press("answer1");
     EXPECT_EQ(before.seconds - 1, app.live()->seconds());
     EXPECT_EQ(before.seconds, app.live()->history().seconds());
+    EXPECT_EQ(shown, app.live()->templateTraining()->id());
     EXPECT_NEAR(distance, manager.device()->currentDistance().value(), 0.002);
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running(); }, 5000)) << "the simulator pedals";
     EXPECT_TRUE(app.live()->plan()->started());
@@ -1085,12 +1088,13 @@ TEST(MobeatzAppTest, AStoppedTrainingGoesOnAsOneTraining) {
     EXPECT_GT(manager.device()->currentDistance().value(), distance);
     ASSERT_NO_FATAL_FAILURE(stop());
 
-    ASSERT_EQ(1, trainings.all().size());
+    ASSERT_EQ(2, trainings.all().size()); // with the Vorlage
     const TrainingInfo after = trainings.all().at(0);
     const Training whole = trainings.load(after.id);
     EXPECT_EQ(before.id, after.id);
     EXPECT_GE(after.seconds, before.seconds + 5);
     EXPECT_EQ("test", after.plan.toStdString());
+    EXPECT_EQ(shown, after.templateId);
     EXPECT_GT(whole.distance, distance);
     for (int i = 0; i < before.seconds; i++)
         EXPECT_TRUE(first.power.at(i) == whole.power.at(i) || std::isnan(first.power.at(i))) << i;
@@ -1103,8 +1107,9 @@ TEST(MobeatzAppTest, AStoppedTrainingGoesOnAsOneTraining) {
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && app.live()->seconds() >= 3 &&
                                              app.live()->seconds() < before.seconds; }, 10000));
     EXPECT_FALSE(app.live()->plan()->active());
+    EXPECT_EQ("", app.live()->templateTraining()->id().toStdString());
     ASSERT_NO_FATAL_FAILURE(stop());
-    ASSERT_EQ(2, trainings.all().size());
+    ASSERT_EQ(3, trainings.all().size()); // with the Vorlage
     EXPECT_EQ(after.seconds, trainings.info(after.id).seconds);
 
     std::cout.flush();
