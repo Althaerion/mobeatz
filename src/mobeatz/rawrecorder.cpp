@@ -169,7 +169,12 @@ void RawRecorder::paused(bool paused) {
 }
 
 void RawRecorder::trainingStarted() {
-    d->beginNewFile();
+    // The driver still has the time of the training before. Without one the file holds only the wait since the
+    // connection and goes on: a new one would repeat it as its lead-in
+    if (QTime(0, 0).secsTo(d->device->elapsedTime()) > 0)
+        d->beginNewFile();
+    else
+        d->noteChangedSettings(DriverDateTime::currentMSecsSinceEpoch());
     d->add(RawEvent::TrainingStarted);
 }
 

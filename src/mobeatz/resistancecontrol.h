@@ -51,6 +51,8 @@ class ResistanceControl : public QObject {
     static constexpr qint64 settlingTime = 10000;
     /** Another level has to last this long to count, ms. */
     static constexpr qint64 noticeTime = 2000;
+    /** A trainer that comes nearer to the commanded level has this long for the next one on the way, ms. */
+    static constexpr qint64 travelTime = 5000;
 
     explicit ResistanceControl(QObject *parent = nullptr) : QObject(parent) {}
     /** The one of the app: homeform sends the programs of QZ through it. */
@@ -117,6 +119,8 @@ class ResistanceControl : public QObject {
     State m_state = Idle;
     int m_level = 0;
     qint64 m_now = 0;
+    int m_nearest = 0;      // so many levels were left on the way to the commanded one
+    qint64 m_nearerAt = -1; // when that became fewer
     qint64 m_sentAt = -1; // the last command on this connection, -1 without one
     qint64 m_otherSince = -1; // the reported level differs since then
     int m_reportedBefore = 0; // when the level was sent, 0 for unknown

@@ -16,9 +16,10 @@ class LiveState;
  * real trainer yet.
  *
  * It learns which level gives which power (PowerModel), also while it is off. As long as it does not know that, every
- * change is one level. It looks at the effect before the next one. Only when the person suddenly pedals faster it lowers
- * without waiting, see largestRelief. In doubt it does not raise. It never goes above the highest level the person allows, and leaves the level as it is when it ends
- * or pauses. Only start() makes it active: nothing resumes it by itself, and nothing of that is stored.
+ * change is one level. When it does, it goes straight to the level for the target. It looks at the effect before the next
+ * change. Only when the person suddenly pedals faster it lowers without waiting, see largestRelief. In doubt it does not
+ * raise. It never goes above the highest level the person allows, and leaves the level as it is when it ends or pauses.
+ * Only start() makes it active: nothing resumes it by itself, and nothing of that is stored.
  *
  * While PulseControl is active this one is off, but sets the level for it, see hold().
  */
@@ -47,8 +48,8 @@ class PowerControl : public ResistanceMode {
     static constexpr qint64 meanTime = 5000;    ///< The power is a mean over this
     static constexpr qint64 silentTime = 3000;  ///< Without values for this long it changes nothing
     static constexpr qint64 lostTime = 30000;   ///< and after this it pauses
-    static constexpr qint64 answerTime = 20000; ///< The trainer has to report the commanded level by then
-    static constexpr int largestChange = 3;     ///< Levels, when it knows the trainer
+    static constexpr qint64 answerTime = 20000; ///< The trainer has to report the commanded level by then, or be on its way
+    static constexpr int largestChange = 3;     ///< Levels, when it knows the trainer but not the level for the target
     /** Levels of a relief. In the simulation (55 to 85 rpm) 4 means up to 4 s more with too many watts, 8 is no better
         than 6. When it is not enough, the next one follows as soon as the trainer shows the effect of the one before. */
     static constexpr int largestRelief = 6;
@@ -138,6 +139,7 @@ class PowerControl : public ResistanceMode {
         double target, tolerance, tolerableLack, tooMuch; // W, over and under the target
         int maximumLevel, largestRaise;
         bool mayRaise;
+        bool direct; // straight to the level for the target, however far, when the model is sure of it
     };
 
     void end(State state, const QString &why);
@@ -150,8 +152,9 @@ class PowerControl : public ResistanceMode {
     /** The person suddenly pedals faster and that is too much: lowers without waiting. False if not. */
     bool relieve(qint64 now, int level);
     /** The level that comes nearest to the target at this cadence, going from the present one up (1) or down (-1), at
-        most so many levels. The present one when none is better, 0 when the model does not know enough. */
-    int fitting(int level, const Values &values, double cadence, int direction, int most) const;
+        most so many levels. The present one when none is better, 0 when the model does not know enough.
+        direct: so many levels when the model is sure which one is the nearest of all. */
+    int fitting(int level, const Values &values, double cadence, int direction, int most, int direct = 0) const;
     /** W on the next level at the same cadence, without the model a guess. */
     double expected(int level, int next, const Values &values) const;
     /** what: with the places level before, after, power and target. */

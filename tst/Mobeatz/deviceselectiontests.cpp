@@ -1,14 +1,20 @@
 #include "Tools/testsettings.h"
+#include "bikeaccess.h"
 #include "deviceselection.h"
 #include "devices/bluetooth.h"
+#include "driveraccess.h"
 #include "founddevices.h"
 #include "knowntrainers.h"
+#include "rawrecorder.h"
 #include "statictrainer.h"
 #include "trainerdriver.h"
 #include "treadmillaccess.h"
 
+#include <QDir>
 #include <QPointer>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+#include <functional>
 #include <gtest/gtest.h>
 
 // The selection on top of the real class bluetooth. The devices are found by hand, there is no Bluetooth here
@@ -449,6 +455,55 @@ TEST_F(MobeatzSelectionTest, TheDeviceKnowsWhereItsDriverCameFrom) {
     selection->chooseTrainer(unclear.address().toString());
     EXPECT_EQ("crosstrainer (chosen, found by the address), address ends with 00:03",
               manager->device()->property(TrainerDriver::originProperty).toString().toStdString());
+}
+
+// Every driver has a recording of its own: two of them would be two drivers
+TEST_F(MobeatzSelectionTest, ATrainerSeenAgainAndAgainHasOneDriverAndOneRecording) {
+    const QBluetoothDeviceInfo bike(QBluetoothAddress(QStringLiteral("AA:00:00:00:00:04")), QStringLiteral("BIKE 1"), 0);
+    QTemporaryDir folder;
+    RawRecorder::setFolder(folder.path());
+    const auto recordings = [&] {
+        RawRecorder::waitForWrites();
+        return QDir(folder.path()).entryList(QDir::Files).size();
+    };
+    const auto trainSeen = [&](const QBluetoothDeviceInfo &trainer, const std::function<void()> &packet) {
+        packet();
+        manager->device()->setPaused(true); // as homeform does, writes the file
+        find({trainer, trainer});
+        packet();
+        manager->device()->clearStats();
+        manager->device()->setPaused(false);
+        find({trainer, trainer});
+        packet();
+        manager->device()->setPaused(true);
+    };
+    const auto feedElliptical = [&] {
+        auto *device = dynamic_cast<ypooelliptical *>(manager->device());
+        ASSERT_TRUE(device);
+        TreadmillHeartRateTestAccess::feed(*device, QByteArray::fromHex("08 00 00 20 03 6e 00 6e 00"));
+    };
+    const auto feedBike = [&] {
+        auto *device = dynamic_cast<npecablebike *>(manager->device());
+        ASSERT_TRUE(device);
+        MobeatzBikeAccess::feed(*device, QBluetoothUuid((quint16)0x2A63), QByteArray::fromHex("00 00 64 00"));
+    };
+    TrainerDriver::choose(unclear.address(), unclear.name(), TrainerDriver::crossTrainer);
+    QSignalSpy drivers(manager.data(), &bluetooth::bluetoothDeviceConnected);
+    find({unclear, bike});
+
+    int connections = 0;
+    for (int again = 0; again < 2; ++again) {
+        selection->chooseTrainer(unclear.address().toString());
+        ASSERT_NO_FATAL_FAILURE(trainSeen(unclear, feedElliptical));
+        EXPECT_EQ(++connections, drivers.count());
+        EXPECT_EQ(connections, recordings());
+        selection->chooseTrainer(bike.address().toString());
+        find({bike});
+        ASSERT_NO_FATAL_FAILURE(trainSeen(bike, feedBike));
+        EXPECT_EQ(++connections, drivers.count());
+        EXPECT_EQ(connections, recordings());
+    }
+    RawRecorder::setFolder(QString());
 }
 
 // ---- With the simulator
