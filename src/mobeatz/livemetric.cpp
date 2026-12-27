@@ -124,6 +124,8 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
         {"elevation", "Höhengewinn", "Höhenmeter", "m", 0,
          READ(device.currentInclination().updateSequence() > 0 ? device.elevationGain().value() : qQNaN())},
 
+        {"musicBeat", "Musiktakt", "Takt", "bpm", 0, READ(live.musicBeat().bpm())},
+
         {"speed", "Tempo", "km/h", "km/h", 1, READ(now(device, device.currentSpeed())), "Tempo und Strecke"},
         {"averageSpeed", "Mittleres Tempo", "Ø km/h", "km/h", 1, READ(positive(device.currentSpeed().average()))},
         {"pace", "Zeit pro Kilometer", "min pro km", "min/km", duration,
