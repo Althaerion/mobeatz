@@ -111,7 +111,8 @@ class MusicBeat : public QObject {
     void take(const MusicalBeat &found);
     void forget();
     void planBeat();
-    bool inTraining() const { return m_running || (m_begun && !m_finished); }
+    /** Somebody has moved, and it is not stored yet. A connected trainer alone is no training. */
+    bool inTraining() const { return m_begun && !m_finished; }
 
     std::function<double()> m_clock = &MusicBeat::clock;
     QScopedPointer<SoundInput> m_microphone;

@@ -272,6 +272,54 @@ TEST_F(MobeatzMusicBeatTest, AForgottenPauseEndsIt) {
     EXPECT_EQ(SoundInput::Off, phone->now);
 }
 
+// The clock of the trainer runs from the connection on
+TEST_F(MobeatzMusicBeatTest, AConnectedTrainerIsNoTraining) {
+    trainer = &bike;
+    bike.setMotion(0, 0);
+    wait(3);
+    ASSERT_TRUE(live->running());
+    music->setPageOpen(true);
+    for (Phone *source : {phone, phoneSound}) {
+        source == phone ? music->useMicrophone() : music->usePhoneSound();
+        EXPECT_FALSE(source->inTraining);
+        wait(1);
+        EXPECT_EQ(SoundInput::On, source->now);
+        music->setPageOpen(false);
+        EXPECT_EQ(SoundInput::Off, source->now) << "nobody has pedalled";
+        music->setPageOpen(true);
+    }
+}
+
+TEST_F(MobeatzMusicBeatTest, FiveMinutesWithoutPedallingEndItAlsoWithoutAPause) {
+    for (StaticTrainer *device : {&crosstrainer, static_cast<StaticTrainer *>(&bike)}) {
+        train(*device);
+        Phone *source = device == &bike ? phone : phoneSound;
+        source == phone ? music->useMicrophone() : music->usePhoneSound();
+        device->setMotion(0, 0);
+        wait(MusicBeat::longestBreak - 5);
+        ASSERT_TRUE(live->running());
+        EXPECT_EQ(SoundInput::On, source->now);
+        wait(10);
+        EXPECT_EQ(SoundInput::Off, source->now);
+    }
+}
+
+TEST_F(MobeatzMusicBeatTest, ATrainingThatBeginsOnThePageTakesItAlong) {
+    trainer = &bike;
+    bike.setMotion(0, 0);
+    wait(2);
+    music->setPageOpen(true);
+    music->useMicrophone();
+    EXPECT_FALSE(phone->inTraining);
+    train(bike);
+    EXPECT_TRUE(phone->inTraining) << "Android has to know it before another app is in front";
+    music->setPageOpen(false);
+    visible = false;
+    wait(5);
+    EXPECT_TRUE(listens());
+    EXPECT_EQ(2, phone->starts);
+}
+
 TEST_F(MobeatzMusicBeatTest, OnACrosstrainerThereIsOnlyTapping) {
     train(crosstrainer);
     music->setPageOpen(true);
