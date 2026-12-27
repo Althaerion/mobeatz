@@ -7,6 +7,10 @@
 namespace {
 const QString lastKey = QStringLiteral("mobeatz/target_time"); // minutes
 constexpr int late = 5; // so many seconds after its mark a sentence about the time left is no longer true
+constexpr int fiveFrom = 15 * 60;  // shortest time with "noch fünf Minuten"
+constexpr int apart = 3 * 60;      // between two sentences about the time
+constexpr int praised[] = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 150, 180, 210, 240, 270, 300}; // minutes
+constexpr int longestLeft = 140;   // minutes
 } // namespace
 
 TargetTime::TargetTime(const PlanState &plan, QObject *parent) : QObject(parent), m_plan(plan) {
@@ -67,17 +71,44 @@ void TargetTime::trainingFinished() {
 }
 
 void TargetTime::announce(int before) {
-    if (m_minutes == 0)
+    if (m_minutes == 0) {
+        announceBetween(before);
         return;
+    }
     const int end = m_minutes * 60;
     // The last one first: only that is still true when the time has jumped over more than one
-    const int seconds[] = {end, end >= 15 * 60 ? end - 5 * 60 : -1, end / 2};
+    const int seconds[] = {end, end >= fiveFrom ? end - 5 * 60 : -1, end / 2};
     void (TargetTime::*const marks[])() = {&TargetTime::reached, &TargetTime::fiveMinutesLeft, &TargetTime::half};
     for (int i = 0; i < 3; i++) {
         if (before >= seconds[i] || m_elapsed < seconds[i])
             continue;
-        if (i == 0 || m_elapsed <= seconds[i] + late)
+        if (i == 0 || m_elapsed <= seconds[i] + late) {
             emit (this->*marks[i])();
-        return;
+            return;
+        }
+        break; // too late for it, but not for what may come after it
     }
+    announceBetween(before);
+}
+
+// The marks of a chosen time go first: what is closer than three minutes to one of them is left out
+void TargetTime::announceBetween(int before) {
+    if (!offered()) // with a plan
+        return;
+    const int end = m_minutes * 60;
+    const auto isNow = [this, before, end](int second) {
+        if (before >= second || m_elapsed < second || m_elapsed > second + late)
+            return false;
+        return end == 0 || (qAbs(second - end / 2) >= apart && qAbs(second - end) >= apart &&
+                            (end < fiveFrom || qAbs(second - (end - 5 * 60)) >= apart));
+    };
+    for (const int minutes : praised) {
+        const int second = minutes * 60;
+        // With a chosen time only before its half and after its end
+        if ((end == 0 || second < end / 2 || second > end) && isNow(second))
+            emit praise(minutes);
+    }
+    for (int minutes = 10; minutes <= longestLeft && minutes * 60 <= end / 2; minutes += 10)
+        if (isNow(end - minutes * 60))
+            emit remainingTime(minutes);
 }

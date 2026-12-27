@@ -19,6 +19,7 @@ MobeatzPage {
     }
 
     Flickable {
+        objectName: "announcementsScroll"
         anchors { top: parent.top; topMargin: 4; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
         width: Math.min(parent.width, 560)
         contentHeight: content.height + 16
@@ -67,8 +68,8 @@ MobeatzPage {
             }
 
             Note {
-                objectName: "silentNote"
-                text: "Ohne Vorgabe und ohne Zielzeit bleiben die Ansagen stumm: Im freien Training gibt es nichts anzusagen."
+                objectName: "freeNote"
+                text: "Auch im freien Training hörst du etwas: alle zehn Minuten, was du geschafft hast. Mit Zielzeit ab der Hälfte, was noch kommt."
                 color: Style.text
                 font { family: Style.boldFont; bold: true; pixelSize: 16 }
             }
@@ -140,8 +141,39 @@ MobeatzPage {
                 onClicked: page.app.announcements.playSample()
             }
 
-            Note { text: "Mit einer Vorgabe hörst du zehn Sekunden vorher, dass ein Wechsel kommt, beim Wechsel das neue Ziel und die Dauer, dazu die Hälfte, den letzten Abschnitt und das Ende." }
-            Note { text: "Mit einer Zielzeit hörst du die Hälfte, die letzten fünf Minuten und das Ende. Die fünf Minuten gibt es ab einer Viertelstunde." }
+            Repeater {
+                // By number, so that a switch does not build the rows anew
+                model: page.app !== null ? page.app.announcements.kinds.length : 0
+                Row {
+                    id: kindRow
+                    readonly property var kind: page.app.announcements.kinds[index]
+                    width: content.width
+                    spacing: 8
+                    FunctionRow {
+                        objectName: "kind_" + kindRow.kind.id
+                        width: parent.width - listen.width - parent.spacing
+                        text: kindRow.kind.title
+                        note: "„" + kindRow.kind.sentence + "“"
+                        checked: kindRow.kind.on
+                        onClicked: {
+                            page.app.announcements.setKind(kindRow.kind.id, checked)
+                            checked = Qt.binding(function () { return kindRow.kind.on }) // the click has set it
+                        }
+                    }
+                    FrameButton {
+                        id: listen
+                        objectName: "example_" + kindRow.kind.id
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Anhören"
+                        Accessible.name: kindRow.kind.title + " anhören"
+                        fill: Style.card; ink: Style.text
+                        onClicked: page.app.announcements.playExample(kindRow.kind.id)
+                    }
+                }
+            }
+
+            Note { text: "Mit einer Vorgabe geht es um Wechsel, Hälfte und Ende. Was du geschafft hast, sagt die Stimme dann nicht." }
+            Note { text: "Geschaffte Zeit hörst du alle zehn Minuten, ab zwei Stunden alle halbe Stunde. Die letzten fünf Minuten gibt es ab einer Viertelstunde Zielzeit. Lägen zwei Zeitansagen näher als drei Minuten beieinander, entfällt die unwichtigere." }
             Note { text: "Die Aufnahmen brauchen kein Internet. Für krumme Werte wie 155 Watt gibt es keine, dann spricht die deutsche Stimme deines Handys." }
         }
     }

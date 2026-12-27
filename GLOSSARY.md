@@ -39,7 +39,7 @@ Die Zeit in einem laufenden **Training**, in der der **Trainer** nicht verbunden
 _Avoid_: Abbruch, Pause
 
 **Ansage**:
-Ein kurzer gesprochener Satz im **Training**, zum Wechsel in einer **Vorgabe** oder zum Stand der **Zielzeit**.
+Ein kurzer gesprochener Satz im **Training**, zum Wechsel in einer **Vorgabe**, zum Stand der **Zielzeit** oder zur geschafften Zeit.
 _Avoid_: Sprachausgabe, TTS
 
 **Rohdaten-Aufzeichnung**:
