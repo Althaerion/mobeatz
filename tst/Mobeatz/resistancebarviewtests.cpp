@@ -95,7 +95,7 @@ TEST_F(MobeatzResistanceBarViewTest, ATrainerThatCannotBeControlledHasNoBar) {
 
 TEST_F(MobeatzResistanceBarViewTest, EveryViewHasOnlyPauseMoreAndTheBar) {
     train();
-    for (const char *view : {"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling"}) {
+    for (const char *view : {"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling", "comic"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
         settings.qsettings.sync();
         for (const QSize &size : {landscape, portrait}) {
@@ -203,7 +203,7 @@ TEST_F(MobeatzResistanceBarViewTest, EveryViewIsPicturedWithTheBar) {
             ASSERT_TRUE(QTest::qWaitFor([&, mode = regulation] { return mode->refusal().isEmpty(); }, 5000)) << qPrintable(regulation->refusal());
             ASSERT_TRUE(regulation->start());
         }
-        for (const char *view : {"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling"}) {
+        for (const char *view : {"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling", "comic"}) {
             settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
             settings.qsettings.sync();
             for (const QSize &size : {landscape, portrait}) {
