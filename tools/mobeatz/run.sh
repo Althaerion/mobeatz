@@ -111,8 +111,40 @@ run_qz() {
     cd "$src/tst" && gtest qz "$build/tst/qdomyos-zwift-tests" "${1:-*}"
 }
 
+mobeatz_shard() { # mobeatz_shard <number>: one part of the tests, with its own settings and screen
+    export HOME=/tmp/shard$1 XDG_RUNTIME_DIR=/tmp/shard$1/runtime LP_NUM_THREADS=1
+    export GTEST_TOTAL_SHARDS=$shards GTEST_SHARD_INDEX=$1
+    mkdir -p "$HOME" && mkdir -m 700 "$XDG_RUNTIME_DIR"
+    xvfb-run -n $((100 + $1)) -e "$logs/xvfb-$1.log" -s "-screen 0 2900x2900x24 -nolisten tcp" \
+        env QT_QPA_PLATFORM=xcb "$build/tst/Mobeatz/mobeatz-tests" --gtest_output="xml:/tmp/mobeatz-$1.xml" \
+        > "$logs/mobeatz-$1.log" 2>&1
+}
+
+run_mobeatz_parallel() { # All tests, spread over several processes
+    local shards=4 start=$SECONDS i missing=0 xml=()
+    cd "$src/tst" || return 1
+    for i in $(seq 0 $((shards - 1))); do (mobeatz_shard "$i") & done
+    wait
+    for i in $(seq 0 $((shards - 1))); do
+        if [ -f "/tmp/mobeatz-$i.xml" ]; then
+            xml+=("/tmp/mobeatz-$i.xml")
+        else
+            echo "FAILED: part $i of the tests did not finish"
+            tail -80 "$logs/mobeatz-$i.log" | cut -c 1-300
+            missing=1
+        fi
+    done
+    cat "$logs"/mobeatz-[0-9].log > "$logs/mobeatz.log"
+    echo "== tests of Mobeatz: $((SECONDS - start)) s"
+    [ ${#xml[@]} -gt 0 ] && python3 "$here/report.py" "$here/known-failures.txt" "${xml[@]}" && [ $missing -eq 0 ]
+}
+
 run_mobeatz() {
     build_tests tst/Mobeatz || return 1
+    if [ -z "${1:-}${MOBEATZ_VERBOSE:-}" ]; then
+        run_mobeatz_parallel
+        return
+    fi
     echo "== tests of Mobeatz"
     cd "$src/tst" && with_display gtest mobeatz "$build/tst/Mobeatz/mobeatz-tests" "${1:-*}"
 }
