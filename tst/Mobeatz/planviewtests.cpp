@@ -78,7 +78,7 @@ TEST_F(MobeatzPlanViewTest, EveryOtherViewShowsTheRemainingTimeAndTheTargets) {
     loadIntervals();
     begin();
     run(400);
-    for (const char *id : {"orbit", "ladder", "poster", "core", "mountains", "map"}) {
+    for (const char *id : {"orbit", "ladder", "poster", "core", "mountains", "map", "cycling"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(id));
         for (const auto &[size, extra] : {std::pair(landscape, false), {portrait, false}, {landscape, true}, {portrait, true},
                                           {QSize(788, 427), true}, {QSize(427, 840), true}}) {
@@ -94,7 +94,8 @@ TEST_F(MobeatzPlanViewTest, EveryOtherViewShowsTheRemainingTimeAndTheTargets) {
                 return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
             };
             for (const char *name : {"controls", "field0", "field1", "field2", "field3"})
-                EXPECT_FALSE(box("fieldTime").intersects(box(name))) << id << " " << name << " " << size.width();
+                if (page[name]) // not every view has a fourth one
+                    EXPECT_FALSE(box("fieldTime").intersects(box(name))) << id << " " << name << " " << size.width();
             plan.abort();
             EXPECT_EQ(QStringLiteral("6:40"), page.text("fieldTime")) << id;
             live.clear();

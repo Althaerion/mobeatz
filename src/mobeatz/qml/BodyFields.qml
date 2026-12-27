@@ -1,7 +1,7 @@
 import QtQuick 2.15
 import "."
 
-// Weight, height and sex, on the page of the heart rate zones and in the wizard. Nothing is stored before save()
+// Weight, height, FTP and sex, on the page of the heart rate zones and in the wizard. Nothing is stored before save()
 Column {
     id: fields
     property QtObject body // BodyData
@@ -10,7 +10,7 @@ Column {
     spacing: 8
 
     // Why it is refused, else an empty text
-    function save() { return body.save(weightField.text, heightField.text, sex) }
+    function save() { return body.save(weightField.text, heightField.text, sex, ftpField.text) }
 
     NumberField {
         id: weightField
@@ -29,6 +29,15 @@ Column {
         label: "Größe"
         hint: fields.body && fields.body.height === "" ? "fehlt, Mobeatz rechnet mit 175 cm" : "in cm"
         text: fields.body ? fields.body.height : ""
+        onAccepted: fields.accepted()
+    }
+    NumberField {
+        id: ftpField
+        objectName: "ftpField"
+        width: parent.width
+        label: "FTP"
+        hint: (fields.body && fields.body.ftp === "" ? "fehlt, " : "") + "in Watt, für die Farben am Rad"
+        text: fields.body ? fields.body.ftp : ""
         onAccepted: fields.accepted()
     }
     Text {

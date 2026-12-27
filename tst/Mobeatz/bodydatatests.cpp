@@ -243,3 +243,22 @@ TEST_F(MobeatzBodyDataTest, ARestoredWeightBringsItsOwnTime) {
     EXPECT_FALSE(Backup::isAllowed(QStringLiteral("mobeatz/weight_asked")));
     EXPECT_TRUE(Backup::isAllowed(QStringLiteral("mobeatz/weight_changed")));
 }
+
+TEST_F(MobeatzBodyDataTest, KeepsTheFtpQzComputesWith) {
+    stored.setValue(QZSettings::ftp, 200.0); // written by a page of QZ
+    body.update();
+    EXPECT_EQ("", body.ftp());
+    EXPECT_TRUE(std::isnan(BodyData::number(QZSettings::ftp)));
+    EXPECT_EQ(QString(), body.saveFtp("200")); // entered here it is one
+    EXPECT_EQ("200", body.ftp());
+    EXPECT_EQ(QString(), body.saveFtp("235"));
+    EXPECT_DOUBLE_EQ(235, stored.value(QZSettings::ftp).toDouble());
+    for (const char *ftp : {"49", "601", "-200", "x"})
+        EXPECT_EQ("Bitte gib deinen FTP zwischen 50 und 600 Watt ein.", body.saveFtp(ftp)) << ftp;
+    EXPECT_EQ("235", body.ftp());
+    EXPECT_EQ(QString(), body.saveFtp(""));
+    EXPECT_EQ("", body.ftp());
+    stored.setValue(QZSettings::ftp, 260.0); // on the page of QZ
+    body.update();
+    EXPECT_EQ("260", body.ftp());
+}
