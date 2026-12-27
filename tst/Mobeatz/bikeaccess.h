@@ -2,6 +2,7 @@
 #define MOBEATZ_BIKEACCESS_H
 
 #include "devices/flywheelbike/flywheelbike.h"
+#include "devices/ftmsbike/ftmsbike.h"
 #include "devices/npecablebike/npecablebike.h"
 
 /** Friend of the drivers that ICG bikes use. */
