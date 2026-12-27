@@ -19,6 +19,8 @@ CERT_SHA256 = "9ae37c213c2b9899f2b2dba8e81cc31dcffd1375e61b27ac3b93106565d8ae0b"
 # Looks like a broadcast action, but is an extra of an explicit intent (Health Connect screen).
 QZ_EXTRA = QZ_ID + ".healthconnect.PERMISSIONS"
 
+SERVICE_TYPE_MICROPHONE = 0x80  # ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+
 
 def qz_actions(dex):
     """Strings like org.cagnulen.qdomyoszwift.USB_PERMISSION. Broadcast actions end in an upper case
@@ -51,7 +53,25 @@ def manifest_elements(xmltree):
         elif line.startswith("A: ") and elements and '="' in line:
             name, value = line[3:].split('="', 1)
             elements[-1][1][name.split(":")[-1].split("(")[0]] = value.split('"')[0]
+        elif line.startswith("A: ") and elements and "=0x" in line: # a number, like foregroundServiceType
+            name, value = line[3:].split("=0x", 1)
+            elements[-1][1][name.split(":")[-1].split("(")[0]] = int(value.split(" ")[0], 16)
     return elements
+
+
+def microphone_problems(elements):
+    """Musiktakt listens on behind another app. Without one of these Android ends the app or gives only silence."""
+    problems = []
+    permissions = [attrs.get("name") for tag, attrs in elements if tag == "uses-permission"]
+    for name in ("RECORD_AUDIO", "FOREGROUND_SERVICE_MICROPHONE"):
+        if "android.permission." + name not in permissions:
+            problems.append("no permission " + name)
+    # Its own service: the one of the training runs without the permission for the microphone
+    services = [attrs.get("name", "") for tag, attrs in elements
+                if tag == "service" and int(attrs.get("foregroundServiceType", 0)) & SERVICE_TYPE_MICROPHONE]
+    if services != [QZ_ID + ".MicrophoneService"]:
+        problems.append(f"services of the type microphone: {services}")
+    return problems
 
 
 def main():
@@ -96,6 +116,8 @@ def main():
           authorities)
     permissions = [attrs.get("name", "") for tag, attrs in elements if tag == "permission"]
     check("own permissions", all(p.startswith(APP_ID + ".") for p in permissions), permissions)
+    problems = microphone_problems(elements)
+    check("microphone", not problems, problems or "permissions and service")
     targets = [attrs.get("targetPackage") for tag, attrs in elements if tag == "instrumentation"]
     check("test target packages", all(t == APP_ID for t in targets), targets)
 

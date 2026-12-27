@@ -6,6 +6,7 @@
 #include "heartzones.h"
 #include "livehistory.h"
 #include "livemetric.h"
+#include "musicbeat.h"
 #include "planstate.h"
 #include "pulsecontrol.h"
 #include "targettime.h"
@@ -49,6 +50,8 @@ class LiveState : public QObject {
     Q_PROPERTY(PulseControl *pulseControl READ pulseControl CONSTANT)
     /** The colors of the power and the target among them. Always there, look at cycling.ftp. */
     Q_PROPERTY(Cycling *cycling READ cycling CONSTANT)
+    /** The beat of the music. Always there, look at musicBeat.offered. */
+    Q_PROPERTY(MusicBeat *musicBeat READ musicBeat CONSTANT)
     /** All metrics (LiveMetric) in the order of the list. */
     Q_PROPERTY(QList<QObject *> metrics READ metrics CONSTANT)
 
@@ -89,6 +92,8 @@ class LiveState : public QObject {
     const PulseControl &pulseControl() const { return m_pulseControl; }
     Cycling *cycling() { return &m_cycling; }
     const Cycling &cycling() const { return m_cycling; }
+    MusicBeat *musicBeat() { return &m_musicBeat; }
+    const MusicBeat &musicBeat() const { return m_musicBeat; }
     const LiveHistory &history() const { return m_history; }
 
     /** The metric with this id, null for an unknown one. */
@@ -126,6 +131,7 @@ class LiveState : public QObject {
     EarlierTrainings m_earlier{*this};
     PulseControl m_pulseControl;
     Cycling m_cycling;
+    MusicBeat m_musicBeat;
     QList<QObject *> m_metrics;
     bool m_connected = false;
     bool m_running = false;

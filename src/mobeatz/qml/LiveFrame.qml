@@ -22,6 +22,7 @@ Item {
     signal templateClicked()
     signal comparisonClicked()
     signal devicesClicked()
+    signal musicBeatClicked()
     signal timeClicked() // a field with the time of the training
     signal ftpClicked() // it is missing
     signal viewChosen(string id)
@@ -221,6 +222,7 @@ Item {
             timeAxis: frame.views[pages.currentIndex] !== undefined && frame.views[pages.currentIndex].timeAxis !== false
             timeWindow: frame.timeWindow
             templates: frame.templates
+            musicBeat: frame.live !== null && frame.live.musicBeat.offered
             templateChosen: frame.live !== null && frame.live.templateTraining.active
             evaluation: frame.evaluation !== null
             gains: frame.gains
@@ -234,6 +236,7 @@ Item {
             onComparisonRequested: { frame.comparisonClicked(); frame.moreOpen = false }
             onEvaluationRequested: { evaluationPage.active = true; frame.moreOpen = false }
             onDevicesRequested: { frame.devicesClicked(); frame.moreOpen = false }
+            onMusicBeatRequested: { frame.musicBeatClicked(); frame.moreOpen = false }
         }
     }
 

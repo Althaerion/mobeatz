@@ -188,6 +188,9 @@ const QVector<AppFunction> &AppFunctions::table() {
         // halten, Puls halten, Musiktakt, Stufenvorschlag, FTP ans Rad senden
         // PulseControl asks isOn(). The id is from the time it was called Pulsregelung
         {"pulseControl", beta, "Puls halten", "Hält den Puls über den Widerstand", false, false, {}, {}, {}, {}, {}},
+        // MusicBeat asks isOn()
+        {"musicBeat", beta, "Musiktakt", "Erkennt den Takt deiner Musik mit dem Mikrofon oder durch Mittippen", false,
+         false, {}, {"musicBeat"}, {}, {}, {}},
     };
     return functions;
 }
