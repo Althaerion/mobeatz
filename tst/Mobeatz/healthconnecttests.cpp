@@ -101,6 +101,28 @@ TEST_F(MobeatzHealthConnectTest, SendsThePauses) {
     EXPECT_EQ((QJsonArray{9, 5}), health->sent.at(0)["pauses"].toArray());
 }
 
+// Stopped twice before the next second of the training: both belong to the same one, also when it is sent again
+TEST_F(MobeatzHealthConnectTest, SendsPausesOfTheSameSecondAgainAfterARefusal) {
+    StaticTrainer trainer(100, 120, 60, 6);
+    LiveState live;
+    qint64 now = 1800000000000;
+    for (int i = 0; i < 20; i++) {
+        trainer.setPaused(i >= 10 && i < 17 && i != 14);
+        trainer.setSeconds(i < 10 ? i : i < 17 ? 9 : i - 7);
+        live.update(&trainer);
+        store->track(live, QString(), {}, QString(), now += 1000);
+    }
+    const QString id = storeTraining(*store, start, 60);
+    health->onResult(id, "failed", "Health Connect lehnt die Werte ab.");
+    ASSERT_EQ(1, health->openCount());
+    EXPECT_TRUE(health->send(id));
+    ASSERT_EQ(2, health->sent.size());
+    EXPECT_EQ((QJsonArray{9, 4, 9, 2}), health->sent.at(1)["pauses"].toArray());
+    EXPECT_EQ(60, health->sent.at(1)["power"].toArray().size());
+    health->onResult(id, "sent", "");
+    EXPECT_EQ(0, health->openCount());
+}
+
 TEST_F(MobeatzHealthConnectTest, WhatWentWithoutAPermissionIsOpen) {
     const QString id = storeTraining(*store, start, 60);
     health->onResult(id, "sent", "Es fehlt: Puls (Health Connect lehnt die Werte ab).");
