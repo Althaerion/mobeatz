@@ -2,6 +2,7 @@
 #include "devices/bluetooth.h"
 #include "founddevices.h"
 #include "knowntrainers.h"
+#include "simulatedbike.h"
 #include "trainerdriver.h"
 
 #include <QSignalSpy>
@@ -103,6 +104,20 @@ TEST_F(MobeatzGateTest, LetsTheSimulatorThrough) {
     manager->mobeatzGate.closed = true;
     manager->deviceDiscovered(QBluetoothDeviceInfo());
     EXPECT_TRUE(dynamic_cast<fakeelliptical *>(manager->device()));
+}
+
+TEST_F(MobeatzGateTest, TheSimulatorCanBeABike) {
+    settings.qsettings.setValue(QZSettings::fakedevice_elliptical, true);
+    settings.qsettings.setValue(SimulatedBike::key, true);
+    settings.qsettings.sync();
+    manager->mobeatzGate.closed = true;
+    manager->deviceDiscovered(QBluetoothDeviceInfo());
+    bluetoothdevice *bike = manager->device();
+    EXPECT_TRUE(dynamic_cast<SimulatedBike *>(bike));
+    manager->deviceDiscovered(QBluetoothDeviceInfo()); // the next search
+    EXPECT_EQ(bike, manager->device());
+    manager->restart();
+    EXPECT_FALSE(manager->device());
 }
 
 TEST_F(MobeatzGateTest, ReportsEveryAdvertisementWithItsSignal) {

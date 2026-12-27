@@ -71,6 +71,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
                                m_standardTests.run().level > 0 ? m_standardTests.run().toString()
                                                                : m_live.plan()->trainingId());
         readStorage();
+        readSimulatedLevel();
         m_evaluation.update(device);
         m_background.update(m_live, QDateTime::currentMSecsSinceEpoch());
         HeartZones::current().applyToQz(); // the settings of QZ may change them
@@ -173,16 +174,32 @@ void MobeatzApp::endTraining() {
     m_recovery.cancel(); // trainer and belt are let go now
 }
 
-void MobeatzApp::startSimulation() {
+void MobeatzApp::startSimulation(bool bike) {
     endTraining();
     m_devices.releaseTrainer(); // else it would be connected besides the simulator
     QSettings settings;
     settings.setValue(simulating, true);
     settings.setValue(QZSettings::fakedevice_elliptical, true);
+    settings.setValue(SimulatedBike::key, bike);
     m_manager->restart();
     m_live.clear();
     // QZ creates its simulated devices for any found device, an empty one is enough
     m_manager->deviceDiscovered(QBluetoothDeviceInfo());
+}
+
+void MobeatzApp::turnSimulatedLevel(int change) {
+    if (auto *bike = qobject_cast<SimulatedBike *>(m_manager->device()))
+        bike->pressResistance(bike->pressedResistance() + change);
+    readSimulatedLevel();
+}
+
+void MobeatzApp::readSimulatedLevel() {
+    const auto *bike = qobject_cast<SimulatedBike *>(m_manager->device());
+    const int level = bike ? qRound(bike->pressedResistance()) : -1;
+    if (level == m_simulatedLevel)
+        return;
+    m_simulatedLevel = level;
+    emit simulatedLevelChanged();
 }
 
 void MobeatzApp::stopSimulation() {

@@ -16,6 +16,7 @@ Rectangle {
     property real insetBottom: 0
     signal closeRequested()
     signal simulationRequested()
+    signal bikeSimulationRequested()
     signal classicRequested()
     signal menuRequested()
 
@@ -114,6 +115,14 @@ Rectangle {
                 fill: Style.card
                 onClicked: page.simulationRequested()
             }
+        }
+        FrameButton {
+            objectName: "bikeSimulationButton"
+            width: parent.width
+            visible: !page.canClose && !page.belts
+            text: "Simulation eines Rads"
+            fill: Style.card
+            onClicked: page.bikeSimulationRequested()
         }
         FrameButton {
             objectName: "classicButton"

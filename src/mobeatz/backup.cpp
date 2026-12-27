@@ -7,6 +7,7 @@
 #include "qzsettings.h"
 #include "rawrecorder.h"
 #include "rawrecording.h"
+#include "simulatedbike.h"
 #include "workthread.h"
 
 #include <QDir>
@@ -748,7 +749,7 @@ bool Backup::isAllowed(const QString &key) {
     if (looksLikeAccount(key))
         return false;
     if (key.startsWith(own) && !key.startsWith(kept)) // not what only this phone knows
-        return key != simulating && key != QStringLiteral("mobeatz/weight_asked") &&
+        return key != simulating && key != SimulatedBike::key && key != QStringLiteral("mobeatz/weight_asked") &&
                !key.startsWith(QStringLiteral("mobeatz/backup_")) &&
                !key.startsWith(QStringLiteral("mobeatz/health_connect_"));
     const QVariant standard = defaults().value(qzKey(key));

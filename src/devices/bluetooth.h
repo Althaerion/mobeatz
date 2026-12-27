@@ -63,6 +63,7 @@
 #include "devices/eslinkertreadmill/eslinkertreadmill.h"
 #include "devices/fakebike/fakebike.h"
 #include "devices/fakeelliptical/fakeelliptical.h"
+#include "mobeatz/simulatedbike.h"
 #include "devices/fakerower/fakerower.h"
 #include "devices/faketreadmill/faketreadmill.h"
 #include "devices/fitmetria_fanfit/fitmetria_fanfit.h"
@@ -424,6 +425,7 @@ class bluetooth : public QObject, public SignalHandler {
     elitesterzosmart *eliteSterzoSmart = nullptr;
     fakebike *fakeBike = nullptr;
     fakeelliptical *fakeElliptical = nullptr;
+    SimulatedBike *simulatedBike = nullptr; // Mobeatz
     fakerower *fakeRower = nullptr;
     faketreadmill *fakeTreadmill = nullptr;
     QList<fitmetria_fanfit *> fitmetriaFanfit;

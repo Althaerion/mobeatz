@@ -11,6 +11,7 @@ Rectangle {
     property bool templateChosen: false
     property bool evaluation: false // the values can be compared with the trainer
     property bool gains: false      // old factors of QZ change them
+    property int simulatedLevel: -1 // at the knob of the simulated bike, -1 without one
     property real insetLeft: 0
     property real insetRight: 0
     property real insetTop: 0
@@ -21,6 +22,7 @@ Rectangle {
     signal comparisonRequested()
     signal evaluationRequested()
     signal devicesRequested()
+    signal simulatedLevelTurned(int change)
 
     color: "#c0100a12"
     MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: menu.closeRequested(); onWheel: wheel.accepted = true }
@@ -40,6 +42,26 @@ Rectangle {
             Column {
                 id: list
                 width: parent.width
+                Item { // the hand at the simulated bike, the menu stays open for it
+                    width: list.width
+                    height: 48
+                    visible: menu.simulatedLevel >= 0
+                    Text {
+                        x: 8
+                        height: parent.height
+                        verticalAlignment: Text.AlignVCenter
+                        text: "Stufe am Rad"
+                        color: Style.text
+                        font { family: Style.textFont; pixelSize: 17 }
+                    }
+                    PlanStepper {
+                        objectName: "simulatedLevel"
+                        anchors.right: parent.right
+                        text: menu.simulatedLevel
+                        label: "Stufe am simulierten Rad"
+                        onStepped: menu.simulatedLevelTurned(direction)
+                    }
+                }
                 Text {
                     x: 8
                     visible: menu.timeAxis

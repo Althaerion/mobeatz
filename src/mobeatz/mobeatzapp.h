@@ -58,6 +58,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(HealthConnect *health READ health CONSTANT)
     /** The raw recording of the training cannot be written: the storage is full. */
     Q_PROPERTY(bool storageFull READ storageFull NOTIFY storageFullChanged)
+    /** The level at the knob of the simulated bike, -1 without one. */
+    Q_PROPERTY(int simulatedLevel READ simulatedLevel NOTIFY simulatedLevelChanged)
     /** Animations are switched off in the settings of the phone. */
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
 
@@ -90,9 +92,13 @@ class MobeatzApp : public QObject {
     bool reducedMotion() const { return m_reducedMotion; }
     bool storageFull() const { return m_storageFull; }
 
-    /** Replaces the trainer by the simulated one. Lasts until stopSimulation() or the end of the app. */
-    Q_INVOKABLE void startSimulation();
+    /** Replaces the trainer by the simulated one, an elliptical or a spinning bike. Lasts until stopSimulation() or the
+        end of the app. */
+    Q_INVOKABLE void startSimulation(bool bike = false);
     Q_INVOKABLE void stopSimulation();
+    int simulatedLevel() const { return m_simulatedLevel; }
+    /** Turns the knob of the simulated bike, as the person does on a real one. */
+    Q_INVOKABLE void turnSimulatedLevel(int change);
     /** The plan with this id for the next training, or for the rest of the current one. */
     Q_INVOKABLE bool loadPlan(const QString &id);
     bool loadPlan(const TrainingPlan &plan);
@@ -105,11 +111,13 @@ class MobeatzApp : public QObject {
     void returned();
     void reducedMotionChanged();
     void storageFullChanged();
+    void simulatedLevelChanged();
     void programLoadedChanged();
 
   private:
     void readReducedMotion();
     void readStorage();
+    void readSimulatedLevel();
     void followProgram();
     void endTraining();
     void keepScreenOn();
@@ -140,6 +148,7 @@ class MobeatzApp : public QObject {
     bool m_reducedMotion = false;
     bool m_away = false;
     bool m_storageFull = false;
+    int m_simulatedLevel = -1;
 };
 
 #endif // MOBEATZ_MOBEATZAPP_H
