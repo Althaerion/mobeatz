@@ -19,6 +19,11 @@ LiveView {
     property color zoneColor: Style.zoneColor(colors, live ? live.zone : 0, heart ? heart.value : 0, live ? live.zoneLimits : [])
     Behavior on zoneColor { enabled: view.animated; ColorAnimation { duration: 800 } }
 
+    extraGround: ground
+    extraInk: "#ffffff"
+    extraDimInk: "#d9bccd"
+    extraOutside: true
+
     // ---- Movement
     readonly property real wantedPower: power && power.available ? Math.min(300, Math.max(0, power.value)) : 0
     property real shownPower: 0
@@ -49,8 +54,9 @@ LiveView {
 
     // ---- Picture
     readonly property real centerX: width / 2
-    readonly property real centerY: landscape ? height / 2 : height * 0.46
-    readonly property real radius: Math.min(width, height) * (landscape ? 0.31 : 0.33)
+    readonly property real centerY: landscape ? height / 2 : Math.max(height * 0.46, upperEnd + 1.3 * radius)
+    readonly property real radius: landscape ? Math.min(width, height) * 0.31 : Math.min(width * 0.33, (zoneName.y - upperEnd) / 2.6)
+    readonly property real upperEnd: upperY + fieldSize + 24 // of the upper fields. Portrait: the form stays below them
 
     Rectangle {
         anchors.fill: parent

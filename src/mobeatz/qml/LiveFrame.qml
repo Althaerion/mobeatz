@@ -92,7 +92,23 @@ Item {
                 else loader.source = ""
             }
             readonly property alias view: loader.item
-            Loader { id: loader; anchors.fill: parent }
+            readonly property bool extended: fieldEditor.extended(frame.views[index].id, frame.landscape)
+            Loader {
+                id: loader
+                width: parent.width
+                height: parent.height - (page.extended ? extraFields.height : 0)
+            }
+            Loader {
+                id: extraFields
+                z: -1 // the shade of the poster goes over it
+                active: page.extended && page.wanted
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                sourceComponent: ExtraFields {
+                    view: loader.item
+                    landscape: frame.landscape
+                    insetBottom: frame.insetBottom
+                }
+            }
         }
     }
 

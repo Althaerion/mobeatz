@@ -20,6 +20,7 @@
         <file>qml/DeviceRow.qml</file>
         <file>qml/DevicesPage.qml</file>
         <file>qml/EvaluationPage.qml</file>
+        <file>qml/ExtraFields.qml</file>
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
         <file>qml/FunctionRow.qml</file>

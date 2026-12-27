@@ -19,10 +19,16 @@ LiveView {
                                               live ? live.zoneLimits : [0, 0, 0, 0, 0, 1])
     Behavior on zoneColor { enabled: view.animated; ColorAnimation { duration: 800 } }
 
+    extraGround: ground
+    extraInk: "#ffffff"
+    extraDimInk: dimInk
+
     // ---- Layout
     readonly property real markRoom: 24 // of the minutes around the ring
     readonly property real radius: landscape ? Math.min((height - 2 * Math.max(marginTop, marginBottom)) / 2 - markRoom, width * 0.27)
-                                             : Math.min(width / 2 - markRoom - 6, height * 0.3)
+                                             : Math.min(width / 2 - markRoom - 6, height * 0.3, belowRadius)
+    // Portrait: the time and two rows of 88 stay below the ring
+    readonly property real belowRadius: (height - marginBottom - 2 * 88 - 16 - time.height - 14 - controlsRoom - 4 - 2 * markRoom) / 2
     readonly property real coreRadius: radius * 0.52
     readonly property real centerX: landscape ? marginLeft + markRoom + radius : width / 2
     readonly property real centerY: landscape ? height / 2 : controlsRoom + 4 + markRoom + radius

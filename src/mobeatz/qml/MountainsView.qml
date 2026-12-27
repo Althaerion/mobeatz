@@ -15,6 +15,8 @@ LiveView {
     topColor: ground
     readonly property color ink: "#191919"
     readonly property color dimInk: "#55514a"
+    extraInk: ink
+    extraDimInk: dimInk
 
     readonly property QtObject heart: live ? live.metric("heart") : null
     readonly property bool beating: heart !== null && heart.available
@@ -270,8 +272,10 @@ LiveView {
 
     // ---- Display fields: one row left of the buttons, or below them
     readonly property real fieldsY: controlsRoom - 30 + 108
-    readonly property real rowHeight: Math.min(74, height * 0.078)
-    readonly property real sixth: (width - controlsWidth - 12 - marginLeft - 5 * 14) / 6
+    readonly property real rowHeight: Math.max(62, Math.min(74, height * 0.078)) // so that the digits stay at 36
+    readonly property real rowRoom: width - controlsWidth - 12 - marginLeft - 5 * 14
+    readonly property real timeWidth: Math.max(rowRoom / 6, inPlan ? 114 : 0) // with a plan room for its targets
+    readonly property real sixth: (rowRoom - timeWidth) / 5
     Repeater {
         model: ["heart", "power", "cadence", "resistance", "efficiency"]
         MetricField {
@@ -297,7 +301,7 @@ LiveView {
         host: view; name: "time"; standard: view.timeMetric; standardText: view.timeText
         x: view.landscape ? view.marginLeft + 5 * (view.sixth + 14) : view.marginLeft
         y: view.landscape ? view.marginTop : view.height - view.marginBottom - 70
-        width: view.landscape ? view.sixth : view.width - view.marginLeft - view.marginRight
+        width: view.landscape ? view.timeWidth : view.width - view.marginLeft - view.marginRight
         size: view.landscape ? 60 : 50
         labelSize: view.landscape ? 15 : 16
         ink: view.ink

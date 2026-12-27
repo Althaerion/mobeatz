@@ -27,6 +27,14 @@ inline bool shoot(LiveState &live, const char *name) {
 
 inline QRectF boxOf(QQuickItem *item) { return item->mapRectToScene(QRectF(0, 0, item->width(), item->height())); }
 
+/** The two more display fields of every view, in both orientations. */
+inline void switchExtraFields(QSettings &settings, bool on) {
+    for (const char *view : {"landscape", "orbit", "poster", "core", "mountains", "ladder", "map"})
+        for (const char *orientation : {"landscape", "portrait"})
+            settings.setValue(QStringLiteral("mobeatz/fields/%1/%2_extra").arg(QLatin1String(view), QLatin1String(orientation)), on);
+    settings.sync();
+}
+
 /** Whether the heart beats within a second. */
 inline bool beats(const Page &page) {
     return QTest::qWaitFor([&] { return page["heartBeat"]->property("beat").toDouble() > 0.5; }, 1500);

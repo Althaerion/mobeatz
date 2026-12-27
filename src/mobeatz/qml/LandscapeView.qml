@@ -31,6 +31,8 @@ LiveView {
     Behavior on mountainColor { enabled: view.animated; ColorAnimation { duration: 800 } }
     readonly property color groundColor: Style.mix(mountainColor, "#000000", 0.45)
 
+    extraGround: groundColor
+
     // ---- Layout: sky, sun and mountain above the ground, display fields on the ground
     readonly property real nowX: landscape ? Math.min(width * 0.68, width - controlsWidth - haloRadius - 6) : width * 0.68
     readonly property real fieldSize: landscape ? Math.min(48, height * 0.11) : 36

@@ -18,6 +18,8 @@ LiveView {
     Behavior on paper { enabled: view.animated; ColorAnimation { duration: 800 } }
 
     topColor: paper
+    extraInk: ink
+    extraFamily: Style.posterFont
 
     // Of the font, in parts of its size
     readonly property real digitHeight: 0.9
@@ -25,7 +27,7 @@ LiveView {
     TextMetrics { id: widest; font { family: Style.posterFont; pixelSize: 100 } text: "188" } // more than 199 becomes a little smaller
 
     // Landscape: the pulse on the left, the rest in a column. Portrait: one below the other
-    readonly property real columnX: landscape ? Math.min(Math.max(width * 0.665, marginLeft + width * 0.6), width - timeRight - 80) : marginLeft
+    readonly property real columnX: landscape ? Math.min(Math.max(width * 0.665, marginLeft + width * 0.6), width - timeRight - (inPlan ? 116 : 80)) : marginLeft // with a plan room for its targets
     // Landscape: the time is left of the buttons and of the badge under them
     readonly property real timeRight: landscape ? controlsWidth + 8 : marginRight
     readonly property real columnWidth: width - marginRight - columnX
@@ -41,7 +43,7 @@ LiveView {
         objectName: "sectionProgress"
         visible: view.inPlan
         width: view.inPlan ? parent.width * view.live.plan.progress : 0
-        height: parent.height
+        height: view.frame ? view.frame.height : parent.height // also over the extra fields below
         color: "#11000000" // darker takes the texts below a contrast of 4.5 on red
     }
 
