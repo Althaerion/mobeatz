@@ -1706,11 +1706,11 @@ void trainprogram::applyCurrentStepSettings() {
     }
 }
 
-void trainprogram::goBack(int seconds) {
-    ticks = qMax(1, ticks - seconds);
+void trainprogram::goTo(int second) {
+    ticks = qMax(1, second);
     uint32_t end = calculateTimeForRow(0); // of the row, in ticks
     uint16_t step = 0;
-    while (step < currentStep && end < uint32_t(ticks))
+    while (step + 1 < rows.length() && end < uint32_t(ticks))
         end += calculateTimeForRow(++step);
     currentStep = step;
 }

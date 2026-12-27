@@ -18,6 +18,10 @@ class TrainingHandover {
     /** The clock of the training since from was read, in s. */
     double secondsSince(bluetoothdevice &device) const { return device.elapsed.value() - metric(m_totals.at(0)).value(); }
 
+    /** Gives a stored training (Training::lines()) to the driver, which has just begun one: the time since then does not
+        count. modes: Evaluation::changes(), in seconds of the training. */
+    static void resume(bluetoothdevice &device, const QList<SessionLine> &lines, const QVector<Evaluation::Change> &modes);
+
     /** The driver has taken over a training or lost its connection, and got nothing from the trainer since: its 0 says
         nothing about the trainer. */
     static bool waitsForValues(bluetoothdevice &device);

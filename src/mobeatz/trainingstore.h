@@ -64,6 +64,12 @@ class TrainingStore : public QObject {
         Empty id without one. now: ms since 1970. */
     TrainingInfo resumable(BLUETOOTH_TYPE machine, bool simulated,
                            qint64 now = QDateTime::currentMSecsSinceEpoch()) const;
+    /** A training has begun and is not finished. */
+    bool tracking() const { return m_begin != 0; }
+    /** It is one that was stored before and goes on. */
+    bool resuming() const { return !m_context.resumed.isEmpty(); }
+    /** Its file, for resuming. */
+    QString pathOf(const QString &id) const;
     /**
      * From now on track() and finish() are about this training. The time since its last value becomes a pause. It stays
      * stored as it is until a longer export replaces it. False if there is none with this id.
@@ -180,7 +186,6 @@ class TrainingStore : public QObject {
     bool isDeleted(const QString &id) const;
     /** Touches no database, for any thread. */
     static Training read(const TrainingInfo &info, const QString &path);
-    QString pathOf(const QString &id) const;
     void endTracking();
     void writeContext();
     void trackPulseControl(const LiveState &live);

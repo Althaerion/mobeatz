@@ -159,6 +159,9 @@ TEST(MobeatzAppTest, TrainsWithTheButtonsOfMobeatzThroughTheHomePageOfQz) {
 
     // One that ends because the trainer goes: end of the simulation, the same way as another trainer
     click("startButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return item("answer2") != nullptr; }, 2000));
+    picture("app-fortsetzen.png");
+    click("answer2"); // not the one before
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && app.live()->seconds() >= 2; }, 10000));
     EXPECT_FALSE(item("summaryPage"));
     app.stopSimulation();
@@ -445,6 +448,8 @@ TEST(MobeatzAppTest, ANewTrainingEndsThePulserholungAndIsStoredWhole) {
     QTest::qWait(100);
     press("cancelButton");
     press("startButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return item("answer2") != nullptr; }, 2000));
+    press("answer2"); // not the one before
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && app.live()->seconds() >= 5; }, 15000));
     app.stopSimulation();
     EXPECT_EQ(3, trainings.all().size());
@@ -999,6 +1004,106 @@ TEST(MobeatzAppTest, ASimulationAndTheTrainerAfterItAreTwoTrainings) {
     ASSERT_EQ(1, info.pauses.size());
     EXPECT_NEAR(5, info.pauses.at(0).second, 1);
     EXPECT_NEAR(pauseSeconds, info.pauses.at(0).duration, 1.5);
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}
+
+// Stopped by mistake: summary, start, Fortsetzen. In the end it is one training, and the next one is another
+TEST(MobeatzAppTest, AStoppedTrainingGoesOnAsOneTraining) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("AStoppedTrainingGoesOnAsOneTraining");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppResume"));
+    settings.qsettings.clear();
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
+    const auto item = [&](const char *name) { return findItem(window->contentItem(), QLatin1String(name)); };
+    const auto press = [&](const char *name) {
+        ASSERT_TRUE(QTest::qWaitFor([&] { return item(name) != nullptr; }, 5000)) << name;
+        QMetaObject::invokeMethod(item(name), "clicked");
+    };
+    const auto stop = [&] {
+        press("pauseButton");
+        ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->paused(); }, 5000));
+        press("stopButton");
+        press("continueButton"); // of the summary
+        press("cancelButton");   // of the entries
+        ASSERT_TRUE(QTest::qWaitFor([&] { return !app.resume()->offer().isEmpty(); }, 3000));
+    };
+
+    press("simulationButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->connected(); }, 5000));
+    TrainingPlan plan;
+    plan.id = QStringLiteral("test");
+    plan.name = QStringLiteral("Test");
+    plan.groups = {PlanGroup{1, {PlanSection{600, PlanSection::Resistance, 12}}}};
+    ASSERT_TRUE(app.loadPlan(plan));
+    app.resistance()->allow(ResistanceControl::Plan);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 8 && app.live()->plan()->started(); }, 20000));
+    ASSERT_NO_FATAL_FAILURE(stop());
+    ASSERT_EQ(1, trainings.all().size());
+    const TrainingInfo before = trainings.all().at(0);
+    const Training first = trainings.load(before.id);
+    const double distance = first.distance;
+
+    press("startButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return item("resumeQuestion")->property("active").toBool(); }, 3000));
+    EXPECT_FALSE(app.live()->running()) << "nothing begins before the answer";
+    EXPECT_TRUE(item("questionText")->property("text").toString().contains("Simulierter Trainer"));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return before.end().secsTo(QDateTime::currentDateTime()) >= 3; }, 5000)); // the pause
+    press("answer1");
+    EXPECT_EQ(before.seconds - 1, app.live()->seconds());
+    EXPECT_EQ(before.seconds, app.live()->history().seconds());
+    EXPECT_NEAR(distance, manager.device()->currentDistance().value(), 0.002);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running(); }, 5000)) << "the simulator pedals";
+    EXPECT_TRUE(app.live()->plan()->started());
+    EXPECT_NEAR(600 - before.seconds, app.live()->plan()->remaining(), 3);
+    EXPECT_EQ(ResistanceControl::Nobody, app.resistance()->owner());
+    EXPECT_EQ(PulseControl::Off, app.live()->pulseControl()->state());
+    EXPECT_EQ(PowerControl::Off, app.live()->powerControl()->state());
+    EXPECT_FALSE(item("resumeQuestion")->property("active").toBool());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= before.seconds + 6; }, 20000));
+    EXPECT_GT(manager.device()->currentDistance().value(), distance);
+    ASSERT_NO_FATAL_FAILURE(stop());
+
+    ASSERT_EQ(1, trainings.all().size());
+    const TrainingInfo after = trainings.all().at(0);
+    const Training whole = trainings.load(after.id);
+    EXPECT_EQ(before.id, after.id);
+    EXPECT_GE(after.seconds, before.seconds + 5);
+    EXPECT_EQ("test", after.plan.toStdString());
+    EXPECT_GT(whole.distance, distance);
+    for (int i = 0; i < before.seconds; i++)
+        EXPECT_TRUE(first.power.at(i) == whole.power.at(i) || std::isnan(first.power.at(i))) << i;
+    ASSERT_GE(after.pauses.size(), 1);
+    EXPECT_EQ(before.seconds - 1, after.pauses.constLast().second);
+    EXPECT_NEAR(QDateTime::currentDateTime().toSecsSinceEpoch(), after.end().toSecsSinceEpoch(), 5);
+
+    press("startButton");
+    press("answer2");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && app.live()->seconds() >= 3 &&
+                                             app.live()->seconds() < before.seconds; }, 10000));
+    EXPECT_FALSE(app.live()->plan()->active());
+    ASSERT_NO_FATAL_FAILURE(stop());
+    ASSERT_EQ(2, trainings.all().size());
+    EXPECT_EQ(after.seconds, trainings.info(after.id).seconds);
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);

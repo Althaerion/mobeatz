@@ -44,6 +44,13 @@ void ConnectionGap::update(bluetoothdevice *device) {
     emit becamePause(QTime(0, 0).secsTo(device->elapsedTime()), qRound(lost));
 }
 
+void ConnectionGap::waitForMovement(bluetoothdevice *device) {
+    m_device = device;
+    m_before.reset();
+    m_pausedAt = QDateTime();
+    m_paused = true;
+}
+
 void ConnectionGap::setPausedAtTrainer(bool paused) {
     if (!m_device || !TrainingHandover::begun(*m_device))
         return;

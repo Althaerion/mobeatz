@@ -118,6 +118,11 @@ class LiveState : public QObject {
     void update(bluetoothdevice *device, bluetoothdevice *belt = nullptr);
     /** The clock of the trainer was set back in the training: what came after this second of it was a pause. */
     void goBackTo(int clock);
+    /** A stored training goes on (Fortsetzen), as Training::read() gives it, with its pauses. The device has its totals,
+        see TrainingHandover::resume(). Plan and Zielzeit follow, each control is off. */
+    void resume(const Training &training, bluetoothdevice *device);
+    /** Began before this run of the app or before an end, the device has not seen all of it. */
+    bool resumed() const { return m_resumed; }
     /** Forgets the training. A new one on the same device does that by itself. */
     void clear();
 
@@ -146,6 +151,7 @@ class LiveState : public QObject {
     bool m_running = false;
     bool m_paused = true;
     bool m_simulated = false;
+    bool m_resumed = false;
     QString m_trainerName;
     QString m_pulseSource;
     int m_seconds = 0;

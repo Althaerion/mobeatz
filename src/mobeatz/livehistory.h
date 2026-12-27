@@ -35,6 +35,8 @@ class LiveHistory {
     double highest(const QString &metric) const;
     /** Mean of the last seconds without the gaps, NaN without values. until: the first second after them, -1 for the end. */
     double average(const QString &metric, int lastSeconds, int until = -1) const;
+    /** Mean of all values above 0, as Training::average(). NaN without one. */
+    double trainedAverage(const QString &metric) const;
     /** Average power by average heart rate before this second, NaN without values. */
     double averageEfficiency(int until) const {
         const double heart = average(QStringLiteral("heart"), until, until);

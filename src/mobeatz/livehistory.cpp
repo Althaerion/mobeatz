@@ -103,3 +103,15 @@ double LiveHistory::average(const QString &metric, int lastSeconds, int until) c
     }
     return count ? sum / count : qQNaN();
 }
+
+double LiveHistory::trainedAverage(const QString &metric) const {
+    double sum = 0;
+    int count = 0;
+    for (const float value : m_values.value(metric)) {
+        if (value > 0) {
+            sum += value;
+            count++;
+        }
+    }
+    return count ? sum / count : qQNaN();
+}

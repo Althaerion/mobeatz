@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import "."
+import "trainingtext.js" as Texts
 
 // Start page of Mobeatz, lies over the home page of QZ (main.qml). That page stays loaded, because homeform is
 // connected to its signals: start, pause and stop go there. The user can switch to it and back
@@ -148,15 +149,17 @@ Item {
             app.functions.voiceReplacementSeen()
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || reminderOpen || targetTimeCard.active || ftpCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || powerControlPage.active || resistancePage.active || trainingsLayer.canGoBack
+    readonly property bool canGoBack: classic || resumeQuestion.active || reminderOpen || targetTimeCard.active || ftpCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || powerControlPage.active || resistancePage.active || trainingsLayer.canGoBack
     // A bright view reaches below the status bar, everything else is dark there
-    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active && !powerControlPage.active && !resistancePage.active && !targetTimeCard.active && !ftpCard.active
+    readonly property bool brightTop: running && !resumeQuestion.active && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active && !powerControlPage.active && !resistancePage.active && !targetTimeCard.active && !ftpCard.active
                                       && !trainingsLayer.canGoBack && frameLoader.item !== null && Style.luminance(frameLoader.item.topColor) > 0.18
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
     function goBack() {
         if (classic)
             classic = false
+        else if (resumeQuestion.active)
+            resumeAsked = resumeFailed = false // the one that comes by itself needs an answer
         else if (reminderOpen) {
             app.body.postponeReminder()
             reminderOpen = false
@@ -204,6 +207,34 @@ Item {
         target: shell.app ? shell.app.devices : null
         property: "training"
         value: shell.inTraining
+    }
+
+    // Fortsetzen: the button for the start asks first when the last training can go on
+    readonly property QtObject resume: app ? app.resume : null
+    property bool resumeAsked: false
+    property bool resumeFailed: false
+    function startOrContinue() {
+        if (live.seconds > 0 && !ended || resume.offer.id === undefined) startPauseRequested()
+        else resumeAsked = true
+    }
+    function answerResume(goOn) {
+        var button = resumeAsked
+        if (goOn && !resume.resume()) {
+            resumeFailed = true
+            return
+        }
+        resumeAsked = resumeFailed = false
+        if (goOn) return
+        resume.decline()
+        if (button) startPauseRequested()
+    }
+    Connections {
+        target: shell.resume
+        function onResumed() {
+            shell.ended = false
+            shell.menuOpen = false
+            shell.devicesOpen = false
+        }
     }
 
     function endSimulation() {
@@ -319,7 +350,7 @@ Item {
                         visible: shell.connected
                         text: shell.live && shell.live.seconds > 0 && !shell.ended ? "Weiter" : "Training starten"
                         fill: Style.accent; ink: Style.ink
-                        onClicked: shell.startPauseRequested()
+                        onClicked: shell.startOrContinue()
                     }
                     FrameButton {
                         objectName: "stopButton"
@@ -443,6 +474,25 @@ Item {
         begun: shell.live !== null && shell.live.seconds > 0 && !shell.ended
         insetLeft: shell.insetLeft; insetRight: shell.insetRight
         insetTop: shell.insetTop; insetBottom: shell.insetBottom
+    }
+
+    Loader {
+        id: resumeQuestion
+        objectName: "resumeQuestion"
+        anchors.fill: parent
+        active: !shell.classic && shell.resume !== null && shell.resume.offer.id !== undefined && (shell.resume.asking || shell.resumeAsked)
+        onActiveChanged: if (!active) shell.resumeAsked = shell.resumeFailed = false
+        sourceComponent: Question {
+            readonly property var training: shell.resume.offer
+            title: shell.resumeFailed ? "Fortsetzen geht nicht" : "Training fortsetzen?"
+            text: shell.resumeFailed ? "Die Trainingsdatei lässt sich nicht weiterführen. Das Training bleibt gespeichert, wie es ist."
+                  : Texts.offer(training)
+                    + "\n\nFortgesetzt bleibt es ein Training, die Zeit dazwischen zählt als Pause. Die App stellt den Widerstand erst wieder, wenn du es einschaltest."
+            answers: shell.resumeFailed ? ["Neues Training"] : ["Fortsetzen", "Neues Training"]
+            cancelText: shell.resumeAsked ? "Zurück" : ""
+            onAnswered: shell.answerResume(!shell.resumeFailed && index === 0)
+            onCanceled: shell.resumeAsked = shell.resumeFailed = false
+        }
     }
 
     Loader {
