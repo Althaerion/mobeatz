@@ -5,6 +5,7 @@
 #include "qfit.h"
 
 #include <QQmlEngine>
+#include <QtMath>
 #include <algorithm>
 
 namespace {
@@ -71,6 +72,13 @@ void LiveState::readClock(bluetoothdevice &device) {
     m_device = &device;
 }
 
+bool LiveState::interrupted(double from, double to) const {
+    for (const int pause : m_pauses)
+        if (pause >= qFloor(from) && pause < to)
+            return true;
+    return m_history.interrupted(qCeil(from), qFloor(to));
+}
+
 void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     const bool connected = device && device->connected();
     const bool running = connected && !device->isPaused();
@@ -105,6 +113,7 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
         m_pulseControl.trainingStarted();
         m_earlier.trainingStarted();
         m_history.clear();
+        m_pauses.clear();
         std::fill_n(m_zoneSeconds, 5, 0);
     }
     const int passed = seconds - m_seconds;
@@ -119,6 +128,8 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
         m_seconds = seconds;
         secondsAreNew = true;
     }
+    if (device && device->isPaused() && m_seconds > 0 && (m_pauses.isEmpty() || m_pauses.last() != m_seconds))
+        m_pauses.append(m_seconds);
     const int zone = m_zones.zoneOf(heart->value());
     const bool zoneIsNew = zone != m_zone;
     m_zone = zone;
@@ -144,6 +155,7 @@ void LiveState::clear() {
     m_pulseControl.trainingStarted();
     m_earlier.trainingStarted();
     m_history.clear();
+    m_pauses.clear();
     m_seconds = 0;
     m_clock = m_begin = -1;
     m_targetTime.trainingFinished();

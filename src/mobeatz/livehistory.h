@@ -27,6 +27,8 @@ class LiveHistory {
      * always the last point. A point keeps its place while the window moves on, y is NaN in a gap.
      */
     QVector<QPointF> series(const QString &metric, double from, double to, int maximumPoints) const;
+    /** Power or heart rate are missing for more than maximumDelay seconds in a row between these seconds. */
+    bool interrupted(int from, int to) const;
     /** Highest value so far, 0 without values. */
     double highest(const QString &metric) const;
     /** Mean of the last seconds without the gaps, NaN without values. until: the first second after them, -1 for the end. */

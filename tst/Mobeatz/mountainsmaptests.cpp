@@ -97,6 +97,33 @@ class MobeatzMountainsMapTest : public PlanTraining {
         QMetaObject::invokeMethod(view, function, Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, a));
         return result.toDouble();
     }
+    static QColor minuteColor(Page &page, double second) {
+        QVariant result;
+        QMetaObject::invokeMethod(page["mapView"], "minuteColor", Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, second));
+        return result.value<QColor>();
+    }
+    /** The shown dots or lines of the map, in the order of their training. */
+    static QVector<QQuickItem *> shown(Page &page, const char *name) {
+        QVector<QQuickItem *> all;
+        const std::function<void(QQuickItem *)> look = [&](QQuickItem *item) {
+            if (item->objectName() == QLatin1String(name) && item->isVisible())
+                all.append(item);
+            for (QQuickItem *child : item->childItems())
+                look(child);
+        };
+        look(page["plot"]);
+        const char *property = qstrcmp(name, "line") == 0 ? "to" : "second";
+        std::sort(all.begin(), all.end(), [=](QQuickItem *a, QQuickItem *b) {
+            return a->property(property).toDouble() < b->property(property).toDouble();
+        });
+        return all;
+    }
+    static QColor colorOf(QQuickItem *item) { return item->property("color").value<QColor>(); }
+    static void expectNear(const QColor &expected, const QColor &actual, const char *what) {
+        EXPECT_NEAR(expected.red(), actual.red(), 3) << what;
+        EXPECT_NEAR(expected.green(), actual.green(), 3) << what;
+        EXPECT_NEAR(expected.blue(), actual.blue(), 3) << what;
+    }
 };
 
 const QVector<const char *> fields{"field0", "field1", "field2", "field3", "field4", "fieldTime"};
@@ -334,6 +361,77 @@ TEST_F(MobeatzMountainsMapTest, MapDoesNotJumpBetweenTwoScales) {
     EXPECT_LE(changes, 14);
 }
 
+// Lila, blue, green, yellow, orange, red, then lila again. Blue to red as in the curve after the training
+TEST_F(MobeatzMountainsMapTest, MapGivesEveryMinuteItsColor) {
+    show("map");
+    Page page("LiveFrame.qml", properties(), landscape);
+    const char *colors[] = {"#b478ff", "#5b7cff", "#4fd46a", "#f4e04d", "#ff9838", "#ff4b55", "#b478ff"};
+    for (int minute = 0; minute < 7; minute++)
+        expectNear(QColor(colors[minute]), minuteColor(page, minute * 60 + 30), colors[minute]);
+    // Soft from one to the next
+    expectNear(QColor(136, 122, 255), minuteColor(page, 60), "between lila and blue");
+    expectNear(minuteColor(page, 59.9), minuteColor(page, 60.1), "no step at the minute");
+}
+
+TEST_F(MobeatzMountainsMapTest, MapPaintsEarlierRoundsPaler) {
+    show("map", 0);
+    trainSimulated(391);
+    Page page("LiveFrame.qml", properties(), landscape);
+    const QVector<QQuickItem *> dots = shown(page, "dot");
+    ASSERT_GT(dots.size(), 100);
+    const QColor ground("#0b4a4f");
+    const auto strength = [&](QQuickItem *dot) { // how far from the ground, red tells it for lila
+        const QColor full = minuteColor(page, dot->property("second").toDouble());
+        return double(colorOf(dot).red() - ground.red()) / (full.red() - ground.red());
+    };
+    EXPECT_NEAR(1, strength(dots.last()), 0.02); // lila of the second round
+    EXPECT_LT(strength(dots.at(15)), 0.75);      // lila of the first round
+    EXPECT_GT(strength(dots.at(15)), 0.35);      // still to be seen
+}
+
+TEST_F(MobeatzMountainsMapTest, MapConnectsTheDotsWithThinLines) {
+    show("map", 0);
+    trainSimulated(150);
+    Page page("LiveFrame.qml", properties(), landscape);
+    const QVector<QQuickItem *> dots = shown(page, "dot"), lines = shown(page, "line");
+    ASSERT_GT(dots.size(), 100);
+    ASSERT_EQ(dots.size() - 1, lines.size());
+    for (const int i : {0, 70, lines.size() - 1}) {
+        QQuickItem *line = lines.at(i);
+        EXPECT_LE(line->height(), 1);
+        EXPECT_EQ(colorOf(dots.at(i + 1)), colorOf(line)) << i;
+        const QPointF start = line->mapToItem(dots.at(i)->parentItem(), QPointF(0, line->height() / 2));
+        const QPointF end = line->mapToItem(dots.at(i)->parentItem(), QPointF(line->width(), line->height() / 2));
+        const auto center = [](QQuickItem *dot) { return dot->position() + QPointF(dot->width() / 2, dot->height() / 2); };
+        EXPECT_LT(QLineF(start, center(dots.at(i))).length(), 1) << i;
+        EXPECT_LT(QLineF(end, center(dots.at(i + 1))).length(), 1) << i;
+    }
+}
+
+TEST_F(MobeatzMountainsMapTest, MapDrawsNoLineAcrossAPauseOrAGap) {
+    show("map", 0);
+    StaticTrainer steady(150, 130, 60, 7), stronger(200, 140, 60, 7), silent(qQNaN(), qQNaN(), 60, 7);
+    trainWith(steady, 0, 60);
+    steady.setPaused(true);
+    live.update(&steady);
+    steady.setPaused(false);
+    trainWith(steady, 61, 100);
+    {
+        Page page("LiveFrame.qml", properties(), landscape);
+        const QVector<QQuickItem *> lines = shown(page, "line");
+        EXPECT_EQ(shown(page, "dot").size() - 2, lines.size());
+        for (QQuickItem *line : lines)
+            EXPECT_FALSE(line->property("from").toDouble() <= 60 && line->property("to").toDouble() > 60);
+    }
+    trainWith(silent, 101, 130);
+    trainWith(stronger, 131, 160);
+    Page page("LiveFrame.qml", properties(), landscape);
+    const QVector<QQuickItem *> lines = shown(page, "line");
+    EXPECT_EQ(shown(page, "dot").size() - 3, lines.size());
+    for (QQuickItem *line : lines)
+        EXPECT_FALSE(line->property("from").toDouble() <= 100 && line->property("to").toDouble() > 131);
+}
+
 // ------------------------------------------------------------------------------------------------------------- Both
 
 TEST_F(MobeatzMountainsMapTest, KeepTheirPartsApart) {
@@ -430,6 +528,19 @@ TEST_F(MobeatzMountainsMapTest, Screenshots) {
         show("map");
         save("karte-" + name);
     };
+    // The colors after 3, 20 and 90 minutes, the whole training and the last 5 minutes
+    int trained = 0;
+    for (const int minutes : {3, 20, 90}) {
+        for (; trained < minutes * 60; trained++) {
+            trainer->advance(1);
+            live.update(trainer);
+        }
+        for (const int window : {0, 300}) {
+            show("map", window);
+            save(QStringLiteral("karte-%1min-%2").arg(minutes).arg(window ? "5min" : "alles"));
+        }
+    }
+    live.clear();
     trainSimulated(655);
     both("ohne-fruehere");
     addSimulated(1);
