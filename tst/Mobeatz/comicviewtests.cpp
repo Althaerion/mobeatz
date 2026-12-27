@@ -180,7 +180,7 @@ TEST_F(MobeatzComicViewTest, NothingReachesIntoTheFieldsBelow) {
 // Printed for the ticket. Without a GPU, so compare with the other views and not with the phone
 TEST_F(MobeatzComicViewTest, TakesItsTimeForAPicture) {
     ride(178);
-    for (const char *view : {"comic", "poster", "core"}) {
+    for (const char *view : {"comic", "poster", "core", "horizont"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
         settings.qsettings.sync();
         Page page("LiveFrame.qml", properties(), portrait);

@@ -26,7 +26,7 @@ class MobeatzViewOrderTest : public testing::Test {
     void startWithThreeViews() {
         settings.qsettings.clear();
         settings.qsettings.setValue(QStringLiteral("mobeatz/view_order"), QStringLiteral("landscape,poster,core"));
-        settings.qsettings.setValue(QStringLiteral("mobeatz/hidden_views"), QStringLiteral("orbit,mountains,ladder,map,cycling,comic"));
+        settings.qsettings.setValue(QStringLiteral("mobeatz/hidden_views"), QStringLiteral("orbit,mountains,ladder,map,cycling,comic,horizont"));
         settings.qsettings.sync();
     }
     QVariantMap properties() { return {{QStringLiteral("live"), QVariant::fromValue(&live)}}; }
@@ -162,7 +162,7 @@ TEST_F(MobeatzViewOrderTest, LeavesHiddenViewsOut) {
 
 TEST_F(MobeatzViewOrderTest, OneViewAlwaysStaysVisible) {
     settings.qsettings.setValue(QStringLiteral("mobeatz/hidden_views"),
-                                QStringLiteral("landscape,poster,orbit,mountains,ladder,map,cycling,comic"));
+                                QStringLiteral("landscape,poster,orbit,mountains,ladder,map,cycling,comic,horizont"));
     settings.qsettings.sync();
     {
         Page page("ViewsPage.qml", {}, landscape);
@@ -177,7 +177,7 @@ TEST_F(MobeatzViewOrderTest, OneViewAlwaysStaysVisible) {
     }
     // Damaged settings: everything hidden, unknown and doubled names
     settings.qsettings.setValue(QStringLiteral("mobeatz/hidden_views"),
-                                QStringLiteral("landscape,poster,core,orbit,mountains,ladder,map,cycling,comic"));
+                                QStringLiteral("landscape,poster,core,orbit,mountains,ladder,map,cycling,comic,horizont"));
     settings.qsettings.setValue(QStringLiteral("mobeatz/view_order"), QStringLiteral("gone,core,core,,poster"));
     settings.qsettings.sync();
     Page frame("LiveFrame.qml", properties(), landscape);

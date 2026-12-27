@@ -9,7 +9,7 @@
 
 namespace {
 
-const char *const views[] = {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling", "comic"};
+const char *const views[] = {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling", "comic", "horizont"};
 
 /** The chosen duration (Zielzeit) in the views and its card. */
 class MobeatzTargetTimeViewTest : public testing::Test {

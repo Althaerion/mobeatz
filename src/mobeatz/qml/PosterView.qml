@@ -2,7 +2,7 @@ import QtQuick 2.15
 import QtQuick.Shapes 1.15
 import "."
 
-// Plakat: a huge pulse on the color of its zone
+// Plakat: a huge pulse on the color of its zone. In the zones 4 and 5 flames rise behind the texts
 LiveView {
     id: view
     objectName: "posterView"
@@ -17,7 +17,18 @@ LiveView {
     property color paper: Style.zoneColor(papers, live ? live.zone : 0, heart ? heart.value : 0, live ? live.zoneLimits : [])
     Behavior on paper { enabled: view.animated; ColorAnimation { duration: 800 } }
 
+    // ---- The flames: low in zone 4, in zone 5 higher the farther the pulse is above its limit
+    readonly property int zone: beating ? live.zone : 0
+    readonly property bool burning: pulseEffect && zone > 3
+    readonly property real flameTop: {
+        if (zone < 5) return 0.2
+        var from = live.zoneLimits[4], to = live.zoneLimits[5]
+        return 0.465 + 0.275 * Math.max(0, Math.min(1, (heart.value - from) / Math.max(1, to - from)))
+    }
+    readonly property var flameColors: zone > 4 ? ["#ff6a2a", "#ff9a2e", "#ffc93f"] : ["#ff9433", "#ffb347"]
+
     topColor: paper
+    extraGround: burning ? flameColors[flameColors.length - 1] : paper // the front flames reach the bottom
     extraInk: ink
     extraFamily: Style.posterFont
 
@@ -39,6 +50,18 @@ LiveView {
         anchors.fill: parent
         color: view.paper
     }
+    PosterFlames {
+        anchors.fill: parent
+        visible: opacity > 0
+        opacity: view.burning ? 1 : 0
+        Behavior on opacity { enabled: view.animated; NumberAnimation { duration: 400 } }
+        colors: view.flameColors
+        top: view.flameTop
+        Behavior on top { enabled: view.animated; NumberAnimation { duration: 800 } }
+        swell: heartBeat.swell
+        still: view.reducedMotion
+        landscape: view.landscape
+    }
     Rectangle { // how much of the section is over
         objectName: "sectionProgress"
         visible: view.inPlan
@@ -52,15 +75,6 @@ LiveView {
         objectName: "heartBeat"
         heart: view.beating ? view.heart.value : 0
         active: !view.reducedMotion
-    }
-    PulseGlow { // around the digits
-        x: pulse.x + (view.landscape ? 0 : (pulse.width - pulse.contentWidth) / 2)
-        y: pulse.y
-        width: pulse.contentWidth; height: pulse.height
-        radius: 24
-        inside: 12
-        outer: "#ffb01f"
-        live: view.live; beat: heartBeat.beat; still: view.reducedMotion
     }
     // Drawn as an outline: letters of this size out of the glyph texture of Text have dents
     Shape {
