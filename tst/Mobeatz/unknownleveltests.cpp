@@ -30,7 +30,8 @@ class MobeatzUnknownLevelTest : public testing::Test {
         settings.qsettings.sync();
         settings.activate();
         trainer.evaluation.enable();
-        live.pulseControl()->connectTo(&resistance);
+        live.powerControl()->connectTo(&resistance);
+        live.pulseControl()->connectTo(&resistance, live.powerControl());
     }
     ~MobeatzUnknownLevelTest() override { DriverDateTime::setReplayTime(0); }
     // 8 km/h, 120 steps, 150 W, 120 bpm, in one of them level 12
@@ -44,6 +45,7 @@ class MobeatzUnknownLevelTest : public testing::Test {
             Access::update(trainer);
             resistance.update(&trainer, now);
             live.update(&trainer);
+            live.powerControl()->update(live, &trainer, now);
             live.pulseControl()->update(live, &trainer, now);
         }
     }

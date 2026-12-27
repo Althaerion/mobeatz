@@ -149,6 +149,10 @@ TEST_F(MobeatzPulseControlViewTest, SaysWhyItCannotBeSwitchedOnAndLetsTheNumbers
     EXPECT_EQ(129, control.target());
     shell.click("pulseIntervalLess");
     EXPECT_EQ(25, control.interval());
+    shell.click("pulseWindowMore");
+    EXPECT_EQ(6, control.window());
+    shell.click("pulseDelayMore");
+    EXPECT_EQ(40, control.delay());
 
     QVariant handled;
     QMetaObject::invokeMethod(shell.item.data(), "goBack", Q_RETURN_ARG(QVariant, handled));

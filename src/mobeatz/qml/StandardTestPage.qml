@@ -108,7 +108,7 @@ MobeatzPage {
                     onClicked: if (page.app.loadPlan(page.tests.planId(page.level))) page.closeRequested()
                 }
                 Note {
-                    text: "Auf der Seite „Vorgaben“ kannst du danach erlauben, dass die App die Stufe stellt. Sonst nennt sie dir im Training die Stufe zum Einstellen. Die Pulsregelung bleibt während des Tests aus."
+                    text: "Auf der Seite „Vorgaben“ kannst du danach erlauben, dass die App die Stufe stellt. Sonst nennt sie dir im Training die Stufe zum Einstellen. „Puls halten“ bleibt während des Tests aus."
                 }
             }
             TestResult {

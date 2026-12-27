@@ -277,10 +277,12 @@ TEST_F(MobeatzStandardTestRunTest, KnowsWhetherATrainingHasBegun) {
 TEST_F(MobeatzStandardTestRunTest, ThePulseControlStaysOffDuringTheTest) {
     settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
     PulseControl &pulse = *live.pulseControl();
-    pulse.connectTo(&control);
+    live.powerControl()->connectTo(&control);
+    pulse.connectTo(&control, live.powerControl());
     pulse.setMaximumLevel(20);
     const auto tick = [&] {
         train(1);
+        live.powerControl()->update(live, trainer, now);
         pulse.update(live, trainer, now);
     };
     load({{1, {section(60, PlanSection::Zone, 2)}}});
@@ -293,7 +295,7 @@ TEST_F(MobeatzStandardTestRunTest, ThePulseControlStaysOffDuringTheTest) {
     tick();
     EXPECT_EQ(PulseControl::Off, pulse.state());
     EXPECT_EQ(ResistanceControl::Nobody, control.owner());
-    EXPECT_EQ("Während des Standardtests bleibt die Pulsregelung aus.", pulse.refusal().toStdString());
+    EXPECT_EQ("Während des Standardtests bleibt „Puls halten“ aus.", pulse.refusal().toStdString());
     EXPECT_FALSE(pulse.start());
 
     plan.abort();

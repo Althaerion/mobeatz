@@ -47,7 +47,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         homeform *home = homeform::singleton();
         return home ? home->setTrainingProgram(rows, name) : nullptr;
     });
-    m_live.pulseControl()->connectTo(resistance());
+    m_live.pulseControl()->connectTo(resistance(), m_live.powerControl());
     connect(m_live.pulseControl(), &PulseControl::noted, this, [this](const PulseEvent &event) {
         if (m_manager->device())
             m_manager->device()->rawRecorder.pulseControl(event.toString().toUtf8());
@@ -75,8 +75,8 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_resume.update(device);
         m_gap.update(device);
         m_live.update(device, m_manager->heartRateDevice());
-        m_live.pulseControl()->update(m_live, device, now);
         m_live.powerControl()->update(m_live, device, now);
+        m_live.pulseControl()->update(m_live, device, now);
         m_resistanceBar.update(device);
         m_ftpTransfer.update(device, now);
         const Qt::ApplicationState state = qGuiApp->applicationState(); // inactive is still visible

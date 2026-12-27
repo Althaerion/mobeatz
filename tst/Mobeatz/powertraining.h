@@ -7,7 +7,7 @@
 /** A trainer whose power follows from level and cadence at once. */
 class PowerTrainer : public PulseTrainer {
   public:
-    explicit PowerTrainer(double level) : PulseTrainer(level) {}
+    explicit PowerTrainer(double level) : PulseTrainer(level) { sends = None; }
     double basis = 0.8, perLevel = 0.15; // W per rpm. 62 rpm at level 6 are 105 W, as in EllipticalSimulation
     double cadence = 60;
 

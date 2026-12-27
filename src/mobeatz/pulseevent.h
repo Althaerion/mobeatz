@@ -24,6 +24,9 @@ struct PulseEvent {
         Disconnected,
         Replaced,       ///< A plan sets the resistance now
         SwitchedOff,    ///< The function, in the settings
+        // Only to hold the power that the pulse needs, because the person pedals faster or slower
+        Relieved,
+        Loaded,
     };
 
     int second = 0; ///< Of the training, without pauses
@@ -32,10 +35,15 @@ struct PulseEvent {
     int heart = 0; ///< 0 without a pulse
     int target = 0;
     int maximumLevel = 0;
+    // Only when the level changed. 0 in the trainings of earlier versions, they always went one level
+    int before = 0;      ///< Level
+    int power = 0;       ///< W, before it
+    int neededPower = 0; ///< W, for this pulse
 
     /** What happened and why, for the person. */
     QString text() const;
-    /** For the database and the raw recording: "312 raised 8 118 130 10". No commas. */
+    /** For the database and the raw recording: "312 raised 8 118 130 10 7 141 150", the last three only if
+        there are any. No commas. */
     QString toString() const;
     static PulseEvent fromString(const QString &text);
 

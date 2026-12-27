@@ -219,7 +219,7 @@ TEST_F(MobeatzTrainingsPageTest, ListsFiltersAndShowsATraining) {
     EXPECT_EQ("Hügel", page.text("trainingTitle"));
     EXPECT_EQ("29:00", page.text("value-Dauer"));
     EXPECT_EQ("Auswertung: Automatik, ab 5:12 Watt halbiert", page.text("evaluationText"));
-    EXPECT_EQ("Pulsregelung:\n1:00 Eingeschaltet bei Stufe 6, Ziel 130 bpm, höchstens Stufe 8\n"
+    EXPECT_EQ("Puls halten:\n1:00 Eingeschaltet bei Stufe 6, Ziel 130 bpm, höchstens Stufe 8\n"
               "2:05 Stufe 6 auf 7: Puls 110 unter dem Ziel 130", page.text("pulseControlText"));
     const Training training = store->load(hard);
     EXPECT_EQ(QLocale(QLocale::German).toString(training.info.efficiency(), 'f', 2).toStdString(), page.text("value-Effizienz"));

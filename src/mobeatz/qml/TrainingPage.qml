@@ -168,7 +168,7 @@ Rectangle {
                         objectName: "pulseControlText"
                         width: parent.width
                         visible: (page.shown.pulseControl || []).length > 0
-                        text: "Pulsregelung:\n" + (page.shown.pulseControl || []).map(function (event) {
+                        text: "Puls halten:\n" + (page.shown.pulseControl || []).map(function (event) {
                             return Texts.duration(event.second) + " " + event.text
                         }).join("\n")
                     }

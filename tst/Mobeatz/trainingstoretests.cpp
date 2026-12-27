@@ -291,7 +291,8 @@ TEST_F(MobeatzTrainingStoreTest, KeepsWhatTheControlByThePulseDid) {
         LiveState live;
         PulseControl &control = *live.pulseControl();
         ResistanceControl resistance;
-        control.connectTo(&resistance);
+        live.powerControl()->connectTo(&resistance);
+        control.connectTo(&resistance, live.powerControl());
         QScopedPointer<StaticTrainer> trainer(new StaticTrainer(100, 120, 60, 6));
         qint64 now = 0;
         const auto at = [&](int seconds, bool online = true) {
@@ -300,6 +301,8 @@ TEST_F(MobeatzTrainingStoreTest, KeepsWhatTheControlByThePulseDid) {
             trainer->online = online;
             resistance.update(trainer.data(), now += 200);
             live.update(trainer.data());
+            trainer->setWatts(100);
+            live.powerControl()->update(live, trainer.data(), now);
             control.update(live, trainer.data(), now);
             store.track(live, QString());
         };
