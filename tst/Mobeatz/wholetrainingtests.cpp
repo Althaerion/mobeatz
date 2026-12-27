@@ -1,10 +1,7 @@
-#include "Tools/testsettings.h"
-#include "androidstatusbar.h"
 #include "bikeaccess.h"
 #include "bikesimulation.h"
 #include "bodydata.h"
 #include "driveraccess.h"
-#include "finditem.h"
 #include "icgpackets.h"
 #include "matrixpackets.h"
 #include "trainerdriver.h"
@@ -12,15 +9,16 @@
 
 #include <QDir>
 #include <QElapsedTimer>
-#include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTest>
 #include <cmath>
 #include <cstdlib>
-#include <functional>
 #include <iostream>
 
 namespace {
+
+using WholeApp::AppRun;
+const QString settingsName = QStringLiteral("MobeatzWholeTraining");
 
 /** The Matrix or an ICG bike without Bluetooth: once a second the packets that such a trainer sends. */
 class Trainer : public QObject {
@@ -94,79 +92,19 @@ class Trainer : public QObject {
     int m_seconds = 0, m_turns = 0, m_time = 0;
 };
 
-/** The app from its start to its end or crash. */
-struct AppRun {
-    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzWholeTraining")};
-    const bool prepared;
-    bluetooth manager;
-    FileSearcher fileSearcher;
-    TrainingStore trainings;
-    MobeatzApp app{&manager};
-    QQmlApplicationEngine engine;
-    QQuickWindow *window = nullptr;
-
-    AppRun(const QString &folder, const std::function<void(QSettings &)> &prepare)
-        : prepared(activate(prepare)), manager(false, QString(), true, true, 200, true, false, 4, 1.0, false),
-          trainings(folder + QStringLiteral("/Mobeatz"), folder) {}
-    bool activate(const std::function<void(QSettings &)> &prepare) {
-        if (prepare)
-            prepare(settings.qsettings);
-        settings.qsettings.sync();
-        settings.activate();
-        AndroidStatusBar::registerQmlType();
-        qml_register_types_org_cagnulein_qdomyoszwift();
-        // As in main(), else QZ cannot give a training to the thread that secures it
-        qRegisterMetaType<QList<SessionLine>>("QList<SessionLine>");
-        qRegisterMetaType<BLUETOOTH_TYPE>("BLUETOOTH_TYPE");
-        qRegisterMetaType<uint32_t>("uint32_t");
-        qRegisterMetaType<FIT_SPORT>("FIT_SPORT");
-        return true;
-    }
-    void start() {
-        app.devices()->problemOfPhone = [] { return QString(); };
-        ASSERT_NO_FATAL_FAILURE(WholeApp::load(engine, manager, app, fileSearcher, trainings, "Other"));
-        window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
-        ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
-        // QZ secures the training once a minute, that is too long for a test
-        int found = 0;
-        for (QTimer *timer : homeform::singleton()->findChildren<QTimer *>()) {
-            if (timer->interval() == 60000) {
-                timer->setInterval(3000);
-                found++;
-            }
-        }
-        ASSERT_EQ(1, found);
-    }
-    QQuickItem *item(const char *name) const { return findItem(window->contentItem(), QLatin1String(name)); }
-    QString text(const char *name) const { return item(name) ? item(name)->property("text").toString() : QString(); }
-    bool shows(const char *name) const { return item(name) && item(name)->isVisible(); }
-    void press(const char *name) {
-        ASSERT_TRUE(QTest::qWaitFor([&] { return item(name) != nullptr; }, 5000)) << name;
-        QMetaObject::invokeMethod(item(name), "clicked");
-    }
-    double value(const char *metric) { return app.live()->metric(QLatin1String(metric))->value(); }
-    bool lasts(int seconds, int longest = 60000) {
-        return QTest::qWaitFor([&] { return app.live()->seconds() >= seconds; }, longest);
-    }
-    void picture(const char *name) {
-        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
-            window->grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS"))
-                                          .filePath(QLatin1String(name) + qEnvironmentVariable("MOBEATZ_WHOLE") + QStringLiteral(".png")));
-    }
-    /** What "Mehr" and the bar beside the view offer. */
-    void expectBeta(bool on, bool bike) {
-        press("moreButton");
-        ASSERT_TRUE(QTest::qWaitFor([&] { return shows("moreMenu"); }, 3000));
-        EXPECT_EQ(on, shows("musicBeatButton"));
-        EXPECT_EQ(bike, shows("ftpEntryButton"));
-        QMetaObject::invokeMethod(item("moreMenu"), "closeRequested");
-        QStringList modes;
-        for (const QVariant &mode : app.resistanceBar()->modes())
-            modes << mode.toMap()[QStringLiteral("name")].toString();
-        EXPECT_EQ(on ? "Hand,Watt,Puls" : "Hand", modes.join(',').toStdString());
-        EXPECT_EQ(!bike, shows("resistanceBar"));
-    }
-};
+/** What "Mehr" and the bar beside the view offer. */
+void expectBeta(AppRun &run, bool on, bool bike) {
+    run.press("moreButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return run.shows("moreMenu"); }, 3000));
+    EXPECT_EQ(on, run.shows("musicBeatButton"));
+    EXPECT_EQ(bike, run.shows("ftpEntryButton"));
+    QMetaObject::invokeMethod(run.item("moreMenu"), "closeRequested");
+    QStringList modes;
+    for (const QVariant &mode : run.app.resistanceBar()->modes())
+        modes << mode.toMap()[QStringLiteral("name")].toString();
+    EXPECT_EQ(on ? "Hand,Watt,Puls" : "Hand", modes.join(',').toStdString());
+    EXPECT_EQ(!bike, run.shows("resistanceBar"));
+}
 
 struct Way {
     const char *name;
@@ -189,7 +127,7 @@ void MobeatzWholeTrainingTest::trainUntilTheCrash(const QString &folder) {
         trainer.level = 30;
         trainer.cadence = 85;
     }
-    AppRun run(folder, [&](QSettings &settings) {
+    AppRun run(settingsName, folder, [&](QSettings &settings) {
         settings.clear();
         settings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
         settings.setValue(QZSettings::virtual_device_enabled, false);
@@ -205,6 +143,7 @@ void MobeatzWholeTrainingTest::trainUntilTheCrash(const QString &folder) {
     else
         TrainerDriver::choose(trainer.info().address(), trainer.info().name(), TrainerDriver::crossTrainer);
     ASSERT_NO_FATAL_FAILURE(run.start());
+    ASSERT_NO_FATAL_FAILURE(run.secureEveryThreeSeconds());
     ASSERT_NO_FATAL_FAILURE(trainer.connectTo(run.manager));
     ASSERT_TRUE(QTest::qWaitFor([&] { return run.app.live()->connected(); }, 5000));
     if (run.manager.device()->isPaused())
@@ -216,8 +155,8 @@ void MobeatzWholeTrainingTest::trainUntilTheCrash(const QString &folder) {
     EXPECT_NEAR(trainer.watt(), run.value("power"), 1);
     EXPECT_NEAR(trainer.heart, run.value("heart"), 1);
     EXPECT_EQ(bike, run.shows("cyclingView"));
-    ASSERT_NO_FATAL_FAILURE(run.expectBeta(beta, bike));
-    run.picture("training-");
+    ASSERT_NO_FATAL_FAILURE(expectBeta(run, beta, bike));
+    run.picture(QStringLiteral("training-") + QLatin1String(GetParam().name));
 
     ResistanceControl *control = run.app.resistance();
     if (bike) {
@@ -269,15 +208,16 @@ void MobeatzWholeTrainingTest::goOnAndEnd(const QString &folder) {
         trainer.level = 36;
         trainer.cadence = 85;
     }
-    AppRun run(folder, {});
+    AppRun run(settingsName, folder);
     ASSERT_NO_FATAL_FAILURE(run.start());
+    ASSERT_NO_FATAL_FAILURE(run.secureEveryThreeSeconds());
     ASSERT_TRUE(QTest::qWaitFor([&] { return run.app.resume()->asking() && run.item("questionText"); }, 5000));
     ASSERT_EQ(1, run.trainings.all().size()) << "safe before the answer";
     const TrainingInfo before = run.trainings.all().at(0);
     const Training first = run.trainings.load(before.id);
     EXPECT_GT(before.seconds, 15);
     QTest::qWait(500);
-    run.picture("fortsetzen-");
+    run.picture(QStringLiteral("fortsetzen-") + QLatin1String(GetParam().name));
     run.press("answer1");
     ASSERT_NO_FATAL_FAILURE(trainer.connectTo(run.manager));
     ASSERT_TRUE(QTest::qWaitFor([&] { return run.trainings.resuming(); }, 5000));
@@ -290,14 +230,14 @@ void MobeatzWholeTrainingTest::goOnAndEnd(const QString &folder) {
     EXPECT_EQ(PowerControl::Off, run.app.live()->powerControl()->state());
     ASSERT_TRUE(run.lasts(before.seconds + 7));
     EXPECT_NEAR(trainer.watt(), run.value("power"), 1);
-    ASSERT_NO_FATAL_FAILURE(run.expectBeta(beta, bike));
+    ASSERT_NO_FATAL_FAILURE(expectBeta(run, beta, bike));
 
     run.press("pauseButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return run.app.live()->paused(); }, 5000));
     run.press("stopButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return run.item("summaryPage") != nullptr; }, 5000));
     QTest::qWait(500);
-    run.picture("zusammenfassung-");
+    run.picture(QStringLiteral("zusammenfassung-") + QLatin1String(GetParam().name));
     ASSERT_EQ(1, run.trainings.all().size());
     EXPECT_TRUE(run.trainings.recoverable().isEmpty());
     const Training whole = run.trainings.load(before.id);
@@ -332,8 +272,7 @@ TEST_P(MobeatzWholeTrainingTest, WithAGapAndACrashIsOneTraining) {
         QTemporaryDir folder;
         const QString test = QStringLiteral("*MobeatzWholeTrainingTest.WithAGapAndACrashIsOneTraining/") + QLatin1String(GetParam().name);
         for (const char *part : {"1", "2"})
-            ASSERT_NO_FATAL_FAILURE(WholeApp::runAlone(test, {{QStringLiteral("MOBEATZ_WHOLE"), QLatin1String(GetParam().name)},
-                                                              {QStringLiteral("MOBEATZ_WHOLE_PART"), QLatin1String(part)},
+            ASSERT_NO_FATAL_FAILURE(WholeApp::runAlone(test, {{QStringLiteral("MOBEATZ_WHOLE_PART"), QLatin1String(part)},
                                                               {QStringLiteral("MOBEATZ_WHOLE_FOLDER"), folder.path()}}, 120000));
         return;
     }
