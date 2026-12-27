@@ -87,8 +87,9 @@ class PlanState : public QObject {
     // From LiveState
     void update(const LiveState &live);
     void trainingStarted();
-    /** The last seconds became a pause. A plan that has ended meanwhile does not come back. */
-    void goBack(int seconds);
+    /** The last seconds became a pause, the training is at this second again. A plan that has ended meanwhile comes back
+        without the permission. */
+    void goBack(int seconds, int second);
 
     /** What resume() needs. Empty without a plan in this training. */
     QJsonObject toJson() const;
@@ -103,6 +104,10 @@ class PlanState : public QObject {
 
   private:
     void over();
+    /** Loads it with this second of the training behind it, see m_ahead. False if it was over by then. */
+    bool goOn(const TrainingPlan &plan, int second, int ahead);
+    /** Section and remaining time from the program. */
+    void readPlace();
     /** Seconds of the plan that are over. */
     int elapsed() const;
     /** True if a section has another level now. */
