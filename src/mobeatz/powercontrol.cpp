@@ -33,7 +33,7 @@ constexpr qint64 spurtFrom = 10000, spurtTo = 4000; // ms
 
 // A person never pedals quite evenly: back up after down, or down after up, only when it was wrong for longer
 constexpr qint64 turnTime = 20000; // ms
-// Back when it is only a little: longer than a person drifts, or it would follow each drift between two levels
+// Back when it is only a little: with 20 seconds it often changed between two levels in the simulation
 constexpr qint64 calmTurnTime = 40000; // ms
 
 constexpr qint64 storeTime = 60000; // ms, what the model has learned is stored that often

@@ -182,7 +182,7 @@ TEST_F(MobeatzPowerRegulationTest, FollowsWhileTheCadenceStillRises) {
     EXPECT_LE(levels.last(), 9) << "20 seconds, with one level every 10 it would be 12";
 }
 
-// 1.5 is a person who drifts by 5 % for 20 seconds now and then: that is what the window reacts to
+// 1.5 is a person who is 3 rpm off for 5 to 8 seconds now and then
 TEST_F(MobeatzPowerRegulationTest, HardlyChangesTheLevelWithAnEvenCadence) {
     for (const bool known : {false, true}) {
         for (const double uneven : {1.0, 1.5}) {
