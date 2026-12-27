@@ -26,6 +26,7 @@
 #include "templateinfosenderbuilder.h"
 #include "workoutmodel.h"
 #include "mobeatz/livehistory.h"
+#include "mobeatz/pulsesource.h"
 #include "mobeatz/resistancecontrol.h"
 #include "mobeatz/traininghandover.h"
 #include "zwiftworkout.h"
@@ -7160,6 +7161,19 @@ void homeform::endTrainingBeforeSwitch() {
         fit_save_clicked();
 }
 
+void homeform::pauseSince(int clock) {
+    while (!Session.isEmpty() && Session.constLast().elapsedTime > uint32_t(clock))
+        Session.removeLast();
+    currentUpdateJitter = 0;
+    if (!paused && !stopped)
+        Start_inner(false);
+}
+
+void homeform::continueAfterGap() {
+    if (paused && !stopped)
+        Start_inner(false);
+}
+
 void homeform::bluetoothDeviceConnected(bluetoothdevice *b) {
     // Mobeatz: a new trainer takes over whether the training runs. Else its clock ran in a pause, or after a stop
     // without a line being noted
@@ -10640,7 +10654,9 @@ void homeform::update() {
                             bluetoothManager->device()->CoreBodyTemperature.value(), bluetoothManager->device()->SkinTemperature.value(), bluetoothManager->device()->HeatStrainIndex.value(),
                             0.0, QList<double>());
                         // Mobeatz: nobody has measured what happened in a longer stop of the app
-                        if (missedSeconds > LiveHistory::maximumDelay || !bluetoothManager->device()->connected())
+                        if (TrainingHandover::valuesMissing(*bluetoothManager->device()))
+                            gapFill.setMissing(currentPulse(*bluetoothManager->device()));
+                        else if (missedSeconds > LiveHistory::maximumDelay)
                             gapFill.setMissing();
 
                         Session.append(gapFill);
@@ -10681,8 +10697,8 @@ void homeform::update() {
                 bluetoothManager->device()->currentHRV().value(),
                 bluetoothManager->device()->getRRIntervalsAndClear());
 
-            if (!bluetoothManager->device()->connected()) // Mobeatz: the metrics keep their last values
-                s.setMissing();
+            if (TrainingHandover::valuesMissing(*bluetoothManager->device())) // Mobeatz: only the pulse may be new
+                s.setMissing(currentPulse(*bluetoothManager->device()));
 
             Session.append(s);
 

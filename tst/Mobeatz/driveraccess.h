@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_DRIVERACCESS_H
 #define MOBEATZ_DRIVERACCESS_H
 
+#include "devices/ftmsbike/ftmsbike.h"
 #include "devices/ypooelliptical/ypooelliptical.h"
 
 // The driver with its writes recorded instead of sent.
@@ -37,6 +38,15 @@ class TreadmillHeartRateTestAccess {
     // An indication of the Fitness Machine Control Point.
     static void answer(ypooelliptical &device, const char *bytes) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2AD9), QByteArray::fromHex(bytes));
+    }
+    static void feedStatus(ftmsbike &device, const QByteArray &packet) {
+        device.processCharacteristic(QBluetoothUuid((quint16)0x2ADA), packet);
+    }
+    static void feedStatus(ypooelliptical &device, const QByteArray &packet) {
+        device.processCharacteristic(QBluetoothUuid((quint16)0x2ADA), packet);
+    }
+    static void feed(ftmsbike &device, const QByteArray &packet) {
+        device.processCharacteristic(QBluetoothUuid((quint16)0x2AD2), packet);
     }
     static void loseConnection(ypooelliptical &device) {
         device.controllerStateChanged(QLowEnergyController::UnconnectedState);

@@ -294,6 +294,87 @@ TEST_F(MobeatzSelectionTest, ATrainingGoesOnWithTheOtherDriver) {
     EXPECT_EQ(600, secondsOf(manager->device()));
 }
 
+TEST_F(MobeatzSelectionTest, AGapInTheTrainingIsTriedWithoutEndAndOffersAnotherTrainer) {
+    find({mine, belt});
+    selection->chooseTrainer(mineAddress);
+    selection->chooseBelt(belt.address().toString());
+    connected(mine);
+    manager->device()->offsetElapsedTime(600);
+    selection->setTraining(true);
+    QPointer<bluetoothdevice> strap = manager->heartRateDevice();
+    ASSERT_TRUE(strap);
+    for (int i = 0; i < 29; i++)
+        second();
+    EXPECT_FALSE(selection->lostLong());
+    second();
+    EXPECT_TRUE(selection->lostLong());
+
+    // A connection that hangs is made anew, again and again
+    for (int again = 0; again < 3; again++) {
+        QPointer<bluetoothdevice> before = manager->device();
+        for (int i = 0; i < 65; i++)
+            second();
+        EXPECT_TRUE(before.isNull());
+        ASSERT_TRUE(manager->device());
+        EXPECT_EQ(mineAddress, connectedAddress());
+        EXPECT_EQ(600, secondsOf(manager->device()));
+        EXPECT_TRUE(selection->lostLong());
+    }
+
+    // Nothing of it touches the belt, and its pulse reaches the driver of now
+    EXPECT_EQ(strap.data(), manager->heartRateDevice());
+    emit static_cast<heartratebelt *>(strap.data())->heartRate(133);
+    EXPECT_EQ(133, manager->device()->currentHeart().value());
+
+    // Another trainer goes on with the training, and has its own time to answer
+    find({unclear});
+    selection->chooseTrainer(unclear.address().toString());
+    ASSERT_TRUE(manager->device());
+    EXPECT_EQ(QStringLiteral("horizontreadmill"), driverOf(manager->device()));
+    EXPECT_EQ(unclear.address().toString(), connectedAddress());
+    EXPECT_EQ(600, secondsOf(manager->device()));
+    EXPECT_EQ(strap.data(), manager->heartRateDevice());
+    second();
+    EXPECT_FALSE(selection->lostLong());
+    connected(unclear);
+    EXPECT_FALSE(selection->lostLong());
+}
+
+TEST_F(MobeatzSelectionTest, WithoutBluetoothNothingIsMadeAnew) {
+    find({mine});
+    selection->chooseTrainer(mineAddress);
+    connected(mine);
+    selection->setTraining(true);
+    selection->problemOfPhone = [] { return QStringLiteral("bluetooth"); };
+    bluetoothdevice *before = manager->device();
+    for (int i = 0; i < 130; i++)
+        second();
+    EXPECT_EQ(before, manager->device());
+    EXPECT_TRUE(selection->lostLong());
+}
+
+TEST_F(MobeatzSelectionTest, ATrainingWaitsForTheNextTrainerAfterDisconnecting) {
+    find({mine, unclear});
+    selection->chooseTrainer(mineAddress);
+    connected(mine);
+    manager->device()->offsetElapsedTime(600);
+    selection->setTraining(true);
+    selection->releaseTrainer();
+    EXPECT_FALSE(manager->device());
+    EXPECT_FALSE(selection->lostLong());
+    selection->chooseTrainer(unclear.address().toString());
+    ASSERT_TRUE(manager->device());
+    EXPECT_EQ(600, secondsOf(manager->device()));
+
+    // Not beyond its end
+    selection->releaseTrainer();
+    selection->setTraining(false);
+    find({mine});
+    selection->chooseTrainer(mineAddress);
+    ASSERT_TRUE(manager->device());
+    EXPECT_EQ(0, secondsOf(manager->device()));
+}
+
 TEST_F(MobeatzSelectionTest, APausedTrainingStaysPausedWithTheOtherDriver) {
     find({unclear});
     selection->chooseTrainer(unclear.address().toString());

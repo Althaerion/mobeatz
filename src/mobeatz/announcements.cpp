@@ -187,7 +187,7 @@ void Announcements::update() {
     const PlanState &plan = *m_live.plan();
     if (plan.finished() != m_finished) {
         m_finished = plan.finished();
-        if (m_finished && running)
+        if (m_finished && !m_live.paused()) // also in a gap of the connection
             sayNext(doneName, doneName);
         return;
     }
@@ -206,7 +206,7 @@ void Announcements::update() {
         m_half = 0;
 
     if (entered) {
-        // Older after a gap in the connection, the program runs on in it
+        // Older after the app has slept, the program catches up then
         const Announcement now = Announcement::of(section, section.seconds - remaining <= entering);
         const bool sayLast = last && m_index > 0 && wanted(lastName);
         if (wanted(changeName))

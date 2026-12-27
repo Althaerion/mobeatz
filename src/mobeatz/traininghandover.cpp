@@ -3,7 +3,7 @@
 #include <QTime>
 #include <QVariant>
 
-static const char handedOverProperty[] = "mobeatzHandedOver"; // metric::updateSequence() of the speed then
+static const char handedOverProperty[] = "mobeatzHandedOver"; // received() then
 
 // Only grow, the drivers add to them
 const QVector<metric bluetoothdevice::*> &TrainingHandover::totals() {
@@ -29,7 +29,8 @@ const QVector<metric bluetoothdevice::*> &TrainingHandover::readings() {
 }
 
 TrainingHandover::TrainingHandover(const bluetoothdevice &from)
-    : m_modes(from.evaluation.changes()), m_lastUpdate(from._lastTimeUpdate), m_begun(!from._firstUpdate),
+    : m_modes(from.evaluation.changes()), m_lastUpdate(from._lastTimeUpdate),
+      m_withoutConnection(from.secondsWithoutConnection), m_begun(!from._firstUpdate),
       m_paused(from.paused) {
     for (metric bluetoothdevice::*total : totals())
         m_totals.append(from.*total);
@@ -57,13 +58,19 @@ void TrainingHandover::giveTo(bluetoothdevice &to) const {
     for (int i = 0; i < bluetoothdevice::maxhrzone; i++)
         to.hrZonesSeconds[i] = m_heartZones[i];
     to._lastTimeUpdate = m_lastUpdate; // the time between the two drivers counts
+    to.secondsWithoutConnection = m_withoutConnection;
     to._firstUpdate = !m_begun;
     to.evaluation.carryOn(m_modes, QTime(0, 0).secsTo(to.elapsedTime()));
     to.setPaused(to.isPaused() || m_paused);
-    to.setProperty(handedOverProperty, to.Speed.updateSequence());
+    to.setProperty(handedOverProperty, received(to));
+}
+
+// Grows with every packet of the trainer. Not the power: drivers of trainers without one calculate it all the time
+quint64 TrainingHandover::received(bluetoothdevice &device) {
+    return device.Speed.updateSequence() + device.Cadence.updateSequence();
 }
 
 bool TrainingHandover::waitsForValues(bluetoothdevice &device) {
     const QVariant sequence = device.property(handedOverProperty);
-    return sequence.isValid() && sequence.toULongLong() == device.Speed.updateSequence();
+    return sequence.isValid() && sequence.toULongLong() == received(device);
 }

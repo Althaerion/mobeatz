@@ -86,6 +86,8 @@ class PlanState : public QObject {
     // From LiveState
     void update(const LiveState &live);
     void trainingStarted();
+    /** The last seconds became a pause. A plan that has ended meanwhile does not come back. */
+    void goBack(int seconds);
 
   signals:
     void loaded();

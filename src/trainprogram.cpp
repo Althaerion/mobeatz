@@ -2,6 +2,7 @@
 #include "zwiftworkout.h"
 #include "workoutimport.h"
 #include "homeform.h"
+#include "mobeatz/traininghandover.h"
 #include <QFile>
 #include <QMutexLocker>
 #include <QtXml/QtXml>
@@ -706,6 +707,7 @@ void trainprogram::scheduler() {
 
     if (rows.count() == 0 || started == false || enabled == false || bluetoothManager->device() == nullptr ||
         (bluetoothManager->device()->currentSpeed().value() <= 0 &&
+         !TrainingHandover::valuesMissing(*bluetoothManager->device()) && // Mobeatz: a lost connection is no stop
          !settings.value(QZSettings::continuous_moving, QZSettings::default_continuous_moving).toBool()) ||
         bluetoothManager->device()->isPaused()) {
         
@@ -1702,6 +1704,15 @@ void trainprogram::applyCurrentStepSettings() {
         p.setAltitude(rows.at(currentStep).altitude);
         emit changeGeoPosition(p, rows.at(currentStep).azimuth, avgAzimuthNext300Meters());
     }
+}
+
+void trainprogram::goBack(int seconds) {
+    ticks = qMax(1, ticks - seconds);
+    uint32_t end = calculateTimeForRow(0); // of the row, in ticks
+    uint16_t step = 0;
+    while (step < currentStep && end < uint32_t(ticks))
+        end += calculateTimeForRow(++step);
+    currentStep = step;
 }
 
 void trainprogram::goToPreviousRow() {

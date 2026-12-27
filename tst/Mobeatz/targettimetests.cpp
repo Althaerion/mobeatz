@@ -189,15 +189,19 @@ TEST_F(MobeatzTargetTimeTest, ALongerOneHasMarksOfItsOwn) {
     EXPECT_EQ(QStringList(), marks);
 }
 
-// The driver counts on while the connection is lost, the app sees it afterwards
-TEST_F(MobeatzTargetTimeTest, AfterAGapOnlyWhatIsStillTrueIsTold) {
+TEST_F(MobeatzTargetTimeTest, GoesOnInAGapOfTheConnection) {
+    target.choose(20);
+    train(590);
+    trainer->online = false;
+    train(100);
+    EXPECT_EQ(690, target.elapsed());
+    EXPECT_EQ(QStringList{"half 600"}, marks);
+}
+
+// The phone has slept, the app sees the time afterwards
+TEST_F(MobeatzTargetTimeTest, AfterAStopOfTheAppOnlyWhatIsStillTrueIsTold) {
     const auto gap = [&](int seconds) {
-        trainer->online = false;
-        for (int i = 0; i < seconds; i++) {
-            trainer->setSeconds(++clock);
-            live.update(trainer.get());
-        }
-        trainer->online = true;
+        trainer->setSeconds(clock += seconds);
         live.update(trainer.get());
     };
     target.choose(20);

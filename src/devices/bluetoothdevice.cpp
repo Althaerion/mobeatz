@@ -57,10 +57,21 @@ void bluetoothdevice::changeInclination(double grade, double percentage) {}
 
 void bluetoothdevice::offsetElapsedTime(int offset) { elapsed += offset; }
 
+void bluetoothdevice::readMachineStatus(const QBluetoothUuid &uuid, const QByteArray &value) {
+    if (uuid != QBluetoothUuid(quint16(0x2ADA)) || value.isEmpty())
+        return;
+    if (value.at(0) == 0x02) // stopped or paused by the person, both can go on
+        emit pausedAtTrainer(true);
+    else if (value.at(0) == 0x04) // started or resumed
+        emit pausedAtTrainer(false);
+}
+
 void bluetoothdevice::countTimeWithoutConnection() {
     const QDateTime current = QDateTime::currentDateTime();
-    if (!_firstUpdate && !paused)
+    if (!_firstUpdate && !paused) {
         elapsed += _lastTimeUpdate.msecsTo(current) / 1000.0;
+        secondsWithoutConnection += _lastTimeUpdate.msecsTo(current) / 1000.0;
+    }
     _lastTimeUpdate = current;
 }
 
@@ -122,13 +133,15 @@ metric bluetoothdevice::calories() {
     bool activeOnly = settings.value(QZSettings::calories_active_only, QZSettings::default_calories_active_only).toBool();
     bool fromHR = settings.value(QZSettings::calories_from_hr, QZSettings::default_calories_from_hr).toBool();
     
+    const double seconds = elapsed.value() - secondsWithoutConnection; // Mobeatz
     if (fromHR && Heart.value() > 0) {
         // Calculate calories based on heart rate
-        double totalHRKCal = metric::calculateKCalfromHR(Heart.average(), elapsed.value());
-        hrKCal.setValue(totalHRKCal);
+        double totalHRKCal = metric::calculateKCalfromHR(Heart.average(), seconds);
+        if (connected()) // Mobeatz: the mean of the pulse goes on without a trainer
+            hrKCal.setValue(totalHRKCal);
         
         if (activeOnly) {
-            activeKCal.setValue(metric::calculateActiveKCal(hrKCal.value(), elapsed.value()));
+            activeKCal.setValue(metric::calculateActiveKCal(hrKCal.value(), seconds));
             return activeKCal;
         } else {
             return hrKCal;
@@ -136,7 +149,7 @@ metric bluetoothdevice::calories() {
     } else {
         // Power-based calculation (current behavior)
         if (activeOnly) {
-            activeKCal.setValue(metric::calculateActiveKCal(KCal.value(), elapsed.value()));
+            activeKCal.setValue(metric::calculateActiveKCal(KCal.value(), seconds));
             return activeKCal;
         } else {
             return KCal; 
@@ -477,6 +490,7 @@ void bluetoothdevice::update_ios_live_activity() {
 void bluetoothdevice::clearStats() {
 
     elapsed.clear(true);
+    secondsWithoutConnection = 0;
     moving.clear(true);
     Speed.clear(false);
     KCal.clear(true);

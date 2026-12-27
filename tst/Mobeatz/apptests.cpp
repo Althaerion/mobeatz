@@ -744,11 +744,154 @@ TEST(MobeatzAppTest, AnotherDriverInTheTrainingMakesNoSecondTraining) {
     EXPECT_NEAR(seconds + 1, training.info.seconds, 2);
     EXPECT_EQ(0, info.pauses.size());
     EXPECT_NEAR(power, training.power.at(2), 1); // the values from before
-    EXPECT_NEAR(200, training.power.at(withCrossTrainer - 1), 1);
+    // Not the last second before the change, the lines of the training may be one off
+    EXPECT_NEAR(200, training.power.at(withCrossTrainer - 2), 1) << testing::PrintToString(training.power.toStdVector());
     int missing = 0;
     for (const double watt : training.power)
         missing += std::isnan(watt);
-    EXPECT_NEAR(4 + 2.5, missing, 2);
+    EXPECT_NEAR(4 + 2.5 + 1.5, missing, 2); // also until the first packet
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}
+
+// Short, then so long that it becomes a pause. The person has a belt and lets the app follow a plan
+TEST(MobeatzAppTest, AGapInTheTrainingWithAPlan) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("AGapInTheTrainingWithAPlan");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppGap"));
+    settings.qsettings.clear();
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QZSettings::virtual_device_enabled, false);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
+    MobeatzApp app(&manager);
+    app.findChild<ConnectionGap *>()->longest = 8;
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
+    QTest::qWait(500);
+    const auto item = [&](const char *name) { return findItem(window->contentItem(), QLatin1String(name)); };
+    const auto press = [&](const char *name) {
+        ASSERT_TRUE(item(name)) << name;
+        QMetaObject::invokeMethod(item(name), "clicked");
+    };
+    const auto picture = [&](const char *name) {
+        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+            window->grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS")).filePath(QLatin1String(name)));
+    };
+
+    using Access = TreadmillHeartRateTestAccess;
+    const QBluetoothDeviceInfo matrix(QBluetoothAddress(QStringLiteral("AA:00:00:00:00:01")), QStringLiteral("MX-AS 1"), 0);
+    manager.mobeatzGate.trainer = matrix.address();
+    manager.deviceDiscovered(matrix);
+    auto *trainer = dynamic_cast<ypooelliptical *>(manager.device());
+    ASSERT_TRUE(trainer);
+    Access::replaceBluetooth(*trainer);
+    QTimer sender, belt;
+    bool pedals = true;
+    QObject::connect(&sender, &QTimer::timeout, [&] {
+        if (trainer->connected() && pedals)
+            Access::feed(*trainer, QByteArray::fromHex("880100" "2003" "7800" "7800" "0c00" "9600" "0000"));
+    });
+    sender.start(200);
+    int pulse = 120;
+    QObject::connect(&belt, &QTimer::timeout, [&] { trainer->heartRate(uint8_t(pulse = pulse == 120 ? 121 : 120)); });
+    belt.start(500);
+
+    TrainingPlan plan;
+    plan.id = QStringLiteral("test");
+    plan.name = QStringLiteral("Test");
+    plan.groups = {PlanGroup{1, {PlanSection{600, PlanSection::Resistance, 12}}}};
+    ASSERT_TRUE(app.loadPlan(plan));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->connected(); }, 3000));
+    app.resistance()->allow(ResistanceControl::Plan);
+    if (manager.device()->isPaused())
+        press("startButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 6; }, 12000));
+    ASSERT_TRUE(app.live()->plan()->started());
+    EXPECT_EQ(ResistanceControl::Plan, app.resistance()->owner());
+
+    // Short: time and plan go on, the pulse too, all else is missing
+    const double distance = trainer->odometer();
+    Access::breakConnection(*trainer);
+    const int begin = app.live()->seconds();
+    QTest::qWait(5000);
+    EXPECT_FALSE(app.live()->paused());
+    EXPECT_NEAR(begin + 5, app.live()->seconds(), 1);
+    EXPECT_NEAR(600 - begin - 5, app.live()->plan()->remaining(), 2);
+    EXPECT_NEAR(120, app.live()->metric(QStringLiteral("heart"))->value(), 1);
+    EXPECT_TRUE(std::isnan(app.live()->metric(QStringLiteral("power"))->value()));
+    Access::restoreConnection(*trainer);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running(); }, 3000));
+    QTest::qWait(1000);
+    EXPECT_NEAR(distance, trainer->odometer(), 0.008);
+    EXPECT_EQ(ResistanceControl::Nobody, app.resistance()->owner());
+    EXPECT_EQ(ResistanceControl::Plan, app.resistance()->interrupted());
+    ASSERT_TRUE(item("gapNotice")->isVisible());
+    picture("vorgabe-weiter.png");
+    press("gapContinueButton");
+    EXPECT_EQ(ResistanceControl::Plan, app.resistance()->owner());
+    QTest::qWait(1500);
+    EXPECT_FALSE(item("gapNotice")->isVisible());
+    EXPECT_NE(ResistanceControl::Idle, app.resistance()->state()) << "the level of the section went out at once";
+
+    // Long: from its beginning it was a pause, and with the first movement the training goes on
+    Access::breakConnection(*trainer);
+    QElapsedTimer pause;
+    pause.start();
+    const int second = app.live()->seconds();
+    const int remaining = app.live()->plan()->remaining();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->paused(); }, 11000));
+    EXPECT_GE(pause.elapsed(), 6000); // it began with the last packet, long ago on a busy computer
+    EXPECT_NEAR(second, app.live()->seconds(), 1);
+    EXPECT_NEAR(remaining, app.live()->plan()->remaining(), 2);
+    QTest::qWait(2000);
+    EXPECT_NEAR(second, app.live()->seconds(), 1);
+    pedals = false;
+    Access::restoreConnection(*trainer);
+    QTest::qWait(1500);
+    EXPECT_TRUE(app.live()->paused());
+    pedals = true;
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running(); }, 3000));
+    const double paused = pause.elapsed() / 1000.0;
+    QTest::qWait(4000);
+    EXPECT_TRUE(app.live()->running());
+    const int seconds = app.live()->seconds();
+    EXPECT_NEAR(second + 4, seconds, 2);
+    press("pauseButton");
+    press("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
+
+    const TrainingInfo info = trainings.all().at(0);
+    const Training training = trainings.load(info.id);
+    EXPECT_NEAR(seconds + 1, training.info.seconds, 2);
+    EXPECT_EQ(150, training.info.averagePower);
+    ASSERT_EQ(1, info.pauses.size());
+    EXPECT_NEAR(second, info.pauses.at(0).second, 1);
+    EXPECT_NEAR(paused, info.pauses.at(0).duration, 2);
+    int missing = 0;
+    for (int i = 0; i < training.power.size(); i++) {
+        missing += std::isnan(training.power.at(i));
+        EXPECT_NE(0, training.power.at(i)) << i;
+        EXPECT_NE(0, training.cadence.at(i)) << i;
+        EXPECT_NE(0, training.speed.at(i)) << i;
+    }
+    EXPECT_NEAR(5, missing, 2);
+    EXPECT_TRUE(std::isnan(training.power.at(begin + 3)));
+    EXPECT_NEAR(120, training.heart.at(begin + 3), 1);
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);

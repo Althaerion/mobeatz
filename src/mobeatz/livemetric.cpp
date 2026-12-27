@@ -2,6 +2,8 @@
 
 #include "devices/elliptical.h"
 #include "livestate.h"
+#include "pulsesource.h"
+#include "traininghandover.h"
 
 #include <QDateTime>
 #include <QLocale>
@@ -15,7 +17,7 @@ constexpr int duration = LiveMetricDefinition::duration;
 
 /** A value that is only true while the trainer sends. */
 double now(bluetoothdevice &device, metric value) {
-    return device.connected() && value.updateSequence() > 0 ? value.value() : qQNaN();
+    return !TrainingHandover::valuesMissing(device) && value.updateSequence() > 0 ? value.value() : qQNaN();
 }
 
 /** A sum or a mean, stays true when the connection breaks. */
@@ -24,14 +26,6 @@ double total(metric value) { return value.updateSequence() > 0 ? value.value() :
 double positive(double value) { return value > 0 ? value : qQNaN(); }
 
 double seconds(const QTime &time) { return QTime(0, 0).msecsTo(time) / 1000; }
-
-double heart(bluetoothdevice &device) {
-    // Not tied to the connection of the trainer, the pulse may come from a belt. Belt, trainer and ANT+ report
-    // every second, a silent source is noticed by the time.
-    metric value = device.currentHeart();
-    const bool recent = value.lastChanged().secsTo(QDateTime::currentDateTimeUtc()) <= 10;
-    return recent ? positive(value.value()) : qQNaN();
-}
 
 double power(bluetoothdevice &device) {
     // The drivers write 0 when the trainer sends no power. Nobody pedals with 0 W.
@@ -93,7 +87,7 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
          READ(qIsFinite(power(device)) ? device.wattKg().value() : qQNaN())},
         {"work", "Arbeit", "kJ", "kJ", 0, READ(total(device.jouls()) / 1000)},
 
-        {"heart", "Puls", "Puls", "bpm", 0, READ(heart(device)), "Puls"},
+        {"heart", "Puls", "Puls", "bpm", 0, READ(currentPulse(device)), "Puls"},
         {"averageHeart", "Mittlerer Puls", "Ø Puls", "bpm", 0, READ(positive(device.currentHeart().average()))},
         {"maximumHeart", "Höchster Puls", "Max. Puls", "bpm", 0, READ(positive(device.currentHeart().max()))},
         {"heartZone", "Pulszone", "Pulszone", "", 0, READ(positive(live.zone()))},
@@ -104,7 +98,7 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
         {"zoneTime5", "Zeit in Pulszone 5", "Zeit Z5", "", duration, READ(live.zoneSeconds(5))},
         {"heartVariability", "Herzratenvariabilität", "HRV", "ms", 0, READ(positive(device.currentHRV().value()))},
         {"efficiency", "Effizienz", "W pro Schlag", "W/bpm", 2,
-         READ(qIsFinite(power(device)) && qIsFinite(heart(device))
+         READ(qIsFinite(power(device)) && qIsFinite(currentPulse(device))
                   ? live.history().average(QStringLiteral("power"), 30) /
                         live.history().average(QStringLiteral("heart"), 30)
                   : qQNaN())},
@@ -164,7 +158,7 @@ const QVector<LiveMetricDefinition> &liveMetricDefinitions() {
          READ(qIsFinite(power(device)) ? live.templateTraining().powerGap(live) : qQNaN()), "Vorlage",
          [](const LiveState &, double value) { return signedText(value, 0); }},
         {"templateEfficiency", "Effizienz zur Vorlage", "% Effizienz", "%", 1,
-         READ(qIsFinite(power(device)) && qIsFinite(heart(device)) ? live.templateTraining().efficiencyGap(live)
+         READ(qIsFinite(power(device)) && qIsFinite(currentPulse(device)) ? live.templateTraining().efficiencyGap(live)
                                                                    : qQNaN()),
          nullptr, [](const LiveState &, double value) { return signedText(value, 1); }},
     };

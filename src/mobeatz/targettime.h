@@ -47,6 +47,8 @@ class TargetTime : public QObject {
     int suggestion() const;
 
     void update(const LiveState &live); // from LiveState
+    /** The last seconds became a pause. Its sentences may come again. */
+    void goBack(int seconds);
     /** The training is over. What is chosen from now on is for the next one. */
     void trainingFinished();
 

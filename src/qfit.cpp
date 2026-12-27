@@ -274,7 +274,8 @@ void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_T
                 max_watt = (uint16_t)session.at(i).watt;
             total_work_joules += (uint32_t)session.at(i).watt;
         }
-        np_power_samples.push_back(session.at(i).watt > 0 ? session.at(i).watt : 0.0);
+        if (!session.at(i).missing) // Mobeatz: a gap is not 0 W
+            np_power_samples.push_back(session.at(i).watt > 0 ? session.at(i).watt : 0.0);
 
         // Collect the values actually written to FIT records.
         const uint8_t cadence = cadenceForFit(session.at(i).cadence);
@@ -1082,8 +1083,19 @@ void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_T
 
         fit::RecordMesg newRecord;
         sl = session.at(i);
-        if (sl.missing) // Mobeatz: a gap, the timestamps of the other records count it
-            continue;
+        if (sl.missing) { // Mobeatz: a gap, the timestamps of the other records count it
+            if (sl.heart > 0 || i == session.length() - 1) { // the last one has the duration
+                fit::RecordMesg pulse;
+                if (sl.heart > 0)
+                    pulse.SetHeartRate(sl.heart);
+                pulse.SetDistance((sl.distance - startingDistanceOffset) * 1000.0);
+                pulse.SetCalories(sl.calories);
+                pulse.SetTimestamp(date.GetTimeStamp() + i);
+                encode.Write(pulse);
+            }
+            if (!sl.lapTrigger)
+                continue;
+        }
 
         fit::DeveloperField targetCadenceField(targetCadenceMesg, devIdMesg);
         targetCadenceField.AddValue(sl.target_cadence);
@@ -1191,7 +1203,8 @@ void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_T
             lapCoreTempCount++;
         }
 
-        encode.Write(newRecord);
+        if (!sl.missing) // Mobeatz: else only its lap
+            encode.Write(newRecord);
 
         // Write HRV messages with RR-intervals (standard FIT format)
         // Each HrvMesg can contain up to 5 RR-interval values

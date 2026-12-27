@@ -33,6 +33,19 @@ void LiveHistory::clear() {
     m_seconds = 0;
 }
 
+void LiveHistory::cut(int second) {
+    if (second >= m_seconds)
+        return;
+    m_highest.clear();
+    for (auto values = m_values.begin(); values != m_values.end(); ++values) {
+        values->resize(qMin(second, values->size()));
+        for (const float value : qAsConst(*values))
+            if (value > m_highest.value(values.key()))
+                m_highest[values.key()] = value;
+    }
+    m_seconds = second;
+}
+
 QVector<QPointF> LiveHistory::series(const QString &metric, double from, double to, int maximumPoints) const {
     const auto values = m_values.constFind(metric);
     QVector<QPointF> points;

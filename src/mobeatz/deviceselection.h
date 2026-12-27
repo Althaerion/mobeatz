@@ -3,11 +3,13 @@
 
 #include "bluetoothproblem.h"
 #include "devicelist.h"
+#include "traininghandover.h"
 
 #include <QObject>
 #include <QVariantMap>
 
 #include <functional>
+#include <memory>
 
 class bluetooth;
 class bluetoothdevice;
@@ -33,13 +35,15 @@ class DeviceSelection : public QObject {
     Q_PROPERTY(QString trainerName READ trainerName NOTIFY changed)
     /** The chosen trainer does not answer. The app goes on trying. */
     Q_PROPERTY(bool trainerSilent READ trainerSilent NOTIFY changed)
+    /** For half a minute of a running training there is no connection: time to offer another trainer. */
+    Q_PROPERTY(bool lostLong READ lostLong NOTIFY changed)
     /** The kind of the chosen trainer, see TrainerDriver. */
     Q_PROPERTY(QString trainerDriver READ trainerDriver NOTIFY changed)
     /** It was chosen for another trainer of the same model and is not stored for this one. */
     Q_PROPERTY(bool driverPreselected READ driverPreselected NOTIFY changed)
     /** The trainer sent the data of an elliptical, although its name says treadmill. */
     Q_PROPERTY(bool crossTrainerSeen READ crossTrainerSeen NOTIFY changed)
-    /** Set by the page: a training runs or is paused. A change of the driver then goes on with it. */
+    /** Set by the page: a training runs or is paused. Another driver or trainer then goes on with it. */
     Q_PROPERTY(bool training READ training WRITE setTraining NOTIFY changed)
     /** Address: day of the last connection. */
     Q_PROPERTY(QVariantMap knownTrainers READ knownTrainers NOTIFY changed)
@@ -64,6 +68,7 @@ class DeviceSelection : public QObject {
     QString trainerAddress() const;
     QString trainerName() const { return m_trainerName; }
     bool trainerSilent() const { return m_trainerSilent; }
+    bool lostLong() const { return m_lostLong; }
     QString trainerDriver() const;
     bool driverPreselected() const;
     bool crossTrainerSeen() const;
@@ -76,9 +81,10 @@ class DeviceSelection : public QObject {
     QString beltName() const;
     bool beltConnected() const;
 
-    /** Connects this trainer of the list, instead of the connected one. */
+    /** Connects this trainer of the list, instead of the connected one. A running training goes on. */
     Q_INVOKABLE void chooseTrainer(const QString &address);
-    /** Disconnects. Nothing is connected until the next choice, also not automatically. */
+    /** Disconnects. Nothing is connected until the next choice, also not automatically. A running training is kept for
+        that. */
     Q_INVOKABLE void releaseTrainer();
     /** Keeps this kind for the chosen trainer and connects it anew. A running training goes on. */
     Q_INVOKABLE void chooseDriver(const QString &driver);
@@ -104,7 +110,8 @@ class DeviceSelection : public QObject {
   private:
     void connectKnownTrainer();
     void changeDriver();
-    void reconnectInTraining();
+    /** Another driver for this trainer goes on with the training. */
+    void handOver(const TrainingHandover &training, const QBluetoothDeviceInfo &trainer);
     void connectBelt(bluetoothdevice *device);
     void search(bool connected);
     void emitChanges();
@@ -114,12 +121,13 @@ class DeviceSelection : public QObject {
     QString m_trainerName, m_problem;
     bool m_open = false, m_searchedLong = false, m_trainerSilent = false;
     bool m_training = false;
-    bool m_changingDriver = false; // during a training, until the trainer is connected again
+    bool m_lostLong = false;
+    std::unique_ptr<TrainingHandover> m_released; // the running training, while no trainer is chosen
     bool m_waitForChoice = false; // the user has let go of a trainer: no automatic connection
     bool m_wasConnected = false;  // since the trainer was chosen
     int m_beltSearches = 0;       // since the last choice
     // Times as in update()
-    qint64 m_now, m_openSince = 0, m_lastSearch = 0, m_lastTry = 0, m_silentSince = 0;
+    qint64 m_now, m_openSince = 0, m_lastSearch = 0, m_lastTry = 0, m_silentSince = 0, m_lostSince = 0;
     qint64 m_connectedSince = 0, m_lastBeltSearch = 0;
     QVariantList m_shown; // what the last changed() told
 };

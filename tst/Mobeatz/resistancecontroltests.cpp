@@ -208,6 +208,34 @@ TEST_F(MobeatzResistanceControlTest, ForgetsTheCommandWithTheConnection) {
     report(1, 20);
     EXPECT_EQ(Control::Idle, control.state());
     EXPECT_EQ(0, interventions.count());
+
+    // And the permission: only the person gives it back
+    EXPECT_EQ(Control::Nobody, control.owner());
+    EXPECT_EQ(Control::Plan, control.interrupted());
+    const int asked = trainer.asked.size();
+    EXPECT_FALSE(control.request(Control::Plan, 7));
+    control.programResistance(7);
+    EXPECT_EQ(asked, trainer.asked.size());
+    control.allow(Control::Plan);
+    EXPECT_EQ(Control::Nobody, control.interrupted());
+    EXPECT_TRUE(control.request(Control::Plan, 7));
+
+    trainer.online = false;
+    report(7, 1);
+    ASSERT_EQ(Control::Plan, control.interrupted());
+    control.allow(Control::Nobody); // the person does not want it any more
+    EXPECT_EQ(Control::Nobody, control.interrupted());
+}
+
+TEST_F(MobeatzResistanceControlTest, APermissionBeforeTheFirstConnectionStays) {
+    Control early;
+    early.allow(Control::Plan);
+    early.update(nullptr, now);
+    trainer.online = false;
+    early.update(&trainer, now += 200);
+    trainer.online = true;
+    early.update(&trainer, now += 200);
+    EXPECT_EQ(Control::Plan, early.owner());
 }
 
 TEST_F(MobeatzResistanceControlTest, LetsProgramsOfQzThroughOnlyWithPermission) {

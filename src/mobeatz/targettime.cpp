@@ -47,7 +47,7 @@ void TargetTime::remove() {
 void TargetTime::update(const LiveState &live) {
     if (!live.connected())
         m_lost = true;
-    if (!live.running()) // the clock may still move a little when the training ends
+    if (live.paused()) // the clock may still move a little when the training ends
         return;
     const int seconds = live.seconds();
     if (seconds < m_seconds) { // a new training, or the trainer is back after a lost connection
@@ -55,7 +55,8 @@ void TargetTime::update(const LiveState &live) {
             trainingFinished();
         m_seconds = 0;
     }
-    m_lost = false;
+    if (live.connected())
+        m_lost = false;
     if (seconds == m_seconds)
         return;
     const int before = m_elapsed;
@@ -63,6 +64,12 @@ void TargetTime::update(const LiveState &live) {
     m_seconds = seconds;
     emit changed();
     announce(before);
+}
+
+void TargetTime::goBack(int seconds) {
+    m_elapsed = qMax(0, m_elapsed - seconds);
+    m_seconds = qMax(0, m_seconds - seconds);
+    emit changed();
 }
 
 void TargetTime::trainingFinished() {

@@ -7,6 +7,7 @@
 #include "backup.h"
 #include "bodydata.h"
 #include "bodysync.h"
+#include "connectiongap.h"
 #include "deviceselection.h"
 #include "evaluationstate.h"
 #include "healthconnect.h"
@@ -124,6 +125,7 @@ class MobeatzApp : public QObject {
 
     bluetooth *m_manager;
     LiveState m_live;
+    ConnectionGap m_gap{this};
     DeviceSelection m_devices;
     EvaluationState m_evaluation;
     HeartZoneEditor m_zones;
