@@ -32,7 +32,7 @@ class ResistanceControl : public QObject {
 
   public:
     /** Who may set the resistance. */
-    enum Owner { Nobody, Plan, HeartRate };
+    enum Owner { Nobody, Plan, HeartRate, Power };
     Q_ENUM(Owner)
     enum State {
         Idle,       ///< Nothing commanded since the permission or the connection

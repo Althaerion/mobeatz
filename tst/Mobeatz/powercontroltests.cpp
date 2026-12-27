@@ -1,0 +1,487 @@
+#include "devices/horizontreadmill/horizontreadmill.h"
+#include "driveraccess.h"
+#include "powertraining.h"
+
+#include <QSignalSpy>
+
+namespace {
+
+class MobeatzPowerControlTest : public PowerTraining {};
+
+TEST_F(MobeatzPowerControlTest, IsOffUntilThePersonSwitchesItOn) {
+    trainer.cadence = 45; // 90 W
+    run(300);
+    EXPECT_EQ(Control::Off, control.state());
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_EQ(ResistanceControl::Nobody, resistance.owner());
+
+    EXPECT_TRUE(control.start());
+    EXPECT_EQ(Control::Active, control.state());
+    EXPECT_EQ(ResistanceControl::Power, resistance.owner());
+    run(60);
+    EXPECT_GT(resistance.level(), 8);
+}
+
+TEST_F(MobeatzPowerControlTest, IsOffAfterARestartAndRemembersOnlyTheNumbers) {
+    begin();
+    PowerControl restarted;
+    ResistanceControl other;
+    restarted.connectTo(&other);
+    restarted.update(live, &trainer, 0);
+    EXPECT_EQ(Control::Off, restarted.state());
+    EXPECT_EQ(120, restarted.target());
+    EXPECT_EQ(20, restarted.maximumLevel());
+}
+
+TEST_F(MobeatzPowerControlTest, IsNotThereWhileTheFunctionIsOff) {
+    begin();
+    EXPECT_TRUE(control.offered());
+    QSettings().remove(QStringLiteral("mobeatz/functions/powerHold")); // off as preset
+    run(1);
+    EXPECT_FALSE(control.offered());
+    EXPECT_EQ(Control::Off, control.state());
+    EXPECT_EQ(ResistanceControl::Nobody, resistance.owner());
+    EXPECT_FALSE(control.start());
+}
+
+TEST_F(MobeatzPowerControlTest, KeepsTheTargetInItsLimits) {
+    control.setTarget(5);
+    EXPECT_EQ(30, control.target());
+    control.setTarget(900);
+    EXPECT_EQ(500, control.target());
+}
+
+// 5 percent, at least 8 W
+TEST_F(MobeatzPowerControlTest, LeavesTheLevelAloneInTheWindow) {
+    const struct {
+        int target;
+        double power;
+        bool inside;
+    } cases[] = {{100, 92.5, true},  {100, 107.5, true}, {100, 91, false}, {100, 109, false},
+                 {300, 286, true},   {300, 314, true},   {300, 284, false}, {300, 316, false}};
+    for (const auto &one : cases) {
+        SCOPED_TRACE(testing::Message() << one.power << " of " << one.target);
+        trainer.basis = one.power / 60 - 8 * 0.15;
+        trainer.press(8);
+        control.setTarget(one.target);
+        begin();
+        run(11);
+        EXPECT_EQ(one.inside, sent().isEmpty());
+        control.stop();
+    }
+}
+
+TEST_F(MobeatzPowerControlTest, RaisesOneLevelAtATimeWith10SecondsBetween) {
+    control.setTarget(170);
+    begin();
+    int level = 8, before = 0;
+    for (int second = 1; second <= 80; second++) {
+        run(1);
+        for (const int next : sent()) {
+            EXPECT_EQ(level + 1, next);
+            EXPECT_GE(second - before, 10);
+            level = next;
+            before = second;
+        }
+    }
+    EXPECT_EQ(13, level); // 165 W
+    EXPECT_TRUE(shows("im Ziel")) << qPrintable(control.status());
+}
+
+TEST_F(MobeatzPowerControlTest, LowersOneLevelAtATimeWith10SecondsBetween) {
+    control.setTarget(75);
+    begin();
+    int level = 8, before = 0;
+    for (int second = 1; second <= 120; second++) {
+        run(1);
+        for (const int next : sent()) {
+            EXPECT_EQ(level - 1, next);
+            EXPECT_GE(second - before, 10);
+            level = next;
+            before = second;
+        }
+    }
+    EXPECT_EQ(3, level); // 75 W
+}
+
+TEST_F(MobeatzPowerControlTest, NeverGoesAboveTheHighestLevelOfThePersonNorOfTheTrainer) {
+    control.setTarget(500);
+    control.setMaximumLevel(10);
+    begin();
+    run(300);
+    EXPECT_EQ((QList<int>{9, 10}), sent());
+    EXPECT_TRUE(shows("Höchststufe")) << qPrintable(control.status());
+    control.stop();
+
+    control.setMaximumLevel(50);
+    trainer.press(29); // the trainer has 30
+    begin();
+    run(300);
+    EXPECT_EQ(QList<int>{30}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, NeverGoesBelowTheFirstLevel) {
+    control.setTarget(30);
+    trainer.press(2);
+    begin();
+    run(120);
+    EXPECT_EQ(QList<int>{1}, sent());
+}
+
+// A level that is 24 W: there is none in the window
+TEST_F(MobeatzPowerControlTest, DoesNotSwingBetweenTwoLevelsWhenNoneIsInTheWindow) {
+    trainer.perLevel = 0.4;
+    trainer.basis = 110.0 / 60 - 8 * 0.4; // 110 W, then 134 W
+    begin();
+    run(600);
+    EXPECT_EQ((QList<int>{9, 8}), sent());
+    EXPECT_TRUE(shows("nächste Stufe")) << qPrintable(control.status());
+    trainer.cadence = 52; // now it fits: 116 W
+    run(60);
+    EXPECT_EQ(QList<int>{9}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, LowersWithoutWaitingWhenThePersonPedalsFaster) {
+    trainer.press(14);
+    control.setTarget(174);
+    begin();
+    run(2); // the 10 seconds after a change are not over
+    trainer.cadence = 85; // 247 W: level 14 * 174 / 247 = 10, but at most 3 levels
+    run(1);
+    EXPECT_TRUE(sent().isEmpty()) << "one second is no change of the cadence";
+    run(1);
+    EXPECT_EQ(QList<int>{11}, sent());
+    EXPECT_TRUE(tells("Schneller Tritt, Stufe 14 auf 11")) << qPrintable(control.lastText());
+    run(2); // 208 W, as soon as the trainer shows the effect: 11 * 174 / 208 = 9
+    EXPECT_EQ(QList<int>{9}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, DoesNotRelieveInTheWindowNorBelowTheFirstLevel) {
+    trainer.press(14);
+    control.setTarget(250);
+    begin();
+    run(5);
+    trainer.cadence = 85; // 247 W
+    run(8);
+    EXPECT_TRUE(sent().isEmpty());
+    control.stop();
+
+    trainer.press(2);
+    trainer.cadence = 50;
+    control.setTarget(55);
+    begin();
+    run(5);
+    trainer.cadence = 90;
+    run(60);
+    EXPECT_EQ(QList<int>{1}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, WithoutValuesItChangesNothingAndPausesAfter30Seconds) {
+    for (const Packets missing : {None, WithoutPower}) {
+        SCOPED_TRACE(missing);
+        packets = Complete;
+        control.setTarget(120);
+        begin();
+        run(9);
+        control.setTarget(200);
+        packets = missing;
+        run(26);
+        EXPECT_TRUE(sent().isEmpty());
+        EXPECT_EQ(Control::Active, control.state());
+        EXPECT_TRUE(shows("Keine Watt")) << qPrintable(control.status());
+        run(5);
+        EXPECT_EQ(Control::Paused, control.state());
+        EXPECT_TRUE(tells("keine Watt")) << qPrintable(control.lastText());
+        EXPECT_FALSE(control.start());
+        packets = Complete;
+        run(120);
+        EXPECT_EQ(Control::Paused, control.state()) << "it never begins again by itself";
+        EXPECT_TRUE(sent().isEmpty());
+        EXPECT_TRUE(control.start());
+        control.stop();
+        sent();
+    }
+}
+
+TEST_F(MobeatzPowerControlTest, NeverRaisesWhileNobodyPedalsOrTheCadenceIsUneven) {
+    begin();
+    run(20);
+    trainer.cadence = 0;
+    run(300);
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_EQ(Control::Active, control.state());
+    EXPECT_TRUE(shows("Kein Tritt")) << qPrintable(control.status());
+
+    for (int i = 0; i < 12; i++) { // 60 to 100 W, never the same
+        trainer.cadence = 30;
+        run(4);
+        trainer.cadence = 50;
+        run(4);
+    }
+    EXPECT_TRUE(sent().isEmpty());
+    trainer.cadence = 50;
+    run(12);
+    EXPECT_EQ(QList<int>{9}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, WaitsForTheNewCadenceToStayBeforeItRaises) {
+    begin();
+    run(20);
+    for (double cadence = 60; cadence > 45; cadence -= 1) {
+        trainer.cadence = cadence;
+        run(1);
+        EXPECT_TRUE(sent().isEmpty()) << cadence;
+    }
+    run(2);
+    EXPECT_TRUE(sent().isEmpty());
+    run(9);
+    EXPECT_EQ(QList<int>{9}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, PausesWhenThePersonSetsALevelAtTheTrainer) {
+    begin();
+    run(20);
+    trainer.press(5); // 93 W: the app would raise
+    run(3);
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(tells("Stufe 5 am Trainer")) << qPrintable(control.lastText());
+    run(300);
+    EXPECT_TRUE(sent().isEmpty());
+
+    EXPECT_TRUE(control.start());
+    sent();
+    run(12);
+    EXPECT_EQ(QList<int>{6}, sent()) << "goes on from the level of the person";
+}
+
+// Back to the level before the change of the app: that could also be a late report
+TEST_F(MobeatzPowerControlTest, NeverRaisesAgainstThePersonWhoTakesAChangeBack) {
+    control.setTarget(170);
+    begin();
+    run(12);
+    EXPECT_EQ(QList<int>{9}, sent());
+    trainer.press(8);
+    run(60);
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(tells("am Trainer")) << qPrintable(control.lastText());
+}
+
+TEST_F(MobeatzPowerControlTest, ALateTrainerIsNoIntervention) {
+    control.setTarget(170);
+    for (const int delay : {3, 6, 9, 11}) {
+        trainer.delay = delay;
+        begin();
+        run(120);
+        EXPECT_EQ(Control::Active, control.state()) << delay << qPrintable(control.lastText());
+        EXPECT_EQ(13, resistance.reported()) << delay;
+        control.stop();
+        trainer.press(8);
+        run(30);
+        sent();
+    }
+}
+
+TEST_F(MobeatzPowerControlTest, PausesWhenTheTrainerDoesNotReportTheLevel) {
+    trainer.obeys = false;
+    control.setTarget(170);
+    begin();
+    run(35);
+    EXPECT_EQ(QList<int>{9}, sent());
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(tells("bestätigt")) << qPrintable(control.lastText());
+    run(300);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPowerControlTest, ABrokenConnectionPausesItUntilThePersonGoesOn) {
+    control.setTarget(170);
+    begin();
+    trainer.online = false;
+    run(1);
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(control.interrupted());
+    EXPECT_TRUE(tells("Verbindung")) << qPrintable(control.lastText());
+    EXPECT_FALSE(control.start());
+    trainer.online = true;
+    run(300);
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(sent().isEmpty()) << "nothing goes on by itself";
+    EXPECT_TRUE(control.start());
+    EXPECT_FALSE(control.interrupted());
+    sent();
+    run(12);
+    EXPECT_EQ(QList<int>{9}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, AnotherTrainerPausesItToo) {
+    begin();
+    PowerTrainer other(8);
+    other.setSeconds(5);
+    other.send();
+    tick(&other);
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(control.interrupted());
+    EXPECT_TRUE(other.asked.isEmpty());
+}
+
+TEST_F(MobeatzPowerControlTest, APauseOfTheTrainingPausesItAndANewTrainingEndsIt) {
+    control.setTarget(170);
+    begin();
+    trainer.setPaused(true);
+    run(1);
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(tells("angehalten")) << qPrintable(control.lastText());
+    EXPECT_FALSE(control.start());
+    trainer.setPaused(false);
+    run(300);
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(sent().isEmpty());
+
+    EXPECT_TRUE(control.start());
+    control.trainingStarted();
+    EXPECT_EQ(Control::Off, control.state());
+    EXPECT_EQ(ResistanceControl::Nobody, resistance.owner());
+    EXPECT_TRUE(control.lastText().isEmpty());
+}
+
+// The phone stopped the app in the background
+TEST_F(MobeatzPowerControlTest, AfterTheAppStoodStillItWatchesFirst) {
+    control.setTarget(170);
+    begin();
+    run(9);
+    now += 15000;
+    run(9);
+    EXPECT_EQ(Control::Active, control.state());
+    EXPECT_TRUE(sent().isEmpty());
+
+    now += 40000;
+    run(1);
+    EXPECT_EQ(Control::Paused, control.state());
+}
+
+TEST_F(MobeatzPowerControlTest, TakesTheResistanceFromAPlanAndGivesItBack) {
+    run(2);
+    resistance.allow(ResistanceControl::Plan);
+    EXPECT_TRUE(control.replacesPlan());
+    EXPECT_TRUE(control.start());
+    EXPECT_FALSE(resistance.request(ResistanceControl::Plan, 12));
+
+    resistance.allow(ResistanceControl::Plan);
+    EXPECT_EQ(Control::Off, control.state());
+    EXPECT_EQ(ResistanceControl::Plan, resistance.owner());
+    sent();
+    control.setTarget(170);
+    run(60);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPowerControlTest, OnlyOneOfWattAndPulseSetsTheResistance) {
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
+    settings.qsettings.sync();
+    PulseControl pulse;
+    pulse.connectTo(&resistance);
+    begin();
+    pulse.update(live, &trainer, now);
+    trainer.setHeart(100);
+    pulse.update(live, &trainer, now);
+    EXPECT_TRUE(pulse.start()) << qPrintable(pulse.refusal());
+    EXPECT_EQ(Control::Off, control.state());
+    EXPECT_TRUE(control.start());
+    EXPECT_EQ(PulseControl::Off, pulse.state());
+    EXPECT_EQ(ResistanceControl::Power, resistance.owner());
+}
+
+TEST_F(MobeatzPowerControlTest, StopsAtOnceAndLeavesTheLevel) {
+    control.setTarget(170);
+    begin();
+    run(11);
+    EXPECT_EQ(QList<int>{9}, sent());
+    control.stop();
+    EXPECT_EQ(Control::Off, control.state());
+    EXPECT_EQ(ResistanceControl::Nobody, resistance.owner());
+    run(300);
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_EQ(9, resistance.reported());
+}
+
+TEST_F(MobeatzPowerControlTest, SaysWhyItCannotBeSwitchedOn) {
+    const auto refused = [this](const char *part) {
+        EXPECT_FALSE(control.start());
+        EXPECT_TRUE(control.refusal().contains(QString::fromUtf8(part))) << part << ": " << qPrintable(control.refusal());
+        EXPECT_EQ(ResistanceControl::Nobody, resistance.owner());
+    };
+    refused("Training");
+    packets = WithoutPower;
+    run(2);
+    refused("keine Watt");
+    packets = Complete;
+    trainer.press(21);
+    run(1);
+    refused("Höchststufe");
+
+    horizontreadmill treadmill(false, false);
+    treadmill.rawRecorder.setReplaying(); // counts as connected
+    tick(&treadmill);
+    refused("Laufband");
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPowerControlTest, AHighestLevelBelowTheCurrentOnePauses) {
+    begin();
+    control.setMaximumLevel(5);
+    run(1);
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(tells("Höchststufe")) << qPrintable(control.lastText());
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPowerControlTest, TellsEveryChangeWithItsReason) {
+    QSignalSpy noted(&control, &PowerControl::noted);
+    control.setTarget(170);
+    begin();
+    run(11);
+    EXPECT_EQ(QStringLiteral("Stufe 8 auf 9: 120 W unter dem Ziel 170 W"), control.lastText());
+    EXPECT_NEAR(13, control.lastSecond(), 1);
+    ASSERT_EQ(2, noted.count());
+    EXPECT_TRUE(noted.at(1).at(0).toString().endsWith(QStringLiteral(" 8 9 120 60 170 ") + control.lastText()))
+        << qPrintable(noted.at(1).at(0).toString());
+}
+
+// Packets of the trainer in, bytes to the trainer out
+TEST_F(MobeatzPowerControlTest, WorksThroughTheDriverOfTheCrosstrainer) {
+    using Access = TreadmillHeartRateTestAccess;
+    RecordingElliptical device;
+    Access::selectMatrix(device);
+    Access::connectWithoutBluetooth(device);
+    Access::feedResistanceRange(device, QByteArray::fromHex("0a 00 2c 01 0a 00")); // levels 1 to 30
+    device.setPaused(false);
+    const auto train = [&](int seconds, int level) {
+        for (int i = 0; i < seconds; i++) {
+            // 8 km/h, 110 steps a minute, the level, 148 W
+            QByteArray packet = QByteArray::fromHex("88 09 00 20 03 6e 00 6e 00 0c 00 94 00 83 00");
+            packet[9] = char(level);
+            Access::feed(device, packet);
+            Access::update(device);
+            now += 1000;
+            tick(&device);
+        }
+    };
+    control.setMaximumLevel(30);
+    control.setTarget(170);
+    train(3, 12);
+    ASSERT_TRUE(control.start()) << qPrintable(control.refusal());
+    train(9, 12);
+    EXPECT_TRUE(device.written.isEmpty());
+    train(3, 12);
+    ASSERT_EQ(1, device.written.size());
+    EXPECT_EQ("04 82 00", device.written.at(0).toHex(' ')); // level 13 in tenths
+    control.setTarget(148);
+    train(20, 13);
+    EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+    EXPECT_EQ(1, device.written.size());
+    train(3, 10); // the person presses a button
+    EXPECT_EQ(Control::Paused, control.state());
+}
+
+} // namespace
