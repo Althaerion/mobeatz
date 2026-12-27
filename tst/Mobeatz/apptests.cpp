@@ -35,6 +35,9 @@ static void runAlone(const char *test) {
     QProcess process;
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("MOBEATZ_APP_TEST"), QStringLiteral("1"));
+    // The part of a parallel run (tools/mobeatz/run.sh) is chosen already
+    environment.remove(QStringLiteral("GTEST_TOTAL_SHARDS"));
+    environment.remove(QStringLiteral("GTEST_SHARD_INDEX"));
     process.setProcessEnvironment(environment);
     process.setProcessChannelMode(QProcess::MergedChannels);
     process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--gtest_filter=MobeatzAppTest.") + test});
