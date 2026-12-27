@@ -62,4 +62,4 @@ TEST_P(MobeatzInsetTest, NumbersStayReadableAndApart) {
     }
 }
 
-INSTANTIATE_TEST_SUITE_P(Views, MobeatzInsetTest, testing::Values("landscape", "orbit", "ladder", "poster", "core", "cycling"));
+INSTANTIATE_TEST_SUITE_P(Views, MobeatzInsetTest, testing::Values("landscape", "orbit", "ladder", "poster", "core", "cycling", "comic"));
