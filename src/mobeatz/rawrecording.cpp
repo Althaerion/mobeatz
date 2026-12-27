@@ -140,6 +140,7 @@ RawRecording RawRecording::testData() const {
     RawRecording result;
     result.header = header;
     result.header.remove(QStringLiteral("start"));
+    result.header.remove(QStringLiteral("driverOrigin"));
     result.header[QStringLiteral("trainer")] = result.header.take(QStringLiteral("trainerWithoutAddress"));
     result.header[QStringLiteral("settings")] = withoutWeight(header[QStringLiteral("settings")].toObject());
     for (RawEvent event : events) {

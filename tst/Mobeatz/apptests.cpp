@@ -6,7 +6,10 @@
 #include "finditem.h"
 #include "heartzones.h"
 #include "homeform.h"
+#include "matrixpackets.h"
 #include "mobeatzapp.h"
+#include "trainerdriver.h"
+#include "treadmillaccess.h"
 #include "trainingfiles.h"
 #include "trainingstore.h"
 
@@ -628,6 +631,109 @@ TEST(MobeatzAppTest, AStoppedStandardtestShowsWhyItDoesNotCount) {
     QQuickItem *statement = findItem(window->contentItem(), QStringLiteral("testStatement"));
     ASSERT_TRUE(statement);
     EXPECT_EQ(QStringLiteral("Nicht gewertet"), statement->property("text").toString());
+
+    std::cout.flush();
+    std::_Exit(HasFailure() ? 1 : 0);
+}
+
+// The person sees in the training that the elliptical runs as a treadmill
+TEST(MobeatzAppTest, AnotherDriverInTheTrainingMakesNoSecondTraining) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_APP_TEST"))
+        return runAlone("AnotherDriverInTheTrainingMakesNoSecondTraining");
+
+    TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzAppDriver"));
+    settings.qsettings.clear();
+    settings.qsettings.setValue(QZSettings::bluetooth_lastdevice_name, QStringLiteral("Test"));
+    settings.qsettings.setValue(QZSettings::virtual_device_enabled, false);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/weight_reminder_days"), 0); // no question over the page
+    settings.qsettings.sync();
+    settings.activate();
+    AndroidStatusBar::registerQmlType();
+    qml_register_types_org_cagnulein_qdomyoszwift();
+
+    bluetooth manager(false, QString(), true, true, 200, true, false, 4, 1.0, false);
+    FileSearcher fileSearcher;
+    QTemporaryDir folder;
+    QDir::setCurrent(folder.path()); // where homeform writes on Linux
+    TrainingStore trainings(folder.filePath(QStringLiteral("Mobeatz")), folder.path());
+    MobeatzApp app(&manager);
+    QQmlApplicationEngine engine;
+    ASSERT_NO_FATAL_FAILURE(load(engine, manager, app, fileSearcher, trainings, "Other"));
+    QQuickWindow *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    ASSERT_TRUE(window && QTest::qWaitForWindowExposed(window));
+    QTest::qWait(500);
+    const auto press = [&](const char *name) {
+        QQuickItem *button = findItem(window->contentItem(), QLatin1String(name));
+        ASSERT_TRUE(button) << name;
+        QMetaObject::invokeMethod(button, "clicked");
+    };
+
+    // Its name is one of a treadmill for QZ, and the person has said so
+    const QBluetoothDeviceInfo matrix(QBluetoothAddress(QStringLiteral("AA:00:00:00:00:01")), MatrixPackets::name, 0);
+    TrainerDriver::choose(matrix.address(), matrix.name(), TrainerDriver::treadmill);
+    manager.deviceDiscovered(matrix);
+    app.devices()->chooseTrainer(matrix.address().toString());
+    auto *asTreadmill = dynamic_cast<horizontreadmill *>(manager.device());
+    ASSERT_TRUE(asTreadmill);
+    HorizonTreadmillHeartRateTestAccess::replaceBluetooth(*asTreadmill);
+    QPointer<bluetoothdevice> sending = asTreadmill;
+    MatrixPackets::Second values;
+    QTimer sender;
+    QObject::connect(&sender, &QTimer::timeout, [&] {
+        if (auto *treadmill = dynamic_cast<horizontreadmill *>(sending.data()))
+            HorizonTreadmillHeartRateTestAccess::feed(*treadmill, MatrixPackets::crossTrainerData(values));
+        else if (auto *crossTrainer = dynamic_cast<ypooelliptical *>(sending.data()))
+            TreadmillHeartRateTestAccess::feed(*crossTrainer, MatrixPackets::crossTrainerData(values));
+    });
+    sender.start(200);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->connected(); }, 3000));
+    if (!app.live()->running())
+        press("startButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 6; }, 12000));
+
+    const int before = app.live()->seconds();
+    const double power = manager.device()->wattsMetric().value(); // QZ calculates that of a treadmill
+    const double distance = manager.device()->odometer(), energy = manager.device()->calories().value();
+    EXPECT_GT(distance, 0);
+    EXPECT_GT(energy, 0);
+    QElapsedTimer gap;
+    gap.start();
+    app.devices()->chooseDriver(TrainerDriver::crossTrainer);
+    auto *asCrossTrainer = dynamic_cast<ypooelliptical *>(manager.device());
+    ASSERT_TRUE(asCrossTrainer);
+    EXPECT_NEAR(distance, asCrossTrainer->odometer(), 0.001);
+    EXPECT_NEAR(energy, asCrossTrainer->calories().value(), 0.01);
+    QTest::qWait(4000); // until the trainer is connected again
+    EXPECT_FALSE(app.live()->connected());
+    EXPECT_FALSE(app.live()->paused());
+    EXPECT_NEAR(before + gap.elapsed() / 1000.0, app.live()->seconds(), 1.5);
+    EXPECT_NEAR(distance, asCrossTrainer->odometer(), 0.001);
+    values.watt = 200;
+    TreadmillHeartRateTestAccess::replaceBluetooth(*asCrossTrainer);
+    sending = asCrossTrainer;
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running(); }, 3000));
+    QTest::qWait(4000);
+    EXPECT_GT(asCrossTrainer->odometer(), distance);
+    EXPECT_EQ(11, app.live()->metric(QStringLiteral("resistance"))->value());
+    const int seconds = app.live()->seconds();
+    EXPECT_NEAR(before + gap.elapsed() / 1000.0, seconds, 1.5);
+    press("pauseButton");
+    press("stopButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
+    QTest::qWait(500);
+    ASSERT_EQ(1, trainings.all().size());
+
+    const TrainingInfo info = trainings.all().at(0);
+    const Training training = trainings.load(info.id);
+    EXPECT_NEAR(seconds + 1, training.info.seconds, 2);
+    EXPECT_EQ(0, info.pauses.size());
+    EXPECT_NEAR(power, training.power.at(2), 1); // the values from before
+    EXPECT_NEAR(200, training.power.at(training.power.size() - 2), 1);
+    int missing = 0;
+    for (const double watt : training.power)
+        missing += std::isnan(watt);
+    EXPECT_NEAR(4, missing, 1.5);
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);

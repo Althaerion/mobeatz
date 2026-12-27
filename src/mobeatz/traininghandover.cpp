@@ -1,0 +1,60 @@
+#include "traininghandover.h"
+
+#include <QTime>
+
+// Only grow, the drivers add to them
+const QVector<metric bluetoothdevice::*> &TrainingHandover::totals() {
+    static const QVector<metric bluetoothdevice::*> list{
+        &bluetoothdevice::elapsed,    &bluetoothdevice::moving,       &bluetoothdevice::Distance1s,
+        &bluetoothdevice::activeKCal, &bluetoothdevice::hrKCal,       &bluetoothdevice::m_jouls,
+        &bluetoothdevice::WeightLoss, &bluetoothdevice::elevationAcc, &bluetoothdevice::negativeElevationAcc};
+    return list;
+}
+
+// Of these some drivers take over the count of the trainer, which knows nothing of the one before
+const QVector<metric bluetoothdevice::*> &TrainingHandover::counts() {
+    static const QVector<metric bluetoothdevice::*> list{&bluetoothdevice::Distance, &bluetoothdevice::KCal,
+                                                         &bluetoothdevice::StepCount};
+    return list;
+}
+
+// Of these the mean and the maximum go on, the value itself was one of the old driver
+const QVector<metric bluetoothdevice::*> &TrainingHandover::readings() {
+    static const QVector<metric bluetoothdevice::*> list{&bluetoothdevice::Speed, &bluetoothdevice::Cadence,
+                                                         &bluetoothdevice::m_watt};
+    return list;
+}
+
+TrainingHandover::TrainingHandover(const bluetoothdevice &from)
+    : m_modes(from.evaluation.changes()), m_lastUpdate(from._lastTimeUpdate), m_begun(!from._firstUpdate),
+      m_paused(from.paused) {
+    for (metric bluetoothdevice::*total : totals())
+        m_totals.append(from.*total);
+    for (metric bluetoothdevice::*count : counts())
+        m_counts.append(from.*count);
+    for (metric bluetoothdevice::*reading : readings())
+        m_readings.append(from.*reading);
+    m_readings.append(from.Heart);
+    for (int i = 0; i < bluetoothdevice::maxhrzone; i++)
+        m_heartZones[i] = from.hrZonesSeconds[i];
+}
+
+void TrainingHandover::giveTo(bluetoothdevice &to) const {
+    for (int i = 0; i < totals().size(); i++)
+        to.*totals().at(i) = m_totals.at(i);
+    for (int i = 0; i < counts().size(); i++)
+        (to.*counts().at(i)).carryOn(m_counts.at(i));
+    for (int i = 0; i < readings().size(); i++) {
+        metric &reading = to.*readings().at(i);
+        reading = m_readings.at(i);
+        reading.setRaw(to.evaluation.rawValues() && &reading != &to.Cadence);
+        reading.setValue(0);
+    }
+    to.Heart = m_readings.constLast(); // from the belt or the trainer, too old after a few seconds
+    for (int i = 0; i < bluetoothdevice::maxhrzone; i++)
+        to.hrZonesSeconds[i] = m_heartZones[i];
+    to._lastTimeUpdate = m_lastUpdate; // the time between the two drivers counts
+    to._firstUpdate = !m_begun;
+    to.evaluation.carryOn(m_modes, QTime(0, 0).secsTo(to.elapsedTime()));
+    to.setPaused(to.isPaused() || m_paused);
+}

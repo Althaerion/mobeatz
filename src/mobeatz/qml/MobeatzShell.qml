@@ -164,13 +164,12 @@ Item {
         value: shell.choosing && shell.visible && Qt.application.state === Qt.ApplicationActive
     }
 
-    // The driver of a trainer never changes during a training
+    // Another driver then takes over the training
     Binding {
         target: shell.app ? shell.app.devices : null
         property: "training"
         value: shell.inTraining
     }
-    readonly property bool driverProposed: app !== null && app.devices.crossTrainerProposed && !app.devices.training
 
     function endSimulation() {
         ended = false
@@ -258,15 +257,6 @@ Item {
                         wrapMode: Text.WordWrap
                         font { family: Style.textFont; pixelSize: 17 }
                     }
-                    Text {
-                        objectName: "driverHint"
-                        width: parent.width
-                        visible: shell.driverProposed
-                        text: "Der Trainer sendet Crosstrainer-Daten, läuft aber als Laufband."
-                        color: Style.accent
-                        wrapMode: Text.WordWrap
-                        font { family: Style.textFont; pixelSize: 17 }
-                    }
                     FrameButton {
                         objectName: "startButton"
                         width: parent.width
@@ -292,7 +282,7 @@ Item {
                     FrameButton {
                         objectName: "cardDevicesButton"
                         width: parent.width
-                        text: shell.driverProposed ? "Treiber umstellen" : "Trainer und Pulsgurt"
+                        text: "Trainer und Pulsgurt"
                         onClicked: shell.devicesOpen = true
                     }
                     FrameButton {

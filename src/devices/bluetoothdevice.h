@@ -63,6 +63,7 @@ class bluetoothdevice : public QObject {
     RawRecorder rawRecorder{this}; // Mobeatz: raw data of the training
     Evaluation evaluation{this};   // Mobeatz: corrects power and cadence of the trainer
     friend class Evaluation;
+    friend class TrainingHandover;
 
     bluetoothdevice();
 

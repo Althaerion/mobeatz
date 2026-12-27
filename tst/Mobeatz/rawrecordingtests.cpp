@@ -4,6 +4,7 @@
 #include "qzsettings.h"
 #include "rawrecorder.h"
 #include "rawrecording.h"
+#include "trainerdriver.h"
 #include "treadmillaccess.h"
 
 #include <QBluetoothAddress>
@@ -287,6 +288,7 @@ TEST_F(MobeatzRawRecordingTest, NamesTrainerVersionModeAndGainsButNoAddress) {
         ypooelliptical device;
         connectAs(device, QStringLiteral("MX-AS 1"));
         device.rawRecorder.setMode(QStringLiteral("rohwerte"));
+        device.setProperty(TrainerDriver::originProperty, QStringLiteral("automatik (no choice), address ends with 00:01"));
         TreadmillHeartRateTestAccess::feed(device, packet);
         wait(100);
         device.rawRecorder.setMode(QStringLiteral("automatik"));
@@ -295,6 +297,9 @@ TEST_F(MobeatzRawRecordingTest, NamesTrainerVersionModeAndGainsButNoAddress) {
     const RawRecording recording = read();
     EXPECT_EQ("ypooelliptical", recording.header[QStringLiteral("driver")].toString().toStdString());
     EXPECT_EQ("MX-AS 1", recording.header[QStringLiteral("trainer")].toString().toStdString());
+    EXPECT_EQ("automatik (no choice), address ends with 00:01",
+              recording.header[QStringLiteral("driverOrigin")].toString().toStdString());
+    EXPECT_FALSE(recording.testData().header.contains(QStringLiteral("driverOrigin")));
     EXPECT_EQ("1.2.3", recording.header[QStringLiteral("app")].toString().toStdString());
     EXPECT_EQ("rohwerte", recording.header[QStringLiteral("mode")].toString().toStdString());
     EXPECT_EQ(startTime, QDateTime::fromString(recording.header[QStringLiteral("start")].toString(), Qt::ISODateWithMs)

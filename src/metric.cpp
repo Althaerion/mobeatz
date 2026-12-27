@@ -150,6 +150,7 @@ void metric::clear(bool accumulator) {
     if (accumulator) {
         m_offset = m_value;
     }
+    m_carriedOn = false;
     m_max = 0;
     m_totValue = 0;
     m_countValue = 0;
@@ -314,7 +315,15 @@ double metric::average20s() {
 }
 
 
-void metric::operator=(double v) { setValue(v); }
+void metric::operator=(double v) {
+    if (m_carriedOn) { // Mobeatz: the value stays as it was
+        m_offset += v - m_value;
+        m_lapOffset += v - m_value;
+        m_value = v;
+        m_carriedOn = false;
+    }
+    setValue(v);
+}
 
 void metric::operator+=(double v) { setValue(m_value + v); }
 

@@ -189,6 +189,7 @@ QJsonObject RawRecorder::Private::createHeader() {
     return {
         {QStringLiteral("driver"), QString::fromLatin1(device->metaObject()->className())},
         {QStringLiteral("driverChosen"), device->property(TrainerDriver::chosenProperty).toBool()},
+        {QStringLiteral("driverOrigin"), device->property(TrainerDriver::originProperty).toString()},
         {QStringLiteral("trainer"), trainer},
         {QStringLiteral("trainerWithoutAddress"), withoutAddress(trainer, device->bluetoothDevice.address())},
         {QStringLiteral("app"), QCoreApplication::applicationVersion()},

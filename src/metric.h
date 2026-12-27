@@ -52,6 +52,12 @@ class metric {
     void setPaused(bool p);
     /** Mobeatz: the value stays as it is set, without gain, offset and cap of the settings. */
     void setRaw(bool raw) { m_raw = raw; }
+    /** Mobeatz: goes on with a total of another driver. If this driver then sets the count of the trainer itself, that
+        one is the start and not an increase. */
+    void carryOn(const metric &before) {
+        *this = before;
+        m_carriedOn = true;
+    }
     void setLap(bool accumulator);
 
     static double calculateMaxSpeedFromPower(double power, double inclination);
@@ -95,6 +101,7 @@ class metric {
 
     bool paused = false;
     bool m_raw = false;
+    bool m_carriedOn = false;
 
     double applySettings(double v, bool applyGainAndOffset);
 };
