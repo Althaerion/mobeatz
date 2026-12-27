@@ -68,5 +68,8 @@ for m,x in {
  130:['Noch einhundertdreißig Minuten, immer schön weiter!'],
  140:['Noch einhundertvierzig Minuten, du bist auf Kurs!']}.items():
     for i,t in enumerate(x,1): a(f'rest-{m}-{i}',t)
+# Halbautomatik: danach kommt stufe-<n>
+for n in range(1,11):
+    for k,t in (('hoeher','höher'),('tiefer','tiefer')): a(f'{k}-{n}',f'Eine Stufe {t}!' if n==1 else f'{zahl(n).capitalize()} Stufen {t}!')
 with open('saetze.csv','w',encoding='utf-8',newline='') as f: csv.writer(f,delimiter=';',lineterminator='\n').writerows([('datei','satz','betonung')]+R)
 print(len(R),sum(len(t)+len(p)+1 for _,t,p in R)); assert len({r[0] for r in R})==len(R)

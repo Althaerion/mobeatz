@@ -14,6 +14,7 @@
 #include "ftptransfer.h"
 #include "healthconnect.h"
 #include "heartzoneeditor.h"
+#include "levelguide.h"
 #include "livestate.h"
 #include "planstore.h"
 #include "pulserecovery.h"
@@ -156,6 +157,7 @@ class MobeatzApp : public QObject {
     BodySync m_bodySync{&m_body};
     BackgroundDisplay m_background;
     Announcements m_announcements{m_live};
+    LevelGuide m_levelGuide;
     PlanStore m_plans;
     Replay m_replay{this};
     StandardTests m_standardTests;

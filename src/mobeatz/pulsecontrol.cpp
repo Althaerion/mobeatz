@@ -112,12 +112,13 @@ QString PulseControl::refusal() const {
         return QStringLiteral("Starte zuerst das Training.");
     if (!m_control)
         return QStringLiteral("Dieser Trainer lässt sich nicht steuern.");
-    if (!m_control->controllable())
+    const bool guides = m_control->guides();
+    if (!guides && !m_control->controllable())
         return m_control->refusal();
     const int level = m_control->expected();
     if (level == 0 || m_control->reported() == 0)
         return QStringLiteral("Der Trainer meldet keine Stufe.");
-    if (level > maximumLevel())
+    if (!guides && level > maximumLevel())
         return QStringLiteral("Der Trainer steht auf Stufe %1, das ist über der Höchststufe.").arg(level);
     if (m_heartAt < 0 || m_now - m_heartAt >= silentTime)
         return QStringLiteral("Kein Puls. Prüfe den Pulsgurt.");
@@ -311,20 +312,25 @@ void PulseControl::regulate(qint64 now) {
     if (now - m_sameSince >= (atTarget ? brokenTimeAtTarget : brokenTime) && now - m_heartAt < silentTime)
         return end(Paused, PulseEvent::Frozen);
     const bool answered = m_control->state() == ResistanceControl::Following;
-    if (!answered && now - m_changedAt >= answerTime)
+    const bool guiding = m_control->guiding(); // the person may take her time, and any level
+    if (!guiding && !answered && now - m_changedAt >= answerTime)
         return end(Paused, PulseEvent::NoAnswer);
     const int level = m_control->level();
     const int maximum = maximumLevel();
-    if (level > maximum)
+    if (!guiding && level > maximum)
         return end(Paused, PulseEvent::AboveMaximum);
 
-    if (!answered)
-        return setStatus(QStringLiteral("Wartet auf den Trainer"));
+    PowerControl::Order order;
+    order.maximumLevel = maximum;
+    if (!answered) {
+        order.power = m_power;
+        if (guiding) // only lowers now, when she suddenly pedals faster
+            m_powerControl->hold(order);
+        return setStatus(guiding ? QStringLiteral("Wartet, bis die Stufe steht") : QStringLiteral("Wartet auf den Trainer"));
+    }
 
     watchCadence(now);
     measurePower(now, level);
-    PowerControl::Order order;
-    order.maximumLevel = maximum;
     const QString status = judge(now, level, order);
     order.power = m_power;
     // The pulse of now comes from the power of some time ago
@@ -335,7 +341,8 @@ void PulseControl::regulate(qint64 now) {
     if (change.after != change.before) {
         m_changedAt = now;
         m_lastRaised = change.after > change.before;
-        if (order.step == 0 || (order.step > 0) != m_lastRaised) { // only for the power
+        const int step = guiding ? change.step : order.step;
+        if (step == 0 || (step > 0) != m_lastRaised) { // only for the power
             note(m_lastRaised ? PulseEvent::Loaded : PulseEvent::Relieved, change.after, change);
         } else {
             m_steppedAt = now;
@@ -347,17 +354,18 @@ void PulseControl::regulate(qint64 now) {
                 m_expected = qMax(m_least, change.expected);
                 m_power = m_expected;
             } else {
-                if (!m_lastLowered) {
+                if (!m_lastLowered && !change.own) { // she may only be tired, that says nothing about the pulse
                     m_tooMuch = qIsFinite(cause) ? cause : 0; // unknown: no raise
                     m_tooMuchCadence = qIsFinite(cause) ? causeCadence : 0;
                 }
-                m_loweredAt = now;
+                if (!change.own)
+                    m_loweredAt = now;
                 m_least = 0;
                 m_expected = change.expected;
                 m_power = change.power; // until it is measured: a wrong guess must not lower further
             }
             m_lastLowered = !m_lastRaised;
-            note(m_lastRaised ? PulseEvent::Raised : PulseEvent::Lowered, change.after, change);
+            note(change.own ? PulseEvent::SetByPerson : m_lastRaised ? PulseEvent::Raised : PulseEvent::Lowered, change.after, change);
         }
     }
     setStatus(status);
@@ -415,6 +423,7 @@ QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) c
                                                                          heart > goal + muchTooHigh));
         if (level > 1 && mayChange && lower)
             order.step = -1;
+        order.still = -1;
         return overMaximum ? QStringLiteral("Puls über dem Maximalpuls")
                : level > 1 ? QStringLiteral("Puls zu hoch")
                            : QStringLiteral("Puls zu hoch, niedrigste Stufe erreicht");
@@ -437,6 +446,8 @@ QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) c
     order.tooMuch = sinceLowered < againTooHigh && !slower ? m_tooMuch * nearlyTooMuch : qInf();
     order.mayRaise = mayChange && (!m_lastRaised || waited >= 2 * interval() * 1000) && now - m_heartAt <= recent &&
                      qIsFinite(slope) && qMax(heart, farther) <= goal && sinceLowered >= raiseAfterLowering;
+    if (tooLow && qIsFinite(slope) && farther <= goal)
+        order.still = 1;
     if (order.mayRaise && tooLow && farther < goal - tolerance && (!m_stepped || now - m_steppedAt >= delay() * effectTime))
         order.step = 1; // the pulse itself says so
     else if (m_fasterSince >= 0)

@@ -172,6 +172,7 @@ MobeatzPage {
                 }
             }
 
+            Note { text: "Die Stufe zum Stellen hörst du, wenn „Watt halten“ oder „Puls halten“ sie nur ansagt. Eine höhere kommt erst, wenn sie ein paar Sekunden gilt, eine niedrigere sofort. Stellst du nichts, wird sie einmal wiederholt." }
             Note { text: "Mit einer Vorgabe geht es um Wechsel, Hälfte und Ende. Was du geschafft hast, sagt die Stimme dann nicht." }
             Note { text: "Geschaffte Zeit hörst du alle zehn Minuten, ab zwei Stunden alle halbe Stunde. Die letzten fünf Minuten gibt es ab einer Viertelstunde Zielzeit. Lägen zwei Zeitansagen näher als drei Minuten beieinander, entfällt die unwichtigere." }
             Note { text: "Die Aufnahmen brauchen kein Internet. Für krumme Werte wie 155 Watt gibt es keine, dann spricht die deutsche Stimme deines Handys." }

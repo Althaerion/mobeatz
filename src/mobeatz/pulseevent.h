@@ -27,6 +27,7 @@ struct PulseEvent {
         // Only to hold the power that the pulse needs, because the person pedals faster or slower
         Relieved,
         Loaded,
+        SetByPerson, ///< While the app only says the levels: this one she has chosen herself
     };
 
     int second = 0; ///< Of the training, without pauses

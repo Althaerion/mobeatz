@@ -24,6 +24,14 @@ class ResistanceBar : public QObject {
     Q_PROPERTY(int level READ level NOTIFY changed)
     Q_PROPERTY(bool canLower READ canLower NOTIFY changed)
     Q_PROPERTY(bool canRaise READ canRaise NOTIFY changed)
+    /** The regulation only says the level (ResistanceControl::guiding): wanted takes the place of minus and plus. */
+    Q_PROPERTY(bool guiding READ guiding NOTIFY changed)
+    /** The level the person should set. */
+    Q_PROPERTY(int wanted READ wanted NOTIFY changed)
+    /** How far that is: "noch +3", "noch −2" or "passt". */
+    Q_PROPERTY(QString missing READ missing NOTIFY changed)
+    /** Down, that matters more. */
+    Q_PROPERTY(bool lowering READ lowering NOTIFY changed)
     /** Of a regulation, 0 without one. */
     Q_PROPERTY(int target READ target NOTIFY changed)
     Q_PROPERTY(QString unit READ unit NOTIFY changed)
@@ -41,8 +49,12 @@ class ResistanceBar : public QObject {
     QVariantList modes() const;
     QString mode() const;
     int level() const { return m_control->expected(); }
-    bool canLower() const { return m_control->controllable() && level() > 1; }
-    bool canRaise() const { return m_control->controllable() && level() > 0 && level() < m_control->highest(); }
+    bool canLower() const { return m_control->controllable() && !guiding() && level() > 1; }
+    bool canRaise() const { return m_control->controllable() && !guiding() && level() > 0 && level() < m_control->highest(); }
+    bool guiding() const { return m_control->guiding(); }
+    int wanted() const { return m_control->wanted(); }
+    QString missing() const;
+    bool lowering() const { return guiding() && wanted() < level(); }
     int target() const;
     QString unit() const;
     QString status() const;
@@ -67,6 +79,8 @@ class ResistanceBar : public QObject {
 
   private:
     ResistanceMode *current() const;
+    /** What is chosen can work with this trainer: the hand sets the level by the app, a regulation may only say it. */
+    bool usable() const { return m_control->controllable() || (current() && m_control->guides()); }
     bool planWaits() const { return !current() && m_control->interrupted() == ResistanceControl::Plan; }
     void refresh();
 

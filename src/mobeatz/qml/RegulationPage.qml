@@ -11,6 +11,11 @@ MobeatzPage {
     property string targetLabel
     property string targetUnit
     property string windowUnit
+    property QtObject resistance: null // ResistanceControl
+    readonly property bool guides: resistance !== null && resistance.guides // it only says the level
+    // Read again when one of the lists changes
+    readonly property bool silent: app !== null && app.functions.list.length > 0 && app.announcements.kinds.length > 0
+                                   && !app.announcements.tellsLevels()
     readonly property bool active: control !== null && control.state === 1 // ResistanceMode.Active
     default property alias explanations: explanations.data
 
@@ -112,6 +117,37 @@ MobeatzPage {
                 id: explanations
                 width: grid.half
                 spacing: 10
+                FunctionRow {
+                    objectName: page.name + "Guides"
+                    width: parent.width
+                    text: "Ansagen statt stellen"
+                    note: page.resistance === null || page.resistance.controllable
+                          ? "Die App sagt dir die Stufe an, du stellst sie am Trainer." + (page.active ? " Zum Ändern erst „Stopp“." : "")
+                          : "Dieser Trainer nimmt keine Stufen an. Die App sagt sie dir an, du stellst sie."
+                    checked: page.guides
+                    enabled: page.resistance !== null && page.resistance.controllable && !page.active
+                    onClicked: {
+                        page.resistance.guides = checked
+                        checked = Qt.binding(function () { return page.guides }) // the click has set it
+                    }
+                }
+                Note {
+                    objectName: page.name + "GuidesSilently"
+                    visible: page.guides && page.silent
+                    text: "Die Ansagen dafür sind ausgeschaltet. So siehst du die Stufe nur in der Leiste."
+                    color: Style.accent
+                }
+                FrameButton {
+                    objectName: page.name + "GuidesAloud"
+                    visible: page.guides && page.silent
+                    width: parent.width
+                    text: "Ansagen einschalten"
+                    fill: Style.card; ink: Style.text
+                    onClicked: {
+                        page.app.functions.switchOn("announcements")
+                        page.app.announcements.setKind("handstufe", true)
+                    }
+                }
                 Note {
                     objectName: page.name + "ControlWarning"
                     text: "Noch an keinem echten Trainer geprüft. Wähle beim ersten Versuch eine Höchststufe, die du leicht schaffst, und bleib in der Nähe von „Stopp“."

@@ -90,8 +90,7 @@ TEST_F(MobeatzResistanceBarTest, TellsThatTheTrainerTakesNoLevelsAtAll) {
     bar.step(1);
     EXPECT_EQ(QList<int>{}, sent());
     bar.choose("pulse");
-    EXPECT_EQ(sentence, control.refusal());
-    EXPECT_FALSE(control.start());
+    EXPECT_EQ("", control.refusal()) << "it says them";
     trainer.online = false;
     seconds(1);
     EXPECT_EQ("Keine Verbindung zum Trainer", bar.status());
@@ -186,6 +185,44 @@ TEST_F(MobeatzResistanceBarTest, StaysInAGapAndOffersToGoOnAfterIt) {
     EXPECT_EQ("Vorgabe stellt seit der Unterbrechung nicht mehr", bar.status());
     EXPECT_TRUE(bar.act());
     EXPECT_EQ(Owner::Plan, resistance.owner());
+}
+
+// ---- The app says the level, the person sets it (Halbautomatik)
+
+TEST_F(MobeatzResistanceBarTest, ShowsTheWantedLevelOnATrainerThatTakesNone) {
+    trainer.takesLevels = false;
+    trainer.sends = PulseTrainer::OfTheLevel;
+    bar.choose("pulse");
+    seconds(10);
+    EXPECT_EQ("Aus. Sie sagt die Stufe an, du stellst sie", bar.status()) << "not that the trainer takes none";
+    EXPECT_FALSE(bar.warning());
+    EXPECT_FALSE(bar.guiding());
+    EXPECT_EQ("Start", bar.action());
+    ASSERT_TRUE(control.start()) << qPrintable(control.refusal());
+    EXPECT_TRUE(bar.guiding());
+    EXPECT_EQ(6, bar.wanted());
+    EXPECT_EQ("passt", bar.missing());
+    QSignalSpy changes(&bar, &ResistanceBar::changed);
+    seconds(60);
+    EXPECT_GE(changes.count(), 1);
+    EXPECT_EQ(7, bar.wanted());
+    EXPECT_EQ("noch +1", bar.missing());
+    EXPECT_FALSE(bar.lowering());
+    EXPECT_FALSE(bar.warning());
+    EXPECT_EQ("Puls noch zu niedrig", bar.status());
+    trainer.press(9); // on her way back
+    seconds(1);
+    EXPECT_EQ(9, bar.level());
+    EXPECT_EQ("noch −2", bar.missing());
+    EXPECT_TRUE(bar.lowering());
+    bar.step(1);
+    EXPECT_EQ(PulseControl::Active, control.state());
+    EXPECT_TRUE(bar.act());
+    EXPECT_FALSE(bar.guiding());
+    EXPECT_EQ(0, bar.wanted());
+    bar.choose("hand");
+    EXPECT_EQ("Dieser Trainer nimmt über Bluetooth keine Stufen an. Stell sie am Gerät.", bar.status());
+    EXPECT_EQ(QList<int>{}, sent());
 }
 
 } // namespace

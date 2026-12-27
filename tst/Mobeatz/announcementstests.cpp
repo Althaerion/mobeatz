@@ -7,6 +7,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QSignalSpy>
 #include <memory>
 
 namespace {
@@ -80,7 +81,7 @@ TEST_F(MobeatzAnnouncementsTest, ListFilesAndCodeKnowTheSameRecordings) {
         if (!line.isEmpty())
             listed.append(QString::fromUtf8(line.split(';').constFirst()));
     listed.sort();
-    EXPECT_EQ(207, listed.size());
+    EXPECT_EQ(227, listed.size());
 
     QStringList files;
     const QDir folder(QStringLiteral("../src/android/assets/mobeatz/ansagen"));
@@ -111,6 +112,10 @@ TEST_F(MobeatzAnnouncementsTest, ListFilesAndCodeKnowTheSameRecordings) {
         for (int minutes = 10; minutes <= 140; minutes += 10)
             QMetaObject::invokeMethod(live.targetTime(), "remainingTime", Q_ARG(int, minutes));
     }
+    for (int levels = 1; levels <= 10; levels++) {
+        announcements.sayLevel(11, 11 + levels);
+        announcements.sayLevel(11, 11 - levels);
+    }
     for (const QString &said : speaker->said)
         use(said.split(QLatin1Char('+')));
     QStringList all = used.values();
@@ -131,6 +136,42 @@ TEST_F(MobeatzAnnouncementsTest, WithoutARecordingForAPartThePhoneSaysTheWholeSe
     EXPECT_EQ(QStringLiteral("Jetzt Zone 2! Eine Minute und eine Sekunde lang."), sentence(61, Zone, 2));
     EXPECT_EQ(QStringLiteral("Jetzt Zone 2! Eine Stunde und 5 Minuten lang."), sentence(3900, Zone, 2));
     EXPECT_EQ(QStringLiteral("Jetzt Zone 2! 2 Stunden lang."), sentence(7200, Zone, 2));
+}
+
+// ---- The level to set by hand (Halbautomatik)
+
+TEST_F(MobeatzAnnouncementsTest, TellsDirectionNumberAndLevel) {
+    announcements.sayLevel(6, 9);
+    announcements.sayLevel(9, 8);
+    EXPECT_EQ(lines({"hoeher-3+stufe-9", "tiefer-1+stufe-8"}), lines(speaker->said));
+    speaker->said.clear();
+    announcements.sayLevel(3, 16);
+    announcements.sayLevel(33, 32);
+    EXPECT_EQ(lines({"(13 Stufen höher! Jetzt Stufe 16!)", "(Eine Stufe tiefer! Jetzt Stufe 32!)"}), lines(speaker->said))
+        << "without a recording";
+}
+
+TEST_F(MobeatzAnnouncementsTest, TheLevelToSetCanBeSwitchedOffByItself) {
+    EXPECT_TRUE(announcements.tellsLevels());
+    announcements.setKind("handstufe", false);
+    EXPECT_FALSE(announcements.tellsLevels());
+    announcements.sayLevel(6, 9);
+    EXPECT_EQ("", lines(speaker->said));
+    announcements.playExample("handstufe");
+    EXPECT_EQ("hoeher-3+stufe-9", lines(speaker->said));
+    announcements.setKind("handstufe", true);
+    switchOn(false);
+    EXPECT_FALSE(announcements.tellsLevels());
+    announcements.sayLevel(6, 9);
+    EXPECT_EQ(1, speaker->said.size());
+}
+
+TEST_F(MobeatzAnnouncementsTest, TellsThatItSpeaksAboutSomethingElse) {
+    QSignalSpy others(&announcements, &Announcements::otherSaid);
+    announcements.sayLevel(6, 9);
+    EXPECT_EQ(0, others.count());
+    QMetaObject::invokeMethod(live.targetTime(), "praise", Q_ARG(int, 10));
+    EXPECT_EQ(1, others.count());
 }
 
 // ---- With a plan
@@ -545,7 +586,7 @@ TEST_F(MobeatzAnnouncementsTest, TheExampleOfAKindIsItsSentenceAlsoWithEverythin
         const QString id = kind["id"].toString();
         announcements.setKind(id, false);
     }
-    EXPECT_EQ(lines({"Geschaffte Zeit", "Restzeit", "Hälfte", "Letzte fünf Minuten", "Geschafft",
+    EXPECT_EQ(lines({"Geschaffte Zeit", "Restzeit", "Hälfte", "Letzte fünf Minuten", "Geschafft", "Stufe, die du stellst",
                      "Wechsel der Vorgabe", "Zehn Sekunden vorher", "Letzter Abschnitt"}),
               lines(titles));
     switchOn(false);

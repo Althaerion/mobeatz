@@ -747,4 +747,130 @@ TEST_F(MobeatzPowerControlTest, WorksThroughTheDriverOfTheCrosstrainer) {
     EXPECT_EQ(Control::Paused, control.state());
 }
 
+// ---- The app says the level, the person sets it (Halbautomatik)
+
+/** A trainer that takes no levels and is known. Level 8 at 60 rpm are 120 W, a level more or less are 9 W. */
+class MobeatzPowerGuidanceTest : public PowerTraining {
+  protected:
+    void beginAt(double level, int target) {
+        learn();
+        trainer.press(level);
+        trainer.takesLevels = false;
+        control.setTarget(target);
+        run(20);
+        ASSERT_TRUE(control.start()) << qPrintable(control.refusal());
+    }
+    void TearDown() override { EXPECT_TRUE(sent().isEmpty()) << "a trainer without a control point gets nothing"; }
+};
+
+TEST_F(MobeatzPowerGuidanceTest, SaysTheLevelForTheTargetAndGoesOnFromTheOneThePersonSets) {
+    beginAt(8, 156);
+    run(15);
+    EXPECT_EQ(12, resistance.wanted());
+    run(60); // nobody has to hurry
+    EXPECT_EQ(12, resistance.wanted());
+    EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+    for (const int level : {9, 10, 11, 12}) { // tapped
+        trainer.press(level);
+        run(2);
+        EXPECT_EQ(12, resistance.wanted());
+    }
+    run(60);
+    EXPECT_EQ(12, resistance.wanted());
+    EXPECT_TRUE(shows("Watt im Ziel")) << qPrintable(control.status());
+    EXPECT_EQ(Control::Active, control.state());
+}
+
+TEST_F(MobeatzPowerGuidanceTest, AnotherLevelIsNoReasonToPause) {
+    beginAt(8, 156);
+    run(15);
+    trainer.press(16); // 192 W
+    run(5);
+    EXPECT_EQ(16, resistance.wanted()) << "first it looks at the watts there";
+    run(20);
+    EXPECT_EQ(12, resistance.wanted());
+    trainer.press(7);
+    run(60);
+    EXPECT_EQ(12, resistance.wanted());
+    EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+}
+
+TEST_F(MobeatzPowerGuidanceTest, LoweringComesAtOnceAlsoWhileThePersonStillSetsMore) {
+    beginAt(8, 156);
+    run(15);
+    ASSERT_EQ(12, resistance.wanted());
+    trainer.press(10);
+    run(2);
+    trainer.press(11);
+    trainer.cadence = 85; // 208 W, level 7 are 157 W
+    run(3);
+    EXPECT_EQ(7, resistance.wanted());
+}
+
+TEST_F(MobeatzPowerGuidanceTest, WhatFitsByItselfIsNoLongerWanted) {
+    beginAt(8, 156);
+    run(15);
+    ASSERT_EQ(12, resistance.wanted());
+    trainer.cadence = 78; // 156 W
+    run(8);
+    EXPECT_EQ(8, resistance.wanted());
+    trainer.cadence = 0;
+    run(8);
+    EXPECT_EQ(8, resistance.wanted()) << "nobody pedals";
+}
+
+TEST_F(MobeatzPowerGuidanceTest, TheWantedLevelIsNeverAboveTheHighestOne) {
+    control.setMaximumLevel(10);
+    beginAt(8, 190);
+    run(15);
+    EXPECT_EQ(10, resistance.wanted());
+    trainer.press(13);
+    run(20);
+    EXPECT_EQ(10, resistance.wanted()) << "also when the person goes there";
+    EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+    control.stop();
+    run(2);
+    EXPECT_TRUE(control.start()) << qPrintable(control.refusal());
+    run(2);
+    EXPECT_EQ(10, resistance.wanted());
+}
+
+TEST_F(MobeatzPowerGuidanceTest, OnAnUnknownTrainerItIsOneLevelAfterTheOther) {
+    trainer.takesLevels = false;
+    control.setTarget(156);
+    run(2);
+    ASSERT_TRUE(control.start()) << qPrintable(control.refusal());
+    run(60);
+    EXPECT_EQ(9, resistance.wanted());
+    trainer.press(9);
+    run(15);
+    EXPECT_EQ(10, resistance.wanted());
+}
+
+TEST_F(MobeatzPowerGuidanceTest, TheWantedLevelDoesNotFlickerWithAnUnevenPerson) {
+    beginAt(8, 160);
+    QSignalSpy changes(&resistance, &ResistanceControl::wantedChanged);
+    const double cadences[] = {60, 62, 59, 57, 61, 63, 60, 58};
+    for (int i = 0; i < 120; i++) {
+        trainer.cadence = cadences[i % 8];
+        run(1);
+    }
+    EXPECT_LE(changes.count(), 2);
+}
+
+TEST_F(MobeatzPowerGuidanceTest, ATrainerThatTakesLevelsIsOnlyToldWhenThePersonWantsIt) {
+    learn();
+    trainer.press(8);
+    control.setTarget(156);
+    resistance.setGuides(true);
+    run(20);
+    begin();
+    run(20);
+    EXPECT_EQ(12, resistance.wanted());
+    EXPECT_TRUE(sent().isEmpty());
+    trainer.press(12);
+    run(20);
+    EXPECT_EQ(Control::Active, control.state());
+}
+
 } // namespace

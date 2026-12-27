@@ -21,6 +21,9 @@ class LiveState;
  * raise. It never goes above the highest level the person allows, and leaves the level as it is when it ends or pauses.
  * Only start() makes it active: nothing resumes it by itself, and nothing of that is stored.
  *
+ * When the trainer takes no levels, or the person wants it so, it only says the level (ResistanceControl::guiding). It
+ * calculates the same way, but a change counts from the moment the person has made it, whatever level she took.
+ *
  * While PulseControl is active this one is off, but sets the level for it, see hold().
  */
 class PowerControl : public ResistanceMode {
@@ -88,11 +91,15 @@ class PowerControl : public ResistanceMode {
         int maximumLevel = 1;
         bool mayRaise = false;    ///< One level, when the power is too low
         int step = 0;             ///< The pulse wants one level more (1) or less (-1), whatever the power is
+        int still = 0;            ///< While guiding: a step this way that the person was told is still right
     };
     struct Answer {
         int before = 0, after = 0; ///< Levels, the same when it changed nothing
         double power = qQNaN();    ///< W before
         double expected = qQNaN(); ///< W on the level after a step
+        // Only while guiding
+        int step = 0;              ///< The Order::step this change comes from
+        bool own = false;          ///< The person did it without being told so
     };
     /** PulseControl has started. */
     void beginToHold();
@@ -140,6 +147,7 @@ class PowerControl : public ResistanceMode {
         int maximumLevel, largestRaise;
         bool mayRaise;
         bool direct; // straight to the level for the target, however far, when the model is sure of it
+        int step;    // Order::step, while it is that what changes the level
     };
 
     void end(State state, const QString &why);
@@ -147,6 +155,14 @@ class PowerControl : public ResistanceMode {
     void note(const QString &what, int before, int after, const Values &values);
     void readValues(qint64 now);
     void regulate(qint64 now);
+    /** While guiding: the person has set this level. Her change counts like one of this control. */
+    void followed(int level);
+    /** While guiding: this level is wanted now. False when that is not new. */
+    bool want(int next);
+    /** While guiding: the person is above the highest level. True then, and at least that is wanted. */
+    bool limit(int level);
+    /** What is wanted no longer fits. direction: only that way, 0 for both. Nothing happens without guiding. */
+    void withdraw(int direction = 0);
     /** Changes the level if the power needs it. What it does or waits for, for the status. */
     QString adjust(qint64 now, int level);
     /** The person suddenly pedals faster and that is too much: lowers without waiting. False if not. */
@@ -159,6 +175,8 @@ class PowerControl : public ResistanceMode {
     double expected(int level, int next, const Values &values) const;
     /** what: with the places level before, after, power and target. */
     bool change(int level, int next, const Values &values, const QString &what);
+    /** What the next changes depend on. */
+    void remember(int level, int next, const Values &values);
     /** Of the samples younger than from and at least to ms old. level: only of those on it. */
     Values mean(qint64 now, qint64 from, qint64 to, int level = 0) const;
     /** The cadence is the same for some seconds. */
@@ -186,6 +204,10 @@ class PowerControl : public ResistanceMode {
     bool m_learns = false;
     Task m_task{};
     Answer m_answer;
+    // While guiding
+    int m_stood = 0;      // the last level the person set
+    int m_wanted = 0;     // the level she was told since then, 0 without one,
+    int m_wantedStep = 0; // and its step
     qint64 m_storedAt = 0; // the model
 
     qint64 m_changedAt = 0; // the last change, or start()

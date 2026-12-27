@@ -9,6 +9,7 @@
 namespace {
 const QString maximumLevelKey = QStringLiteral("mobeatz/maximum_level");
 constexpr int noMaximumLevel = 100;
+const QString guidesKey = QStringLiteral("mobeatz/guides");
 } // namespace
 
 ResistanceControl *ResistanceControl::instance() {
@@ -42,7 +43,8 @@ void ResistanceControl::allow(Owner owner) {
     m_interrupted = Nobody;
     m_lost = false;
     m_owner = owner;
-    m_level = 0;
+    m_level = m_wanted = 0;
+    m_guiding = (owner == HeartRate || owner == Power) && guides();
     m_state = Idle;
     m_held = false;
     emit changed();
@@ -71,17 +73,31 @@ void ResistanceControl::setMaximumLevel(int level) {
 }
 
 int ResistanceControl::highest() const {
-    return controllable() ? qBound(1, int(m_device->maxResistance()), maximumLevel()) : 0;
+    return controllable() || m_guiding ? qBound(1, int(m_device->maxResistance()), maximumLevel()) : 0;
+}
+
+bool ResistanceControl::regulable() const { return m_connected && dynamic_cast<elliptical *>(m_device.data()); }
+
+bool ResistanceControl::guides() const {
+    return regulable() && (!controllable() || QSettings().value(guidesKey, false).toBool());
+}
+
+void ResistanceControl::setGuides(bool on) {
+    QSettings().setValue(guidesKey, on);
+    emit changed();
 }
 
 int ResistanceControl::expected() const {
     const int level = reported();
+    if (m_guiding)
+        return level;
     return m_state == Waiting || level == 0 ? m_level : level;
 }
 
 bool ResistanceControl::setByHand(int level) {
     if (!controllable())
         return false;
+    m_guiding = false;
     if (m_owner != Hand) {
         if (m_owner != Nobody)
             m_interrupted = m_owner;
@@ -92,6 +108,10 @@ bool ResistanceControl::setByHand(int level) {
 }
 
 bool ResistanceControl::request(Owner owner, int level) {
+    if (m_guiding && owner == m_owner) {
+        want(qBound(1, level, highest()));
+        return true;
+    }
     if (owner == Nobody || owner != m_owner || m_state == Intervened || !controllable())
         return false;
     level = qBound(1, level, highest());
@@ -152,6 +172,42 @@ void ResistanceControl::expect(int level) {
     emit changed();
 }
 
+void ResistanceControl::want(int level) {
+    if (m_level == 0) { // the first one: from here
+        m_level = m_seen = reported();
+        m_seenSince = m_now;
+        m_state = Following;
+    }
+    if (level == m_wanted)
+        return;
+    m_wanted = level;
+    emit wantedChanged(m_seen, m_wanted);
+    emit changed();
+}
+
+void ResistanceControl::follow(qint64 now) {
+    const int level = reported();
+    if (level == 0 || m_level == 0)
+        return;
+    if (level != m_seen) {
+        m_seen = level;
+        m_seenSince = now;
+        emit changed();
+    }
+    if (level != m_level && level != m_wanted && now - m_seenSince < standingTime)
+        return setState(Waiting);
+    if (level != m_level) {
+        // Not yet as far as wanted: she may only have paused. Else the regulation finds out what fits now
+        const bool onTheWay = m_wanted > m_level ? level > m_level && level < m_wanted : level < m_level && level > m_wanted;
+        m_level = level;
+        m_state = Following;
+        if (!onTheWay)
+            want(level);
+        emit changed();
+    }
+    setState(Following);
+}
+
 int ResistanceControl::reported() const {
     if (!m_device || TrainingHandover::waitsForValues(*m_device))
         return 0;
@@ -170,6 +226,7 @@ void ResistanceControl::update(bluetoothdevice *device, qint64 now) {
             if (m_owner != Hand)
                 m_interrupted = m_owner;
             m_owner = Nobody;
+            m_guiding = false;
             m_lost = true;
         }
         m_device = device;
@@ -184,6 +241,8 @@ void ResistanceControl::update(bluetoothdevice *device, qint64 now) {
         m_controllable = possible;
         emit changed();
     }
+    if (m_guiding)
+        return follow(now);
     if (m_level == 0 || m_state == Intervened)
         return;
 
