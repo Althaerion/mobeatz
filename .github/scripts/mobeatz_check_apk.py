@@ -60,10 +60,10 @@ def manifest_elements(xmltree):
 
 
 def microphone_problems(elements):
-    """Musiktakt listens on behind another app. Without one of these Android ends the app or gives only silence."""
+    """Musiktakt listens to the microphone or the phone, also behind another app. Without one of these Android refuses it."""
     problems = []
     permissions = [attrs.get("name") for tag, attrs in elements if tag == "uses-permission"]
-    for name in ("RECORD_AUDIO", "FOREGROUND_SERVICE_MICROPHONE"):
+    for name in ("RECORD_AUDIO", "FOREGROUND_SERVICE_MICROPHONE", "MODIFY_AUDIO_SETTINGS"):
         if "android.permission." + name not in permissions:
             problems.append("no permission " + name)
     # Its own service: the one of the training runs without the permission for the microphone

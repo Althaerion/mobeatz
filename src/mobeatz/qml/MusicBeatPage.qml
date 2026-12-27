@@ -8,7 +8,8 @@ MobeatzPage {
     objectName: "musicBeatPage"
     title: "Musiktakt"
     readonly property QtObject music: app ? app.live.musicBeat : null
-    readonly property bool listening: music !== null && music.source === 1
+    readonly property int source: music ? music.source : 0 // MusicBeat::Source
+    readonly property bool listening: source !== 0
     readonly property bool found: music !== null && !isNaN(music.foundBpm)
     readonly property bool sure: music !== null && !isNaN(music.bpm)
     readonly property bool twoCadences: music !== null && music.cadences.length === 2
@@ -104,7 +105,7 @@ MobeatzPage {
                         }
                         Label {
                             objectName: "beatSource"
-                            text: "Quelle: " + (page.listening ? "Mikrofon" : "Mittippen")
+                            text: "Quelle: " + ["Mittippen", "Mikrofon", "Ton des Handys"][page.source]
                         }
                     }
                 }
@@ -141,7 +142,8 @@ MobeatzPage {
             Column {
                 width: content.half
                 spacing: 12
-                Row {
+                Flow {
+                    width: parent.width
                     spacing: 8
                     Choice {
                         objectName: "tapsButton"
@@ -150,10 +152,17 @@ MobeatzPage {
                         onClicked: page.music.useTaps()
                     }
                     Choice {
+                        objectName: "phoneSoundButton"
+                        visible: page.music !== null && page.music.phoneSoundOffered
+                        text: "Ton des Handys"
+                        selected: page.source === 2
+                        onClicked: page.music.usePhoneSound()
+                    }
+                    Choice {
                         objectName: "microphoneButton"
                         visible: page.music !== null && page.music.microphoneObstacle === ""
                         text: "Mikrofon"
-                        selected: page.listening
+                        selected: page.source === 1
                         onClicked: page.music.useMicrophone()
                     }
                 }
@@ -188,6 +197,11 @@ MobeatzPage {
                     }
                 }
                 Note {
+                    objectName: "phoneSoundNote"
+                    visible: page.music !== null && page.music.phoneSoundOffered
+                    text: "Für den Ton des Handys starte zuerst die Musik, zum Beispiel in Spotify. Es geht mit und ohne Kopfhörer, das Mikrofon bleibt dabei aus. Android fragt trotzdem nach der Erlaubnis, Audio aufzunehmen."
+                }
+                Note {
                     objectName: "microphoneNote"
                     text: page.music === null ? "" : page.music.microphoneObstacle !== "" ? (page.music.notice === "" ? page.music.microphoneObstacle : "")
                           : "Für das Mikrofon muss die Musik aus einem Lautsprecher kommen und das Handy offen liegen. Es ist immer das eingebaute."
@@ -195,7 +209,7 @@ MobeatzPage {
                 }
                 Note {
                     objectName: "privacyNote"
-                    text: "Der Ton bleibt im Arbeitsspeicher dieses Handys und wird sofort wieder verworfen. Mobeatz speichert und verschickt ihn nicht. Das Mikrofon läuft nur, wenn du es hier einschaltest: ohne Training nur auf dieser Seite, im Training bis zum Ende."
+                    text: "Der Ton bleibt im Arbeitsspeicher dieses Handys und wird sofort wieder verworfen. Mobeatz speichert und verschickt ihn nicht. Zugehört wird nur, wenn du es hier einschaltest: ohne Training nur auf dieser Seite, im Training bis zum Ende."
                 }
             }
         }
