@@ -6,6 +6,9 @@
 #include "trainingstore.h"
 
 #include <QSignalSpy>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QSqlRecord>
 #include <gtest/gtest.h>
 
 namespace {
@@ -130,6 +133,47 @@ TEST_F(MobeatzResumeStoreTest, AResumedTrainingStaysOneWithTheTimeBetweenAsAPaus
     EXPECT_EQ(1, info.pulseControl.size());
     EXPECT_EQ(QStringList({"1.mobraw", "2.mobraw"}), info.recordings);
     EXPECT_TRUE(std::isnan(info.heartRecovery)) << "of the middle of the training";
+}
+
+// From before Fortsetzen: all of it stays, and nobody knows on which machine it was
+TEST_F(MobeatzResumeStoreTest, TheTrainingsOfTheVersionBeforeStay) {
+    QString id;
+    {
+        TrainingStore store(folder.path());
+        id = trained(store, 600);
+        ASSERT_TRUE(store.edit(id, {{"name", "Hügel"}, {"note", "gut"}}));
+    }
+    QVector<QStringList> steps = TrainingStore::schema();
+    while (!steps.isEmpty() && !steps.constLast().join(' ').contains("resume"))
+        steps.removeLast();
+    ASSERT_FALSE(steps.isEmpty());
+    steps.removeLast();
+    {
+        QSqlDatabase database = QSqlDatabase::addDatabase("QSQLITE", "before");
+        database.setDatabaseName(folder.filePath("before.sqlite"));
+        ASSERT_TRUE(database.open());
+        ASSERT_TRUE(TrainingStore::migrate(database, steps));
+        QSqlQuery query(database);
+        ASSERT_TRUE(query.exec("SELECT * FROM trainings"));
+        QStringList columns;
+        for (int i = 0; i < query.record().count(); i++)
+            columns << query.record().fieldName(i);
+        EXPECT_FALSE(columns.contains("resume"));
+        query.prepare("ATTACH DATABASE ? AS now");
+        query.addBindValue(folder.filePath("mobeatz.sqlite"));
+        ASSERT_TRUE(query.exec());
+        ASSERT_TRUE(query.exec(QString("INSERT INTO trainings (%1) SELECT %1 FROM now.trainings").arg(columns.join(','))));
+    }
+    QSqlDatabase::removeDatabase("before");
+    ASSERT_TRUE(QFile::remove(folder.filePath("mobeatz.sqlite")));
+    ASSERT_TRUE(QFile::rename(folder.filePath("before.sqlite"), folder.filePath("mobeatz.sqlite")));
+
+    TrainingStore store(folder.path());
+    ASSERT_EQ(1, store.all().size());
+    EXPECT_EQ("Hügel", store.info(id).name.toStdString());
+    EXPECT_EQ("gut", store.info(id).note.toStdString());
+    EXPECT_EQ(600, store.load(id).power.size());
+    EXPECT_EQ(QString(), store.resumable(ELLIPTICAL, false, after(700)).id);
 }
 
 TEST_F(MobeatzResumeStoreTest, ResumesTwice) {
