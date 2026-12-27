@@ -1,2 +1,3 @@
 singleton Style 1.0 Style.qml
+singleton Later 1.0 Later.qml
 singleton ViewOrder 1.0 ViewOrder.qml
