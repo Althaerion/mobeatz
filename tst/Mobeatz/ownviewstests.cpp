@@ -93,7 +93,7 @@ QStringList designs() {
     return list ? list->property("all").toString().split(',') : QStringList{component.errorString()};
 }
 
-const QStringList factory{"Landschaft", "Orbit", "Plakat", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic"};
+const QStringList factory{"Landschaft", "Orbit", "Plakat", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic", "Horizont"};
 
 TEST_F(MobeatzOwnViewsTest, OffersEveryDesignWithNameAndPictureAndAddsItAtTheEnd) {
     for (const QSize &size : {landscape, portrait}) {
@@ -131,7 +131,7 @@ TEST_F(MobeatzOwnViewsTest, OffersEveryDesignWithNameAndPictureAndAddsItAtTheEnd
 TEST_F(MobeatzOwnViewsTest, EveryUseOfADesignHasItsOwnFieldsExtraFieldsAndEffect) {
     set("fields/poster/landscape", QStringLiteral("{\"value1\":\"averagePower\"}"));
     set("fields/poster/effect", false);
-    set("view_order", QStringLiteral("poster,landscape,orbit,core,mountains,ladder,map,cycling,comic"));
+    set("view_order", QStringLiteral("poster,landscape,orbit,core,mountains,ladder,map,cycling,comic,horizont"));
     {
         Page page("ViewsPage.qml", {}, portrait);
         add(page, "design_poster");
@@ -141,7 +141,7 @@ TEST_F(MobeatzOwnViewsTest, EveryUseOfADesignHasItsOwnFieldsExtraFieldsAndEffect
         go(frame, 0);
         EXPECT_EQ("averagePower", frame["field0"]->property("metricId").toString());
         const int last = count(frame) - 1;
-        ASSERT_EQ(9, last);
+        ASSERT_EQ(10, last);
         go(frame, last);
         ASSERT_TRUE(shown(frame, "posterView"));
         EXPECT_NE("averagePower", frame["field0"]->property("metricId").toString()) << "it comes as from the factory";
@@ -154,7 +154,7 @@ TEST_F(MobeatzOwnViewsTest, EveryUseOfADesignHasItsOwnFieldsExtraFieldsAndEffect
         frame.click("doneButton");
     }
     Page frame("LiveFrame.qml", properties(), landscape);
-    go(frame, 9);
+    go(frame, 10);
     EXPECT_EQ("cadence", frame["field0"]->property("metricId").toString());
     EXPECT_TRUE(shown(frame, "extraField1"));
     go(frame, 0); // the first one is as it was
@@ -170,20 +170,20 @@ TEST_F(MobeatzOwnViewsTest, EveryUseOfADesignHasItsOwnFieldsExtraFieldsAndEffect
 }
 
 TEST_F(MobeatzOwnViewsTest, RemovesOneUseOfADesignAndKeepsTheOthersAsTheyAre) {
-    set("view_order", QStringLiteral("landscape,poster,poster-2,orbit,poster-3,core,mountains,ladder,map,cycling,comic"));
+    set("view_order", QStringLiteral("landscape,poster,poster-2,orbit,poster-3,core,mountains,ladder,map,cycling,comic,horizont"));
     set("fields/poster-3/landscape", QStringLiteral("{\"value1\":\"averagePower\"}"));
     set("hidden_views", QStringLiteral("poster-2"));
     {
         Page page("ViewsPage.qml", {}, portrait);
         tap(page, "remove_poster");
-        EXPECT_EQ(QStringList({"Landschaft", "Plakat 2", "Orbit", "Plakat 3", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic"}), names(page));
+        EXPECT_EQ(QStringList({"Landschaft", "Plakat 2", "Orbit", "Plakat 3", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic", "Horizont"}), names(page));
         EXPECT_FALSE(page["shown_poster-2"]->property("checked").toBool());
         EXPECT_TRUE(page["shown_poster-3"]->property("checked").toBool());
         tap(page, "up_poster-3");
-        EXPECT_EQ(QStringList({"Landschaft", "Plakat 2", "Plakat 3", "Orbit", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic"}), names(page));
+        EXPECT_EQ(QStringList({"Landschaft", "Plakat 2", "Plakat 3", "Orbit", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic", "Horizont"}), names(page));
     }
     Page again("ViewsPage.qml", {}, portrait);
-    EXPECT_EQ(QStringList({"Landschaft", "Plakat 2", "Plakat 3", "Orbit", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic"}), names(again));
+    EXPECT_EQ(QStringList({"Landschaft", "Plakat 2", "Plakat 3", "Orbit", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic", "Horizont"}), names(again));
     Page frame("LiveFrame.qml", properties(), landscape);
     go(frame, 1); // the hidden one is left out
     EXPECT_EQ("poster-3", frame.item->property("currentView").toString());
@@ -254,7 +254,7 @@ TEST_F(MobeatzOwnViewsTest, WhatWasRemovedDoesNotComeBackInTheNextViewOfTheDesig
 }
 
 TEST_F(MobeatzOwnViewsTest, TheLastShownViewCannotBeRemoved) {
-    set("hidden_views", QStringLiteral("landscape,orbit,poster,mountains,ladder,map,cycling,comic"));
+    set("hidden_views", QStringLiteral("landscape,orbit,poster,mountains,ladder,map,cycling,comic,horizont"));
     Page page("ViewsPage.qml", {}, portrait);
     EXPECT_FALSE(page["remove_core"]->isEnabled());
     tap(page, "remove_core");
@@ -272,7 +272,7 @@ TEST_F(MobeatzOwnViewsTest, TheLastShownViewCannotBeRemoved) {
 TEST_F(MobeatzOwnViewsTest, KeepsOrderAndSwitchesOfTheVersionBefore) {
     set("view_order", QStringLiteral("map,poster,landscape,core,mountains,ladder")); // Orbit and Cycling came later
     set("hidden_views", QStringLiteral("core"));
-    const QStringList before{"Karte", "Plakat", "Landschaft", "Kern", "Gebirge", "Leiter", "Orbit", "Cycling", "Comic"};
+    const QStringList before{"Karte", "Plakat", "Landschaft", "Kern", "Gebirge", "Leiter", "Orbit", "Cycling", "Comic", "Horizont"};
     {
         Page page("ViewsPage.qml", {}, portrait);
         EXPECT_EQ(before, names(page));
@@ -287,7 +287,7 @@ TEST_F(MobeatzOwnViewsTest, KeepsOrderAndSwitchesOfTheVersionBefore) {
 TEST_F(MobeatzOwnViewsTest, DamagedNamesOfViewsAreLeftOut) {
     set("view_order", QStringLiteral("poster-2,-,poster-1,poster-x,poster-02,gone-2,poster-2,-orbit,core-3,"));
     Page page("ViewsPage.qml", {}, portrait);
-    EXPECT_EQ(QStringList({"Plakat 2", "Kern 3", "Landschaft", "Plakat", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic"}), names(page));
+    EXPECT_EQ(QStringList({"Plakat 2", "Kern 3", "Landschaft", "Plakat", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic", "Horizont"}), names(page));
 }
 
 TEST_F(MobeatzOwnViewsTest, TheBackButtonLeavesTheDesignsFirst) {
@@ -345,18 +345,18 @@ TEST_F(MobeatzOwnViewsTest, ABackupBringsBackTheViewsOfItsTime) {
     };
     const QString today = QStringLiteral("{\"value1\":\"averagePower\"}"), then = QStringLiteral("{\"value1\":\"speed\"}");
     const auto changeAll = [&] {
-        set("view_order", QStringLiteral("orbit-2,orbit,core,-poster,-landscape,-mountains,-ladder,-map,-cycling,-comic"));
+        set("view_order", QStringLiteral("orbit-2,orbit,core,-poster,-landscape,-mountains,-ladder,-map,-cycling,-comic,-horizont"));
         set("hidden_views", QStringLiteral("orbit"));
         set("fields/orbit-2/landscape", today);
         set("fields/orbit/effect", false);
         set("fields/core/portrait_extra", true);
     };
     changeAll();
-    restore({{"mobeatz/view_order", "poster,landscape,orbit,orbit-2,core,mountains,ladder,map,cycling,comic"},
+    restore({{"mobeatz/view_order", "poster,landscape,orbit,orbit-2,core,mountains,ladder,map,cycling,comic,horizont"},
              {"mobeatz/hidden_views", "map"}, {"mobeatz/fields/orbit/landscape", then}});
     {
         Page page("ViewsPage.qml", {}, portrait);
-        EXPECT_EQ(QStringList({"Plakat", "Landschaft", "Orbit", "Orbit 2", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic"}), names(page));
+        EXPECT_EQ(QStringList({"Plakat", "Landschaft", "Orbit", "Orbit 2", "Kern", "Gebirge", "Leiter", "Karte", "Cycling", "Comic", "Horizont"}), names(page));
         EXPECT_TRUE(page["shown_orbit"]->property("checked").toBool());
         EXPECT_FALSE(page["shown_map"]->property("checked").toBool());
     }
@@ -378,7 +378,7 @@ TEST_F(MobeatzOwnViewsTest, ABackupBringsBackTheViewsOfItsTime) {
 }
 
 TEST_F(MobeatzOwnViewsTest, Screenshots) {
-    set("view_order", QStringLiteral("landscape,poster,orbit,poster-2,core,mountains,ladder,map,cycling,comic"));
+    set("view_order", QStringLiteral("landscape,poster,orbit,poster-2,core,mountains,ladder,map,cycling,comic,horizont"));
     set("hidden_views", QStringLiteral("core"));
     const char *folder = std::getenv("MOBEATZ_SHOTS");
     for (const QSize &size : {landscape, portrait}) {

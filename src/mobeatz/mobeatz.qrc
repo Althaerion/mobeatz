@@ -7,6 +7,7 @@
         <file>fonts/FamiljenGrotesk-Medium.ttf</file>
         <file>fonts/Lexend-ExtraBold.ttf</file>
         <file>previews/comic.png</file>
+        <file>previews/horizont.png</file>
         <file>previews/core.png</file>
         <file>previews/cycling.png</file>
         <file>previews/ladder.png</file>
@@ -66,6 +67,8 @@
         <file>qml/PlanPanel.qml</file>
         <file>qml/PlansPage.qml</file>
         <file>qml/PlanStepper.qml</file>
+        <file>qml/HorizonView.qml</file>
+        <file>qml/PosterFlames.qml</file>
         <file>qml/PosterView.qml</file>
         <file>qml/PowerControlPage.qml</file>
         <file>qml/PulseControlPage.qml</file>
