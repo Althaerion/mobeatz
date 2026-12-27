@@ -177,21 +177,129 @@ TEST_F(MobeatzPowerControlTest, DoesNotRelieveInTheWindowNorBelowTheFirstLevel) 
     EXPECT_EQ(QList<int>{1}, sent());
 }
 
-TEST_F(MobeatzPowerControlTest, ChangesUpTo3LevelsWhenItKnowsTheTrainer) {
+TEST_F(MobeatzPowerControlTest, GoesStraightToTheLevelWhenItKnowsTheTrainer) {
     learn();
     control.setTarget(183); // level 15 at 60 rpm
     begin();
     run(9);
     EXPECT_TRUE(sent().isEmpty());
     run(3);
-    EXPECT_EQ(QList<int>{11}, sent());
+    EXPECT_EQ(QList<int>{15}, sent());
     run(20);
-    EXPECT_EQ((QList<int>{14}), sent()) << "174 W are within the window";
+    EXPECT_TRUE(sent().isEmpty());
     control.stop();
     control.setTarget(100); // level 6: 102 W
     begin();
     run(60);
-    EXPECT_EQ((QList<int>{11, 8, 6}), sent());
+    EXPECT_EQ(QList<int>{6}, sent());
+}
+
+// In doubt a few levels: it knows those near the present one, but not the one for the target
+TEST_F(MobeatzPowerControlTest, GoesUpTo3LevelsWhenItDoesNotKnowTheLevelForTheTarget) {
+    for (const int level : {5, 6, 7, 8}) {
+        for (const double cadence : {50.0, 60.0, 70.0}) {
+            trainer.press(level);
+            trainer.cadence = cadence;
+            run(20);
+        }
+    }
+    trainer.cadence = 60;
+    run(10);
+    control.setTarget(210); // level 18
+    begin();
+    run(12);
+    const QList<int> first = sent();
+    ASSERT_EQ(1, first.size());
+    EXPECT_GT(first.first(), 9) << "it knows more than nothing";
+    EXPECT_LE(first.first(), 11);
+}
+
+TEST_F(MobeatzPowerControlTest, GoesStraightAcrossLevelsItHasNeverSeen) {
+    for (const int level : {17, 4}) {
+        for (const double cadence : {50.0, 60.0, 70.0}) {
+            trainer.press(level);
+            trainer.cadence = cadence;
+            run(30);
+        }
+    }
+    trainer.cadence = 60;
+    run(10);
+    control.setTarget(201); // level 17
+    begin();
+    run(12);
+    const QList<int> first = sent();
+    ASSERT_EQ(1, first.size());
+    EXPECT_NEAR(17, first.first(), 1);
+}
+
+TEST_F(MobeatzPowerControlTest, GoesStraightOnlyToTheHighestLevelOfThePerson) {
+    learn();
+    control.setMaximumLevel(13);
+    control.setTarget(220);
+    begin();
+    run(60);
+    EXPECT_EQ(QList<int>{13}, sent());
+    EXPECT_TRUE(shows("Höchststufe")) << qPrintable(control.status());
+}
+
+// The level for a cadence that does not stay would be the wrong one
+TEST_F(MobeatzPowerControlTest, LowersAtMost3LevelsWhileTheCadenceChanges) {
+    learn();
+    trainer.press(16);
+    control.setTarget(192); // at 60 rpm
+    begin();
+    run(20);
+    EXPECT_TRUE(sent().isEmpty());
+    for (int i = 0; i < 20; i++) {
+        trainer.cadence = i % 2 ? 66 : 54;
+        if (i == 6)
+            control.setTarget(80); // level 4
+        run(1);
+    }
+    int level = 16;
+    for (const int next : sent()) {
+        EXPECT_GE(next, level - 3);
+        level = next;
+    }
+    EXPECT_LT(level, 16);
+}
+
+TEST_F(MobeatzPowerControlTest, GoesStraightToTheLevelForTheNewCadenceOnceItIsSteady) {
+    learn();
+    trainer.press(8);
+    trainer.cadence = 80;
+    run(20);
+    control.setTarget(160); // level 8 at 80 rpm
+    begin();
+    run(20);
+    EXPECT_TRUE(sent().isEmpty());
+    for (double cadence = 80; cadence >= 60; cadence -= 4) {
+        trainer.cadence = cadence;
+        run(1);
+        EXPECT_TRUE(sent().isEmpty()) << cadence;
+    }
+    run(12);
+    EXPECT_EQ(QList<int>{12}, sent()) << "156 W at 60 rpm";
+    run(60);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+// A brake that is still on its way is no person who has pressed a button
+TEST_F(MobeatzPowerControlTest, WaitsForATrainerThatPassesEveryLevelOnTheWay) {
+    learn();
+    for (const int travel : {1, 2}) {
+        SCOPED_TRACE(travel);
+        trainer.press(4);
+        trainer.travel = 0;
+        run(20);
+        trainer.travel = travel;
+        control.setTarget(192); // level 16
+        begin();
+        run(60);
+        EXPECT_EQ(QList<int>{16}, sent());
+        EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+        control.stop();
+    }
 }
 
 TEST_F(MobeatzPowerControlTest, RelievesToTheLevelForTheNewCadence) {
@@ -209,7 +317,7 @@ TEST_F(MobeatzPowerControlTest, RelievesToTheLevelForTheNewCadence) {
     run(5);
     EXPECT_TRUE(sent().isEmpty());
     run(8);
-    EXPECT_EQ(QList<int>{10}, sent());
+    EXPECT_EQ(QList<int>{12}, sent());
 }
 
 TEST_F(MobeatzPowerControlTest, AReliefIsNeverMoreThan6Levels) {
@@ -272,7 +380,7 @@ TEST_F(MobeatzPowerControlTest, KnowsTheTrainerAgainAfterARestart) {
     ASSERT_TRUE(restarted.start()) << qPrintable(restarted.refusal());
     sent();
     train(12);
-    EXPECT_EQ(QList<int>{11}, sent());
+    EXPECT_EQ(QList<int>{15}, sent());
 }
 
 TEST_F(MobeatzPowerControlTest, LearnsNothingWhileTheFunctionIsOff) {

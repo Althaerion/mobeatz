@@ -109,6 +109,16 @@ TEST_F(MobeatzResistanceControlTest, TakesTheAnswerToAnOlderCommandForNoInterven
     EXPECT_EQ(0, interventions.count());
 }
 
+TEST_F(MobeatzResistanceControlTest, WaitsLongerWhileTheTrainerComesNearerButNotWhenItStops) {
+    control.allow(Control::Plan);
+    control.request(Control::Plan, 14);
+    for (int level = 7; level <= 11; level++)
+        report(level, 3);
+    EXPECT_EQ(Control::Waiting, control.state()) << "15 seconds";
+    report(11, 6);
+    EXPECT_EQ(Control::Intervened, control.state());
+}
+
 TEST_F(MobeatzResistanceControlTest, NoticesAButtonPressedAtTheTrainer) {
     control.allow(Control::Plan);
     control.request(Control::Plan, 14);

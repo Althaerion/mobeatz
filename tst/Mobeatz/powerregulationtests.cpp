@@ -14,6 +14,7 @@ class MobeatzPowerRegulationTest : public PowerTraining {
     quint32 seed = 7;
     double sway = 0;
     double exponent = 1; // of the cadence: above 1 the trainer becomes heavier with it
+    double strength = 1; // other than in the training before, the trainer gives so much more or less
     double unevenness = 1;
     double wanted = 55; // rpm
     double weakAbove = 1e9; // W, above it the person does not reach the wanted cadence
@@ -34,8 +35,8 @@ class MobeatzPowerRegulationTest : public PowerTraining {
                 aim *= std::pow(weakAbove / needed, 0.7);
             step += (aim - step) * 0.6; // legs need two seconds for another cadence
             trainer.cadence = step + sway;
-            trainer.basis = 0.8 * std::pow(trainer.cadence / 60, exponent - 1);
-            trainer.perLevel = 0.15 * std::pow(trainer.cadence / 60, exponent - 1);
+            trainer.basis = strength * 0.8 * std::pow(trainer.cadence / 60, exponent - 1);
+            trainer.perLevel = strength * 0.15 * std::pow(trainer.cadence / 60, exponent - 1);
             run(1);
             power.append(trainer.power(levelNow()));
             levels.append(int(levelNow()));
@@ -43,7 +44,7 @@ class MobeatzPowerRegulationTest : public PowerTraining {
     }
     double levelNow() { return trainer.currentResistance().value(); }
     double powerAt(double cadence, double level) const {
-        return cadence * std::pow(cadence / 60, exponent - 1) * (0.8 + 0.15 * level);
+        return cadence * strength * std::pow(cadence / 60, exponent - 1) * (0.8 + 0.15 * level);
     }
     /** One that the model has never seen: it knows trainers by their name. */
     void anotherTrainer() {
@@ -149,11 +150,57 @@ TEST_F(MobeatzPowerRegulationTest, RelievesFastWhenThePersonPedalsFaster) {
                               << " | " << settledAfter(target) << " | " << down << " + " << changes(0, 180) << std::endl;
                     for (int i = 1; i < 8; i++)
                         ASSERT_LE(levels.at(i), levels.at(i - 1)) << "before the cadence is steady";
-                    for (int i = 1; i < levels.size(); i++)
-                        ASSERT_LE(levels.at(i) - levels.at(i - 1), PowerControl::largestChange) << i;
+                    // However far it goes at once, never past the level for the target
+                    EXPECT_LE(*std::max_element(levels.begin(), levels.end()), 15);
                     EXPECT_LE(turns(0, 180), 1);
                     EXPECT_NEAR(14, levels.last(), 1);
                     EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
+                    control.stop();
+                }
+            }
+        }
+    }
+}
+
+// The person wants other watts, ten levels away. In an earlier training the trainer may have given more or less than now
+TEST_F(MobeatzPowerRegulationTest, GoesToTheLevelForAnotherTarget) {
+    std::cout << "10 levels at 68 rpm | s until in the window | W beyond the target | changes" << std::endl;
+    for (const double heavier : {1.0, 1.7}) {
+        for (const double weak : {1e9, 200.0}) {
+            for (const double today : {1.0, 1.15}) {
+                for (const bool up : {true, false}) {
+                    SCOPED_TRACE(testing::Message() << "exponent " << heavier << ", weak above " << weak
+                                                    << ", gives " << today << ", up " << up);
+                    exponent = heavier;
+                    trainer.delay = 3;
+                    weakAbove = 1e9;
+                    strength = 1;
+                    anotherTrainer();
+                    rideBefore();
+                    weakAbove = weak;
+                    strength = today;
+                    const int from = up ? 5 : 15, to = up ? 15 : 5;
+                    start(from, 68, qRound(powerAt(68, from)));
+                    train(30);
+                    const int target = qRound(qMin(weak * 0.95, powerAt(68, to)));
+                    control.setTarget(target);
+                    power.clear();
+                    levels.clear();
+                    train(120);
+                    const double beyond = up ? *std::max_element(power.begin(), power.end()) - target
+                                             : target - *std::min_element(power.begin(), power.end());
+                    const int there = settledAfter(target);
+                    EXPECT_GE(there, 0);
+                    // Who is too weak pedals faster with every level less, and needs another level then
+                    EXPECT_LE(changes(0, 120), weak < 1000 ? 6 : 2);
+                    EXPECT_LE(turns(0, 120), weak < 1000 ? 2 : 1);
+                    if (weak > 1000 && today == 1.0) {
+                        EXPECT_EQ(1, changes(0, 120));
+                        EXPECT_LE(there, 10);
+                    }
+                    std::cout << (up ? "up  " : "down") << ", W ~ rpm^" << heavier << ", "
+                              << (weak < 1000 ? "weak  " : "strong") << ", gives " << qRound(100 * today) << " % | "
+                              << there << " | " << qRound(beyond) << " | " << changes(0, 120) << std::endl;
                     control.stop();
                 }
             }
