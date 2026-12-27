@@ -163,6 +163,20 @@ TEST_F(MobeatzComicViewTest, KeepsItsPartsApart) {
     expectEveryMetricFits({"fieldTime", "field0", "field1", "field2", "field3"});
 }
 
+TEST_F(MobeatzComicViewTest, NothingReachesIntoTheFieldsBelow) {
+    ride(181);
+    switchExtraFields(settings.qsettings, true);
+    for (const QSize &size : {landscape, portrait}) {
+        Page page("LiveFrame.qml", properties(true), size);
+        QTest::qWait(100);
+        const QImage image = page.window.grabWindow();
+        const double ratio = double(image.width()) / size.width();
+        const int row = qRound((boxOf(page["extraGround"]).top() + 2) * ratio);
+        for (int x = 0; x < image.width(); x++)
+            ASSERT_EQ(QColor(Qt::white), image.pixelColor(x, row)) << x << " of " << size.width();
+    }
+}
+
 // Printed for the ticket. Without a GPU, so compare with the other views and not with the phone
 TEST_F(MobeatzComicViewTest, TakesItsTimeForAPicture) {
     ride(178);
@@ -184,10 +198,26 @@ TEST_F(MobeatzComicViewTest, TakesItsTimeForAPicture) {
 
 TEST_F(MobeatzComicViewTest, Screenshots) {
     for (const auto &[name, heart] : QVector<std::pair<const char *, double>>{
-             {"ohne-puls", qQNaN()}, {"zone1", 104}, {"zone2", 126}, {"zone3", 151}, {"zone4", 163}, {"zone5", 181}}) {
+             {"ohne-puls", qQNaN()}, {"zone1", 125}, {"zone2", 138}, {"zone3", 151}, {"zone4", 163}, {"zone5", 181}}) {
         ride(heart);
         EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")),
                                       QStringLiteral("comic-") + QLatin1String(name), properties(true)));
+    }
+    ride(150);
+    switchExtraFields(settings.qsettings, true);
+    EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")), QStringLiteral("comic-zusatzfelder"),
+                                  properties(true)));
+    switchExtraFields(settings.qsettings, false);
+    const char *folder = std::getenv("MOBEATZ_SHOTS");
+    for (const QSize &size : {landscape, portrait, QSize(788, 353), QSize(427, 680)}) { // beside and above the bar of the control
+        ride(138);
+        Page page("LiveFrame.qml", properties(), size);
+        QTest::qWait(1200);
+        ride(150);
+        QTest::qWait(600);
+        if (folder)
+            EXPECT_TRUE(page.window.grabWindow().save(QDir(folder).filePath(
+                QStringLiteral("comic-wumm-%1x%2.png").arg(size.width()).arg(size.height()))));
     }
 }
 

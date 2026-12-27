@@ -8,6 +8,7 @@ LiveView {
     id: view
     objectName: "comicView"
     gliding: false
+    clip: true // the spikes of the star would reach into the extra fields below
 
     readonly property QtObject heart: live ? live.metric("heart") : null
     readonly property bool beating: heart !== null && heart.available
@@ -211,6 +212,7 @@ LiveView {
             layer.samples: 4
             layer.smooth: true
             Letters {
+                visible: view.beating
                 x: 22; y: 23; width: pulse.width; height: pulse.height
                 text: pulse.text; size: pulse.size
                 fill: view.dots; line: view.ink; lineWidth: 12
@@ -233,17 +235,24 @@ LiveView {
         readonly property string outline: "M " + (26 - half) + " -28 L " + half * 0.2 + " -28 L " + half * 0.6 + " -56 L " + half * 0.56 + " -28"
                                           + " L " + (half - 28) + " -28 A 28 28 0 0 1 " + (half - 28) + " 28"
                                           + " L " + (28 - half) + " 28 A 28 28 0 0 1 " + (28 - half) + " -28 Z"
-        Shape {
-            x: 5; y: 6
-            ShapePath {
-                fillColor: view.ink; strokeColor: view.ink; strokeWidth: 5; joinStyle: ShapePath.RoundJoin
-                PathSvg { path: bubble.outline }
+        Item { // smooth edges, with room for the line and the shadow
+            x: -bubble.half - 12; y: -68
+            width: 2 * bubble.half + 30; height: 112
+            layer.enabled: true
+            layer.samples: 4
+            Shape {
+                x: bubble.half + 17; y: 74
+                ShapePath {
+                    fillColor: view.ink; strokeColor: view.ink; strokeWidth: 5; joinStyle: ShapePath.RoundJoin
+                    PathSvg { path: bubble.outline }
+                }
             }
-        }
-        Shape {
-            ShapePath {
-                fillColor: "#ffffff"; strokeColor: view.ink; strokeWidth: 5; joinStyle: ShapePath.RoundJoin
-                PathSvg { path: bubble.outline }
+            Shape {
+                x: bubble.half + 12; y: 68
+                ShapePath {
+                    fillColor: "#ffffff"; strokeColor: view.ink; strokeWidth: 5; joinStyle: ShapePath.RoundJoin
+                    PathSvg { path: bubble.outline }
+                }
             }
         }
         Text {
@@ -264,11 +273,13 @@ LiveView {
         rotation: -1.2
         Rectangle { // shadow
             x: 5; y: 5
+            antialiasing: true
             width: caption.width; height: caption.height
             color: view.ink
         }
         Rectangle {
             id: caption
+            antialiasing: true
             readonly property bool labelled: time.target !== null || time.standardText !== "" || time.metricId !== time.standard
             width: (labelled ? time.width : time.numberWidth) + 24
             height: time.height + 10
@@ -293,7 +304,7 @@ LiveView {
         model: ["power", "cadence", "resistance", "efficiency"]
         Item {
             id: panel
-            readonly property bool right: index % 2 === 1
+            readonly property bool odd: index % 2 === 1
             x: view.boxesX + index % 2 * (view.boxWidth + 12)
             y: view.boxesY + Math.floor(index / 2) * (view.boxHeight + 12)
             width: view.boxWidth; height: view.boxHeight
@@ -308,11 +319,11 @@ LiveView {
                         strokeColor: view.ink
                         strokeWidth: 5
                         joinStyle: ShapePath.MiterJoin
-                        startX: 0; startY: panel.right ? 4 : 0
-                        PathLine { x: panel.width; y: panel.right ? 0 : 4 }
-                        PathLine { x: panel.width - (panel.right ? 0 : 7); y: panel.height }
-                        PathLine { x: panel.right ? 7 : 0; y: panel.height }
-                        PathLine { x: 0; y: panel.right ? 4 : 0 }
+                        startX: 0; startY: panel.odd ? 4 : 0
+                        PathLine { x: panel.width; y: panel.odd ? 0 : 4 }
+                        PathLine { x: panel.width - (panel.odd ? 0 : 7); y: panel.height }
+                        PathLine { x: panel.odd ? 7 : 0; y: panel.height }
+                        PathLine { x: 0; y: panel.odd ? 4 : 0 }
                     }
                 }
             }
