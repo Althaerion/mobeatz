@@ -199,6 +199,7 @@ Item {
                 onTimeClicked: if (shell.live.targetTime.offered) shell.targetTimeOpen = true
                 templates: shell.templates
                 onTemplateClicked: trainingsLayer.openTemplates()
+                onComparisonClicked: trainingsLayer.comparisonOpen = true
                 onPauseClicked: shell.running ? shell.startPauseRequested() : shell.menuOpen = true
             }
         }

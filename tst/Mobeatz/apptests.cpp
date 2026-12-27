@@ -35,6 +35,9 @@ static void runAlone(const char *test) {
     QProcess process;
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("MOBEATZ_APP_TEST"), QStringLiteral("1"));
+    // The part of a parallel run (tools/mobeatz/run.sh) is chosen already
+    environment.remove(QStringLiteral("GTEST_TOTAL_SHARDS"));
+    environment.remove(QStringLiteral("GTEST_SHARD_INDEX"));
     process.setProcessEnvironment(environment);
     process.setProcessChannelMode(QProcess::MergedChannels);
     process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--gtest_filter=MobeatzAppTest.") + test});
@@ -289,8 +292,10 @@ TEST(MobeatzAppTest, FirstStartShowsOnlyTheWizardOfMobeatzAndBackClosesPages) {
 
     // Pages over a view too, also as the second press
     app.startSimulation();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && shown("evaluationButton"); }, 10000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running() && shown("moreButton"); }, 10000));
     evaluate("backToExitTimer.restart()");
+    click("moreButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown("evaluationButton"); }, 1000));
     click("evaluationButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return shown("evaluationPage"); }, 1000));
     window->close();

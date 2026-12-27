@@ -215,7 +215,7 @@ TEST_F(MobeatzDevicesPageTest, ExplainsWhyNothingIsShown) {
     EXPECT_TRUE(hintFor(QString(), now + 20000).startsWith(QStringLiteral("Kein Trainer gefunden")));
 }
 
-TEST_F(MobeatzDevicesPageTest, TheTrainingShowsTrainerAndPulseAndLeadsToTheLists) {
+TEST_F(MobeatzDevicesPageTest, TheTrainingLeadsToTheLists) {
     StaticTrainer trainer(150, 130, 60, 8);
     trainer.bluetoothDevice = mine;
     trainer.setSeconds(100);
@@ -231,9 +231,9 @@ TEST_F(MobeatzDevicesPageTest, TheTrainingShowsTrainerAndPulseAndLeadsToTheLists
         page->setSize(size);
         window.show();
         ASSERT_TRUE(QTest::qWaitForWindowExposed(&window));
-        EXPECT_EQ(QStringLiteral("MX-AS 1234"), text("trainerName"));
-        EXPECT_EQ(QStringLiteral("Puls: Trainer"), text("pulseSource"));
         QSignalSpy clicked(page.data(), SIGNAL(devicesClicked()));
+        click(QStringLiteral("moreButton"));
+        QTest::qWait(50);
         click(QStringLiteral("devicesButton"));
         EXPECT_EQ(1, clicked.count());
     }

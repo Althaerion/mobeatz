@@ -23,7 +23,7 @@ LiveView {
 
     // ---- Floors
     readonly property var limits: live ? live.zoneLimits : [120, 132, 145, 157, 170, 182]
-    readonly property real ladderWidth: landscape ? Math.min(width * 0.66, width - controlsWidth - 12 - 20 - 80) : width // room for the time
+    readonly property real ladderWidth: landscape ? Math.min(width * 0.66, width - controlsWidth - 12 - 20 - (inPlan ? 116 : 80)) : width // room for the time, with a plan for its targets
     readonly property real ladderHeight: landscape ? height : height * 0.7
     readonly property real ladderTop: landscape ? (frame ? frame.insetTop : 0) : controlsRoom + 4 // the highest floor also fills the room above
     // All floors are equally high, however close the limits are. The lowest one is higher, it also holds the warm-up

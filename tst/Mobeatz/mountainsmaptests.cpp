@@ -139,7 +139,6 @@ TEST_F(MobeatzMountainsMapTest, MountainsShowTheValuesOfTheLiveState) {
     for (int i = 0; i < 6; i++)
         EXPECT_EQ(text(metrics[i]), page.text(fields.at(i))) << metrics[i];
     EXPECT_EQ(live.zoneName(), page.text("zoneName"));
-    EXPECT_FALSE(page["timeWindowButton"]->isVisible());
 }
 
 TEST_F(MobeatzMountainsMapTest, MountainsHaveARidgeForEveryEarlierTraining) {
@@ -241,7 +240,6 @@ TEST_F(MobeatzMountainsMapTest, MapShowsTheValuesOfTheLiveState) {
     for (int i = 0; i < 6; i++)
         EXPECT_EQ(text(metrics[i]), page.text(fields.at(i))) << metrics[i];
     EXPECT_EQ(live.zoneName(), page.text("zoneName"));
-    EXPECT_TRUE(page["timeWindowButton"]->isVisible());
 }
 
 // Without a template: the last trainings, without them this one
@@ -439,7 +437,7 @@ TEST_F(MobeatzMountainsMapTest, KeepTheirPartsApart) {
     expectPartsApart(QVector<const char *>{"controls", "caption", "mark"} + fields);
     show("map");
     // "controls" is the box around them, it also covers free room beside the badge
-    expectPartsApart(QVector<const char *>{"pauseButton", "timeWindowButton", "evaluationButton", "badge", "plot"} + fields);
+    expectPartsApart(QVector<const char *>{"pauseButton", "moreButton", "badge", "plot"} + fields);
 }
 
 TEST_F(MobeatzMountainsMapTest, NothingMovesWhenTheBadgeAppears) {
@@ -456,7 +454,7 @@ TEST_F(MobeatzMountainsMapTest, EveryMetricFitsIntoEveryField) {
     }
 }
 
-// With a plan, a template and the button of the devices, also beside the bar of the pulse control
+// With a plan and a template, also beside the bar of the pulse control
 TEST_F(MobeatzMountainsMapTest, KeepTheButtonsFree) {
     add(1, 130);
     read();
@@ -473,7 +471,6 @@ TEST_F(MobeatzMountainsMapTest, KeepTheButtonsFree) {
                 Page page("LiveFrame.qml", properties(), size);
                 QTest::qWait(50);
                 EXPECT_EQ(QStringLiteral("Stufe 14, dann Stufe 14"), textOf(page["fieldTime"], "label")) << view;
-                EXPECT_EQ(!simulated, page["devicesButton"]->isVisible());
                 QVector<const char *> parts = fields;
                 parts.append(view == QByteArray("map") ? "plot" : "mark");
                 for (int i = 0; i < parts.size(); i++) {
@@ -481,7 +478,7 @@ TEST_F(MobeatzMountainsMapTest, KeepTheButtonsFree) {
                     EXPECT_GE(part.width(), i == 5 ? 60 : 70) << view << " " << parts.at(i) << " " << size.width();
                     EXPECT_GE(part.height(), 26) << view << " " << parts.at(i) << " " << size.width();
                     EXPECT_TRUE(QRectF(QPointF(0, 0), size).contains(part)) << view << " " << parts.at(i) << " " << size.width();
-                    for (const char *button : {"templateButton", "skipButton", "evaluationButton", "pauseButton", "badge", "devicesButton"})
+                    for (const char *button : {"skipButton", "pauseButton", "moreButton", "badge"})
                         if (page[button]->isVisible())
                             EXPECT_FALSE(box(page, button).intersects(part))
                                 << view << " " << parts.at(i) << " " << button << " " << size.width();
