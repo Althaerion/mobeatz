@@ -10,14 +10,21 @@ Item {
     readonly property QtObject live: frame ? frame.live : null
     readonly property int timeWindow: frame ? frame.timeWindow : 300 // seconds, 0 for the whole training
     readonly property bool reducedMotion: frame ? frame.reducedMotion : false
-    readonly property bool landscape: width > height
+    readonly property bool landscape: frame ? frame.landscape : width > height // of the screen, also with the extra fields below
     property color topColor: Style.ground // behind the status bar
 
     // Keep texts inside these margins (screen edges, camera, system bars), backgrounds fill the whole view
     readonly property real marginLeft: Math.max(landscape ? 40 : 20, frame ? frame.insetLeft + 12 : 0)
     readonly property real marginRight: Math.max(landscape ? 40 : 20, frame ? frame.insetRight + 12 : 0)
     readonly property real marginTop: Math.max(12, frame ? frame.insetTop : 0)
-    readonly property real marginBottom: Math.max(12, frame ? frame.insetBottom : 0)
+    readonly property real marginBottom: extended ? 8 : Math.max(12, frame ? frame.insetBottom : 0)
+    // Two more display fields stand below the view (ExtraFields), the view is less high then. They stand on this color
+    readonly property bool extended: frame !== null && frame.fieldEditor.extended(viewId, landscape)
+    property color extraGround: topColor
+    property color extraInk: Style.inkOn(extraGround)
+    property color extraDimInk: extraInk
+    property string extraFamily: Style.numberFont
+    property bool extraOutside: false // the second one ends at the right edge
     // Room of the buttons of the frame in the top right corner, measured from the edges of the view
     readonly property real controlsWidth: frame ? frame.controlsWidth : 0
     readonly property real upperControlsWidth: frame ? frame.upperControlsWidth : 0 // landscape: down to 48 below marginTop

@@ -1,7 +1,7 @@
 #include "evaluationstate.h"
 #include "page.h"
 #include "plantraining.h"
-#include "screenshot.h"
+#include "viewchecks.h"
 
 namespace {
 
@@ -53,7 +53,9 @@ TEST_F(MobeatzPlanViewTest, KeepsThePanelApartFromTheOtherParts) {
     loadIntervals();
     begin();
     run(400);
-    for (const QSize &size : {landscape, portrait}) {
+    for (const auto &[size, extra] : {std::pair(landscape, false), {portrait, false}, {landscape, true}, {portrait, true},
+                                      {QSize(788, 427), true}, {QSize(427, 840), true}}) { // beside or above the bar of the resistance
+        switchExtraFields(settings.qsettings, extra);
         Page page("LiveFrame.qml", properties(), size);
         QTest::qWait(50);
         const auto box = [&](const char *name) {
@@ -64,7 +66,7 @@ TEST_F(MobeatzPlanViewTest, KeepsThePanelApartFromTheOtherParts) {
         EXPECT_TRUE(QRectF(QPointF(0, 0), size).contains(panel));
         EXPECT_GT(panel.width(), 140);
         for (const char *name : {"fieldTime", "fieldMain", "field0", "field1", "field2", "sun", "controls"})
-            EXPECT_FALSE(panel.intersects(box(name))) << name << " of " << size.width();
+            EXPECT_FALSE(panel.intersects(box(name))) << name << " of " << size.width() << (extra ? " with extra fields" : "");
         EXPECT_FALSE(box("controls").intersects(box("sun"))) << size.width();
         EXPECT_FALSE(box("controls").intersects(box("fieldMain"))) << size.width();
         EXPECT_FALSE(box("skipButton").intersects(box("pauseButton"))) << size.width();
@@ -78,8 +80,9 @@ TEST_F(MobeatzPlanViewTest, EveryOtherViewShowsTheRemainingTimeAndTheTargets) {
     run(400);
     for (const char *id : {"orbit", "ladder", "poster", "core", "mountains", "map"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(id));
-        settings.qsettings.sync();
-        for (const QSize &size : {landscape, portrait}) {
+        for (const auto &[size, extra] : {std::pair(landscape, false), {portrait, false}, {landscape, true}, {portrait, true},
+                                          {QSize(788, 427), true}, {QSize(427, 840), true}}) {
+            switchExtraFields(settings.qsettings, extra);
             Page page("LiveFrame.qml", properties(), size);
             QTest::qWait(50);
             EXPECT_EQ(QStringLiteral("0:20"), page.text("fieldTime")) << id;
@@ -117,6 +120,11 @@ TEST_F(MobeatzPlanViewTest, ThePosterDarkensWithTheSection) {
         ASSERT_TRUE(page["sectionProgress"]);
         EXPECT_TRUE(page["sectionProgress"]->isVisible());
         EXPECT_NEAR(size.width() * 0.25, page["sectionProgress"]->width(), size.width() * 0.01);
+        switchExtraFields(settings.qsettings, true);
+        Page more("LiveFrame.qml", properties(), size);
+        QTest::qWait(50);
+        EXPECT_GE(boxOf(more["sectionProgress"]).bottom(), size.height()) << "down to the edge, also behind the extra fields";
+        switchExtraFields(settings.qsettings, false);
     }
     plan.abort();
     Page page("LiveFrame.qml", properties(), landscape);
