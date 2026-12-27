@@ -1,5 +1,6 @@
 #include "rawreplay.h"
 #include "devices/flywheelbike/flywheelbike.h"
+#include "devices/ftmsbike/ftmsbike.h"
 #include "devices/horizontreadmill/horizontreadmill.h"
 #include "devices/npecablebike/npecablebike.h"
 #include "devices/ypooelliptical/ypooelliptical.h"
@@ -41,6 +42,8 @@ RawReplay::RawReplay(const RawRecording &recording, Settings settings, QObject *
         prepareBike(new flywheelbike(false, false), trainer);
     } else if (driver == QLatin1String("npecablebike")) {
         prepareBike(new npecablebike(false, false), trainer);
+    } else if (driver == QLatin1String("ftmsbike")) {
+        prepareBike(new ftmsbike(false, false, 4, 1), trainer);
     }
 
     if (m_device)
@@ -85,6 +88,7 @@ void RawReplay::applyNext() {
     auto treadmill = qobject_cast<horizontreadmill *>(m_device.data());
     auto flywheel = qobject_cast<flywheelbike *>(m_device.data());
     auto cable = qobject_cast<npecablebike *>(m_device.data());
+    auto ftms = qobject_cast<ftmsbike *>(m_device.data());
     switch (event.type) {
     case RawEvent::Packet:
         if (elliptical)
@@ -93,6 +97,8 @@ void RawReplay::applyNext() {
             flywheel->processCharacteristic(event.characteristic, event.data);
         else if (cable)
             cable->processCharacteristic(event.characteristic, event.data);
+        else if (ftms)
+            ftms->processCharacteristic(event.characteristic, event.data);
         else
             treadmill->processCharacteristic(event.characteristic, event.data);
         break;
@@ -103,6 +109,8 @@ void RawReplay::applyNext() {
             flywheel->updateMetrics();
         else if (cable)
             cable->updateMetrics();
+        else if (ftms)
+            ftms->updateMetrics();
         else
             treadmill->update();
         break;

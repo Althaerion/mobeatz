@@ -410,6 +410,7 @@ void ftmsbike::processWriteQueue() {
         delete writeBuffer;
     }
     writeBuffer = new QByteArray(request.data);
+    rawRecorder.command(request.characteristic.uuid(), *writeBuffer);
 
     isWriting = true;
     currentWriteWaitingForResponse = request.wait_for_response;
@@ -1022,6 +1023,11 @@ bool ftmsbike::trainerControlPointAvailable() const {
     return gattWriteCharControlPointId.isValid();
 }
 
+void ftmsbike::updateMetrics() {
+    rawRecorder.tick();
+    update_metrics(false, watts());
+}
+
 void ftmsbike::update() {
 
     QSettings settings;
@@ -1053,7 +1059,7 @@ void ftmsbike::update() {
                                                                            // gattWriteCharacteristic.isValid() &&
                                                                            // gattNotify1Characteristic.isValid() &&
                /*initDone*/) {
-        update_metrics(false, watts());
+        updateMetrics();
 
         // updating the treadmill console every second
         if (sec1Update++ == (500 / refresh->interval())) {
@@ -1542,6 +1548,7 @@ void ftmsbike::characteristicChanged(const QLowEnergyCharacteristic &characteris
 }
 
 void ftmsbike::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue) {
+    rawRecorder.packet(uuid, newValue);
     readMachineStatus(uuid, newValue); // Mobeatz
     QDateTime now = QDateTime::currentDateTime();
     // qDebug() << "characteristicChanged" << uuid << newValue << newValue.length();
@@ -2619,7 +2626,7 @@ void ftmsbike::processCharacteristic(const QBluetoothUuid &uuid, const QByteArra
     // 0x2A63 has none and reaches here until the first 0x2AD2
     updateHeartFromDeviceOrExternal(heart);
 
-    if(resistance_received && requestPower == -1) {
+    if(resistance_received && requestPower == -1 && !rawRecorder.replaying()) { // the table is stored in the settings
         // Apply the same gears modification as in ftmsCharacteristicChanged
         double gears_modified_inclination = Inclination.value();
         if (gears() != 0) {
@@ -3484,6 +3491,9 @@ void ftmsbike::deviceDiscovered(const QBluetoothDeviceInfo &device) {
             resistance_lvl_mode = true;
         }
 
+        if (rawRecorder.replaying())
+            return;
+
         m_control = QLowEnergyController::createCentral(bluetoothDevice, this);
         connect(m_control, &QLowEnergyController::serviceDiscovered, this, &ftmsbike::serviceDiscovered);
         connect(m_control, &QLowEnergyController::discoveryFinished, this, &ftmsbike::serviceScanDone);
@@ -3519,7 +3529,7 @@ void ftmsbike::deviceDiscovered(const QBluetoothDeviceInfo &device) {
 
 bool ftmsbike::connected() {
     if (!m_control) {
-        return false;
+        return rawRecorder.replaying();
     }
     return m_control->state() == QLowEnergyController::DiscoveredState;
 }
