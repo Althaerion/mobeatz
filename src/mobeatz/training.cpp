@@ -36,6 +36,13 @@ QString TrainingInfo::title() const {
     return QLocale(QLocale::German).toString(start.toLocalTime(), QStringLiteral("'Training vom' d. MMMM yyyy, HH:mm"));
 }
 
+QDateTime TrainingInfo::end() const {
+    qint64 passed = seconds;
+    for (const Pause &pause : pauses)
+        passed += pause.duration;
+    return start.addSecs(passed);
+}
+
 QString TrainingInfo::idOf(const QDateTime &start) {
     return start.toUTC().toString(QStringLiteral("yyyyMMdd'T'HHmmss'Z'"));
 }
