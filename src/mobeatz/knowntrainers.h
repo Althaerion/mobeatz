@@ -29,7 +29,7 @@ bool contains(const QString &address);
 void remember(const QString &address, const QString &name, const QDateTime &lastUsed);
 QVariant value(const QString &address, const QString &item, const QVariant &fallback = QVariant());
 void setValue(const QString &address, const QString &item, const QVariant &value);
-/** Deletes everything stored for this trainer, also its evaluation modes (Evaluation::settingsFolder()) and what is
+/** Deletes everything stored for this trainer, also its evaluation modes (Evaluation::settingsFolder()), PowerModel and what is
     stored for its other addresses, see namesOneDevice(). */
 void forget(const QString &address);
 } // namespace KnownTrainers

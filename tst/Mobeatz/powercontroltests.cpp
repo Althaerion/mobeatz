@@ -177,6 +177,128 @@ TEST_F(MobeatzPowerControlTest, DoesNotRelieveInTheWindowNorBelowTheFirstLevel) 
     EXPECT_EQ(QList<int>{1}, sent());
 }
 
+TEST_F(MobeatzPowerControlTest, ChangesUpTo3LevelsWhenItKnowsTheTrainer) {
+    learn();
+    control.setTarget(183); // level 15 at 60 rpm
+    begin();
+    run(9);
+    EXPECT_TRUE(sent().isEmpty());
+    run(3);
+    EXPECT_EQ(QList<int>{11}, sent());
+    run(20);
+    EXPECT_EQ((QList<int>{14}), sent()) << "174 W are within the window";
+    control.stop();
+    control.setTarget(100); // level 6: 102 W
+    begin();
+    run(60);
+    EXPECT_EQ((QList<int>{11, 8, 6}), sent());
+}
+
+TEST_F(MobeatzPowerControlTest, RelievesToTheLevelForTheNewCadence) {
+    learn();
+    trainer.press(12);
+    control.setTarget(156);
+    begin();
+    run(12);
+    trainer.cadence = 85; // level 7: 157 W
+    run(2);
+    EXPECT_EQ(QList<int>{7}, sent());
+    run(20);
+    EXPECT_TRUE(sent().isEmpty());
+    trainer.cadence = 60; // and back: not faster than ever
+    run(5);
+    EXPECT_TRUE(sent().isEmpty());
+    run(8);
+    EXPECT_EQ(QList<int>{10}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, AReliefIsNeverMoreThan6Levels) {
+    learn();
+    trainer.press(16);
+    control.setTarget(160);
+    trainer.cadence = 50;
+    begin();
+    run(5);
+    trainer.cadence = 85; // level 7
+    run(2);
+    EXPECT_EQ(QList<int>{10}, sent());
+    run(2);
+    EXPECT_EQ(QList<int>{7}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, StaysOnTheNearerLevelWhenNoneIsInTheWindow) {
+    trainer.perLevel = 0.4;
+    trainer.basis = 110.0 / 60 - 8 * 0.4; // 110 W, then 134 W
+    for (const int level : {8, 9, 10}) {
+        trainer.press(level);
+        run(15);
+    }
+    trainer.press(8);
+    run(10);
+    control.setTarget(120);
+    begin();
+    run(300);
+    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_TRUE(shows("weiter weg")) << qPrintable(control.status());
+    control.setTarget(125);
+    run(300);
+    EXPECT_EQ(QList<int>{9}, sent()) << "134 W are nearer, and it stays there";
+}
+
+// Another trainer under the same name, a repaired one
+TEST_F(MobeatzPowerControlTest, DoesNotBelieveAModelThatIsFarOff) {
+    learn();
+    trainer.basis *= 1.4;
+    trainer.perLevel *= 1.4; // 168 W on level 8
+    control.setTarget(120);
+    begin();
+    run(11);
+    EXPECT_EQ(QList<int>{7}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, KnowsTheTrainerAgainAfterARestart) {
+    learn();
+    control.trainingStarted();
+    PowerControl restarted;
+    restarted.connectTo(&resistance);
+    restarted.setTarget(183);
+    const auto train = [&](int seconds) {
+        for (int i = 0; i < seconds; i++) {
+            run(1);
+            restarted.update(live, &trainer, now);
+        }
+    };
+    train(2);
+    ASSERT_TRUE(restarted.start()) << qPrintable(restarted.refusal());
+    sent();
+    train(12);
+    EXPECT_EQ(QList<int>{11}, sent());
+}
+
+TEST_F(MobeatzPowerControlTest, LearnsNothingWhileTheFunctionIsOff) {
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/powerHold"), false);
+    settings.qsettings.sync();
+    run(1);
+    learn();
+    control.trainingStarted();
+    EXPECT_TRUE(settings.qsettings.allKeys().filter(QStringLiteral("power_model")).isEmpty());
+}
+
+TEST_F(MobeatzPowerControlTest, TheWindowCanBeSet) {
+    EXPECT_EQ(5, control.window());
+    control.setWindow(1);
+    EXPECT_EQ(3, control.window());
+    control.setWindow(50);
+    EXPECT_EQ(10, control.window());
+    control.setTarget(130);
+    begin(); // 120 W
+    run(60);
+    EXPECT_TRUE(sent().isEmpty()) << "13 W";
+    control.setWindow(5);
+    run(2);
+    EXPECT_EQ(QList<int>{9}, sent());
+}
+
 TEST_F(MobeatzPowerControlTest, WithoutValuesItChangesNothingAndPausesAfter30Seconds) {
     for (const Packets missing : {None, WithoutPower}) {
         SCOPED_TRACE(missing);
@@ -252,7 +374,7 @@ TEST_F(MobeatzPowerControlTest, PausesWhenThePersonSetsALevelAtTheTrainer) {
     EXPECT_TRUE(control.start());
     sent();
     run(12);
-    EXPECT_EQ(QList<int>{6}, sent()) << "goes on from the level of the person";
+    EXPECT_EQ(QList<int>{8}, sent()) << "from the level of the person to the one it knows by now";
 }
 
 // Back to the level before the change of the app: that could also be a late report
@@ -307,7 +429,7 @@ TEST_F(MobeatzPowerControlTest, ALateTrainerIsNoIntervention) {
         begin();
         run(120);
         EXPECT_EQ(Control::Active, control.state()) << delay << qPrintable(control.lastText());
-        EXPECT_EQ(13, resistance.reported()) << delay;
+        EXPECT_NEAR(170, trainer.power(resistance.reported()), 5) << delay;
         control.stop();
         trainer.press(8);
         run(30);

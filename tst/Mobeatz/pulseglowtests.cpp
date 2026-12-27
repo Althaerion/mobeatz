@@ -7,6 +7,7 @@
 class MobeatzPulseGlowTest : public testing::Test {
   protected:
     TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzPulseGlow")};
+    // Without Comic: its effect in the zones 4 and 5 is the star itself, see comicviewtests
     const QStringList views{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling"};
     MobeatzPulseGlowTest() {
         settings.qsettings.clear();

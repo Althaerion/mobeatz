@@ -168,7 +168,8 @@ TEST_F(MobeatzPulseControlViewTest, StandsBesideEveryViewAndCoversNothing) {
         {"map", {"fieldTime", "field0", "field1", "field2", "field3", "field4", "plot"}},
         {"cycling", {"fieldTime", "field0", "field1", "field2", "ftpMissing", "pulse"}},
         {"poster", {"fieldTime", "field0", "field1", "field2", "field3"}},
-        {"core", {"fieldTime", "field0", "field1", "field2", "field3"}}};
+        {"core", {"fieldTime", "field0", "field1", "field2", "field3"}},
+        {"comic", {"fieldTime", "field0", "field1", "field2", "field3", "pulse", "zoneName"}}};
     for (const auto &view : views) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view.first));
         for (const auto &[size, extra] : {std::pair(landscape, false), {portrait, false}, {landscape, true}, {portrait, true}}) {
@@ -220,7 +221,7 @@ TEST_F(MobeatzPulseControlViewTest, IsPictured) {
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-seite"), page));
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aus"), properties));
     ASSERT_TRUE(control.start());
-    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling"}) {
+    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling", "comic"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
         settings.qsettings.sync();
         EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aktiv-") + QLatin1String(view), properties));
@@ -234,7 +235,7 @@ TEST_F(MobeatzPulseControlViewTest, IsPicturedWithTheExtraFields) {
     train(true);
     switchExtraFields(settings.qsettings, true);
     ASSERT_TRUE(app->live()->pulseControl()->start());
-    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling"}) {
+    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling", "comic"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
         settings.qsettings.sync();
         EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml")), QStringLiteral("pulsregelung-zusatzfelder-") + QLatin1String(view),
