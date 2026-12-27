@@ -2,7 +2,7 @@
 
 Drei Teile: zu Hause, am Crosstrainer, auf dem Rad (IC5). Jeder Teil geht für sich, die wichtigsten Punkte stehen oben. Am Simulator ist alles geprüft. **Was hier steht, kann nur das Handy oder ein echtes Gerät zeigen.** Weicht etwas ab: Bildschirmfoto, Punktnummer dazuschreiben, weitermachen.
 
-**[Stufe]** heißt: Der Punkt geht nur, wenn die App die Stufe am Trainer stellen kann. Ob sie das kann, zeigen C2 und C3. Sonst überspringen.
+**[Stufe]** heißt: Der Punkt geht nur, wenn die App die Stufe am Trainer stellen kann. Ob sie das kann, zeigen C2 und C3. Sonst überspringen, C11 und C12 gehen immer.
 
 ## Zu Hause
 
@@ -27,7 +27,7 @@ Zuerst QZ in den Android-Einstellungen beenden („Beenden erzwingen“), sonst 
 |---|---|---|
 | **C1. Verbinden** | Kurz treten, Mobeatz öffnen, Trainer und Pulsgurt wählen, „Training starten“. | „Bereit“, darunter Trainer und Gurt. Werte kommen, die Stufe stimmt mit der am Trainer überein. |
 | **C2. Gibt es einen Steuerkanal?** | Mobeatz schließen (aus der Liste der letzten Apps wischen). In nRF Connect „Scan“, beim Namen des Trainers „Connect“, den Dienst „Fitness Machine“ antippen. Bildschirmfoto, bis zum Ende rollen, noch eins. Nichts senden. „Disconnect“. | Entscheidend: Steht dort „Fitness Machine Control Point“ (0x2AD9)? Wenn ja, müsste die App den Trainer stellen können. Wenn nein, kann es keine App über diesen Weg. |
-| **C3. Leiste** | Wieder mit Mobeatz verbinden, Training starten, 10 Sekunden treten. Einmal „+“ tippen und zählen, bis der Trainer sich ändert. Dann „−“. | Entweder: Die Stufe folgt, bitte Sekunden aufschreiben. Oder: „Dieser Trainer nimmt über Bluetooth keine Stufen an. Stell sie am Gerät.“ und „+“ und „−“ sind blass. Sagt sie „nimmt Stufe … nicht an“, bitte Bildschirmfoto. |
+| **C3. Leiste** | Wieder mit Mobeatz verbinden, Training starten, 10 Sekunden treten. Einmal „+“ tippen und zählen, bis der Trainer sich ändert. Dann „−“. | Entweder: Die Stufe folgt, bitte Sekunden aufschreiben. Oder: „Dieser Trainer nimmt über Bluetooth keine Stufen an. Stell sie am Gerät.“ und „+“ und „−“ sind blass, dann stellst du nach Ansage (C11, C12). Sagt sie „nimmt Stufe … nicht an“, bitte Bildschirmfoto. |
 | **C4. Werte** | 2 Minuten gleichmäßig treten, „Mehr“, „Werte prüfen“, Bildschirmfoto. Sofort Watt, UPM und Stufe am Trainer ablesen. | Alles etwa gleich. Unten steht bei „Treiber“ das Wort „Crosstrainer“. |
 | **C5. Puls ohne Gurt** | „Mehr“, „Geräte“, „Pulsgurt“, „Ohne Gurt“. Die Handsensoren 20 Sekunden festhalten. Danach den Gurt wieder wählen. | Derselbe Puls wie am Trainer. Früher zeigte die App hier 0 bis 7. |
 | **C6. Lücke** | Training läuft, Handy 10 Meter wegtragen, bis „Keine Verbindung“ kommt. Zurückgehen und weitertreten. | Die Zeit läuft weiter, der Trainer verbindet sich von selbst, es bleibt ein Training. |
@@ -35,8 +35,9 @@ Zuerst QZ in den Android-Einstellungen beenden („Beenden erzwingen“), sonst 
 | **C8. Schließen und Abbruch** | Mit verbundenem Trainer, ohne laufendes Training: die App aus der Liste der letzten Apps wischen. Neu öffnen, 3 Minuten trainieren, dann in den Android-Einstellungen bei Mobeatz „Beenden erzwingen“. Neu öffnen, „Fortsetzen“, weitertreten. | Beim Schließen kein Hinweis von Android auf einen Absturz. Danach fragt die App „Training fortsetzen?“. Der Trainer verbindet sich von selbst, sonst wähle ihn neu. Es fehlt höchstens etwa eine Minute, und es bleibt ein Training. |
 | **C9. Stufe am Gerät [Stufe]** | In der App dreimal schnell „+“, dann am Trainer selbst eine Stufe zurück. | Die App landet auf der gewünschten Stufe und übernimmt danach die vom Trainer. |
 | **C10. Hohe Stufen [Stufe]** | „Vorgaben“, „Test 25“, „Wählen“, oben „Widerstand von der App stellen lassen“, Training starten. Zu schwer: am Trainer herunterschalten. | 24, nach einer Minute 25. Dein Eingriff am Trainer gilt bis zum nächsten Abschnitt. |
-| **C11. Watt halten [Stufe]** | Etwa Stufe 5 treten. In der Leiste „Watt“, „Start“. Zielwatt nah an den jetzigen Watt, Höchststufe 8, „Einschalten“. 5 Minuten, dabei einmal schneller treten. Am Ende „Stopp“. | Die Watt bleiben nach ein paar Minuten nah am Ziel. Beim schnellen Tritt senkt sie sofort. Steht der Trainer über der Höchststufe, startet sie nicht und sagt es. |
-| **C12. Puls halten [Stufe]** | „Puls“, „Start“, Zielpuls etwa 5 über dem jetzigen, „Einschalten“. 10 Minuten. Bei Unwohlsein sofort „Stopp“. | Sie erhöht langsam, um höchstens eine Stufe auf einmal. Der Puls bleibt am Ende etwa im Fenster. |
+| **C11. Watt halten nach Ansage** | In der Leiste „Watt“, „Start“. „Ansagen statt stellen“ ist an. Zielwatt und Höchststufe wie sonst, „Einschalten“. Musik an, 10 Minuten, dabei den Tritt mit dem Lied wechseln. Stell die Stufe, wenn du sie hörst, einmal absichtlich eine andere, einmal gar keine. Zähl grob mit, wie oft sie spricht. | Kein „nimmt keine Stufen an“ beim Start. In der Leiste steht groß die Zielstufe mit „noch +3“ oder „passt“, die Stimme sagt „Drei Stufen höher! Jetzt Stufe neun!“. Tiefer kommt sofort, höher erst nach ein paar Sekunden, ohne deine Reaktion genau eine Wiederholung. Sie pausiert nie, wenn du stellst oder nicht stellst. In der Simulation sprach sie etwa 16- bis 28-mal in 30 Minuten: Ist dir das zu viel oder zu wenig? |
+| **C12. Puls halten nach Ansage** | „Puls“, „Start“, Zielpuls etwa 5 über dem jetzigen, „Einschalten“. 10 Minuten. Bei Unwohlsein sofort „Stopp“. | Höher geht es langsam, um eine Stufe auf einmal. Beim schnellen Tritt sagt sie sofort eine tiefere an. Sie pausiert nicht. Der Puls bleibt am Ende etwa im Fenster. |
+| **C13. Regeln durch die App [Stufe]** | Etwa Stufe 5 treten. „Watt“, „Start“, „Ansagen statt stellen“ aus, Höchststufe 8, „Einschalten“. 5 Minuten, dabei einmal schneller treten. | Die Watt bleiben nach ein paar Minuten nah am Ziel, die App stellt selbst. Beim schnellen Tritt senkt sie sofort. Stellst du am Trainer eine andere Stufe, pausiert sie. Steht der Trainer über der Höchststufe, startet sie nicht und sagt es. |
 
 ## Auf dem Rad (IC5)
 
@@ -59,7 +60,7 @@ Menü, „Einstellungen“, „Rohdaten“, beim Training „Teilen“, „Als T
 
 **Diese Fragen klärt der Besuch**
 
-1. Nimmt der Crosstrainer Stufen an (C2, C3), und nach wie vielen Sekunden?
+1. Nimmt der Crosstrainer Stufen an (C2, C3), und nach wie vielen Sekunden? Wenn nicht: Hilft das Stellen nach Ansage, und wie oft spricht die App (C11, C12)?
 2. Wie heißt das IC5 über Bluetooth, und welcher Treiber greift (B1, B2)?
 3. Übernimmt das IC5 den FTP (B4)?
 4. Wie genau ist der Takt im Kursraum (B6)?

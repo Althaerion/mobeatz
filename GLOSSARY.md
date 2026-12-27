@@ -39,7 +39,7 @@ Die Zeit in einem laufenden **Training**, in der der **Trainer** nicht verbunden
 _Avoid_: Abbruch, Pause
 
 **Ansage**:
-Ein kurzer gesprochener Satz im **Training**, zum Wechsel in einer **Vorgabe**, zum Stand der **Zielzeit** oder zur geschafften Zeit.
+Ein kurzer gesprochener Satz im **Training**, zum Wechsel in einer **Vorgabe**, zum Stand der **Zielzeit**, zur geschafften Zeit oder zur **Zielstufe**.
 _Avoid_: Sprachausgabe, TTS
 
 **Rohdaten-Aufzeichnung**:
@@ -127,6 +127,14 @@ _Avoid_: Herzfrequenzsteuerung, PID
 **Leistungsregelung**:
 Die App verändert den Widerstand des **Trainers**, damit die Leistung in einem Fenster um den Zielwert bleibt.
 _Avoid_: ERG-Modus, Watt-Modus
+
+**Halbautomatik**:
+**Leistungsregelung** oder **Pulsregelung**, bei der die App die **Zielstufe** ansagt und die Person sie am **Trainer** stellt.
+_Avoid_: Assistent, manueller Modus
+
+**Zielstufe**:
+Die Stufe, auf die eine Regelung in der **Halbautomatik** die Person bittet.
+_Avoid_: Stufenvorschlag, Empfehlung
 
 **Widerstandsleiste**:
 Der Streifen neben oder unter jeder **Ansicht**, in dem eine Person die Stufe stellt und die **Betriebsart** wählt.

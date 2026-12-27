@@ -498,7 +498,9 @@ Item {
         onPossibleChanged: if (!possible) shell.pulseControlOpen = false
         active: shell.pulseControlOpen && possible
         sourceComponent: PulseControlPage {
+            app: shell.app
             control: shell.pulseControl
+            resistance: shell.app.resistance
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
             onCloseRequested: shell.pulseControlOpen = false
@@ -512,7 +514,9 @@ Item {
         onPossibleChanged: if (!possible) shell.powerControlOpen = false
         active: shell.powerControlOpen && possible
         sourceComponent: PowerControlPage {
+            app: shell.app
             control: shell.powerControl
+            resistance: shell.app.resistance
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
             onCloseRequested: shell.powerControlOpen = false

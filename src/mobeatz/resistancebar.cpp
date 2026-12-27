@@ -37,12 +37,19 @@ QString ResistanceBar::mode() const {
     return planWaits() || m_control->owner() == ResistanceControl::Plan ? QStringLiteral("plan") : QStringLiteral("hand");
 }
 
+QString ResistanceBar::missing() const {
+    const int levels = guiding() ? wanted() - level() : 0;
+    if (levels == 0)
+        return QStringLiteral("passt");
+    return (levels > 0 ? QStringLiteral("noch +%1") : QStringLiteral("noch −%1")).arg(qAbs(levels));
+}
+
 int ResistanceBar::target() const { return current() ? current()->target() : 0; }
 
 QString ResistanceBar::unit() const { return current() ? current()->unit() : QString(); }
 
 QString ResistanceBar::status() const {
-    if (!m_control->controllable())
+    if (!usable())
         return m_connected ? m_control->refusal() : QStringLiteral("Keine Verbindung zum Trainer");
     const ResistanceMode *regulation = current();
     const bool active = regulation && regulation->state() == ResistanceMode::Active; // tells about the trainer itself
@@ -51,7 +58,11 @@ QString ResistanceBar::status() const {
                                          : QStringLiteral("Der Trainer bestätigt die Stufe nicht");
     if (regulation) {
         const QString refusal = active ? QString() : regulation->refusal();
-        return !refusal.isEmpty() ? refusal : regulation->state() == ResistanceMode::Off ? QStringLiteral("Aus") : regulation->status();
+        if (!refusal.isEmpty())
+            return refusal;
+        if (regulation->state() != ResistanceMode::Off)
+            return regulation->status();
+        return m_control->guides() ? QStringLiteral("Aus. Sie sagt die Stufe an, du stellst sie") : QStringLiteral("Aus");
     }
     if (m_control->returns())
         return QStringLiteral("Vorgabe pausiert bis zum nächsten Abschnitt");
@@ -71,7 +82,7 @@ QString ResistanceBar::status() const {
 }
 
 bool ResistanceBar::warning() const {
-    return !m_control->controllable() || m_control->state() == ResistanceControl::NoAnswer || planWaits() ||
+    return !usable() || m_control->state() == ResistanceControl::NoAnswer || planWaits() ||
            (current() && current()->state() == ResistanceMode::Paused);
 }
 
@@ -147,7 +158,7 @@ void ResistanceBar::refresh() {
         emit modesChanged();
     }
     const QVariantList shown{m_offered, mode(), level(),  canLower(), canRaise(), target(),
-                             unit(),    status(), warning(), action(), canAct()};
+                             unit(),    status(), warning(), action(), canAct(), guiding(), wanted()};
     if (shown == m_shown)
         return;
     m_shown = shown;

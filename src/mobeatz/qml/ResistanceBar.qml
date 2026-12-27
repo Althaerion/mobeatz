@@ -3,7 +3,7 @@ import "."
 
 // The Widerstandsleiste beside every view: who sets the resistance, the level with minus and plus, the target of a
 // regulation, what happens in one sentence, and one button. The shell gives the views less room for it, so it covers
-// nothing. In a long Verbindungslücke it is there for every trainer, then with the sentence and the button alone
+// nothing. A regulation that only says the level shows the wanted one instead of minus and plus. In a long Verbindungslücke it is there for every trainer, then with the sentence and the button alone
 Rectangle {
     id: bar
     objectName: "resistanceBar"
@@ -109,7 +109,7 @@ Rectangle {
     Stepper {
         id: level
         objectName: "resistanceLevel"
-        visible: bar.offered
+        visible: bar.offered && !guide.visible
         x: bar.wide || bar.narrow ? modes.x : (modes.x + modes.width + button.x - width) / 2
         y: bar.wide ? modes.y + modes.height + 10 : bar.narrow ? 58 : 6
         value: bar.control && bar.control.level > 0 ? bar.control.level : "–"
@@ -118,6 +118,47 @@ Rectangle {
         canLess: bar.control !== null && bar.control.canLower
         canMore: bar.control !== null && bar.control.canRaise
         onStepped: bar.control.step(direction)
+    }
+    Item {
+        id: guide
+        objectName: "resistanceGuide"
+        visible: bar.offered && bar.control.guiding && bar.gap === ""
+        x: level.x; y: level.y
+        width: level.width; height: level.height
+        Accessible.role: Accessible.StaticText
+        Accessible.name: bar.control ? "Zielstufe " + bar.control.wanted + ", " + bar.control.missing : ""
+        Text {
+            id: wantedLevel
+            objectName: "resistanceWanted"
+            anchors { left: parent.left; right: wantedTexts.left; rightMargin: 8 }
+            height: parent.height
+            horizontalAlignment: Text.AlignRight
+            verticalAlignment: Text.AlignVCenter
+            text: bar.control ? bar.control.wanted : ""
+            color: bar.control && bar.control.lowering ? Style.accent : Style.text
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 24
+            font { family: Style.numberFont; pixelSize: 46 }
+        }
+        Column {
+            id: wantedTexts
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            width: 76
+            Text {
+                text: "Zielstufe"
+                color: Style.dimText
+                font { family: Style.textFont; pixelSize: 12 }
+            }
+            Text {
+                objectName: "resistanceMissing"
+                width: parent.width
+                text: bar.control ? bar.control.missing : ""
+                color: wantedLevel.color
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 14
+                font { family: Style.boldFont; bold: true; pixelSize: 19 }
+            }
+        }
     }
     Stepper {
         id: target
