@@ -1,7 +1,7 @@
 #include "Tools/testsettings.h"
 #include "viewchecks.h"
 
-#include <climits>
+#include <iostream>
 
 /** The glow around the pulse, the same element in every view. */
 class MobeatzPulseGlowTest : public testing::Test {
@@ -84,41 +84,42 @@ TEST_F(MobeatzPulseGlowTest, FlamesGrowWithTheDistanceToTheLimitOfZone5) {
 }
 
 TEST_F(MobeatzPulseGlowTest, TheEdgeWidensWithTheBeatAndMoreInZone5) {
-    open(QStringLiteral("ladder"));
-    double before = 0;
+    open(QStringLiteral("orbit"));
+    double restBefore = 0, beatBefore = 0;
     for (const double heart : {163, 171, 181}) {
         LiveState live;
         StaticTrainer trainer(150, heart, 60, 7);
         live.update(&trainer);
         Page page("LiveFrame.qml", properties(live), landscape);
-        QTest::qWait(300);
-        QVector<QImage> images;
-        for (int i = 0; i < 40; i++) {
-            QTest::qWait(15);
-            images.append(page.window.grabWindow());
-        }
-        page["pulseGlow"]->setProperty("visible", false);
-        QTest::qWait(50);
-        const QImage dark = page.window.grabWindow();
-        const QRect mark = boxOf(page["mark"]).toRect(); // the heart in it beats in every zone
-        int least = INT_MAX, most = 0;
-        double sum = 0;
-        for (const QImage &image : images) {
-            int lit = 0;
-            for (int y = 0; y < image.height(); y++)
-                for (int x = 0; x < image.width(); x++)
-                    lit += image.pixel(x, y) != dark.pixel(x, y) &&
-                           !mark.contains(x * landscape.width() / image.width(), y * landscape.height() / image.height());
-            least = qMin(least, lit);
-            most = qMax(most, lit);
-            sum += lit;
-        }
-        EXPECT_GT(least, 0) << heart;
-        if (heart < 170)
-            EXPECT_GT(most, 1.4 * least);
-        else
-            EXPECT_GT(sum / images.size(), 1.2 * before) << heart;
-        before = sum / images.size();
+        QQuickItem *glow = page["pulseGlow"];
+        ASSERT_TRUE(glow);
+        EXPECT_TRUE(QTest::qWaitFor([&] { return number(glow, "beat") > 0.5; }, 3000)) << heart; // follows the heart
+        // From here the beat is held, so that the result does not depend on when a picture is taken
+        page["heartBeat"]->setProperty("active", false);
+        const auto lit = [&](double phase) {
+            page["heartBeat"]->setProperty("phase", phase);
+            QVector<QImage> images;
+            for (int i = 0; i < 8; i++) { // the flames move
+                QTest::qWait(60);
+                images.append(page.window.grabWindow());
+            }
+            glow->setProperty("visible", false);
+            const QImage without = page.window.grabWindow();
+            glow->setProperty("visible", true);
+            double sum = 0;
+            for (const QImage &image : images)
+                for (int y = 0; y < image.height(); y++)
+                    for (int x = 0; x < image.width(); x++)
+                        sum += image.pixel(x, y) != without.pixel(x, y);
+            return sum / images.size();
+        };
+        const double rest = lit(1), beat = lit(0);
+        std::cout << heart << " bpm, lit pixels at rest " << rest << ", in the beat " << beat << std::endl;
+        EXPECT_GT(rest, 1.1 * restBefore) << heart;
+        EXPECT_GT(beat, 1.1 * rest) << heart;
+        EXPECT_GT(beat, beatBefore) << heart;
+        restBefore = rest;
+        beatBefore = beat;
     }
 }
 

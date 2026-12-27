@@ -95,7 +95,7 @@ Item {
                 highp float away = length(corner);
                 highp float distance = away + min(max(q.x, q.y), 0.0) - radius; // from the edge, negative inside
                 highp float out0 = max(distance, 0.0);
-                highp float width = reach * (0.2 + 0.35 * beat);
+                highp float width = reach * (0.2 + 0.18 * beat);
                 if (heat > 0.0) {
                     // The root of the flame at this place. Flames at the sides bend upwards
                     highp vec2 root = p - sign(p) * corner / max(away, 0.001) * out0 + vec2(0.0, 0.5 * out0);
@@ -104,7 +104,7 @@ Item {
                     highp float tongue = 0.65 * noise(vec3(root / size, flow - rise))
                                        + 0.35 * noise(vec3(root / size * 2.1 + 17.0, 2.0 * (flow - rise)));
                     tongue = smoothstep(0.25, 0.8, tongue);
-                    highp float flame = reach * (0.14 + 0.1 * beat + (0.2 + 0.56 * heat) * tongue);
+                    highp float flame = reach * (0.6 + 0.4 * beat) * (0.3 + (0.2 + 0.5 * heat) * tongue);
                     width = mix(width, flame, min(1.0, heat * 5.0));
                 }
                 highp float t = out0 / max(width, 0.001);
