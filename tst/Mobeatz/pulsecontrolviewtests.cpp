@@ -53,8 +53,8 @@ class MobeatzPulseControlViewTest : public testing::Test {
 TEST_F(MobeatzPulseControlViewTest, IsNowhereToBeSeenAsLongAsTheFunctionIsOff) {
     train(false);
     Shell shell(*app, landscape);
-    EXPECT_FALSE(shown(shell, "pulseControlBar"));
-    EXPECT_EQ(landscape.width(), box(shell, "pages").width()); // the views have the whole screen
+    EXPECT_TRUE(shown(shell, "resistanceBar"));
+    EXPECT_FALSE(shown(shell, "resistanceMode_pulse"));
     EXPECT_FALSE(app->live()->pulseControl()->start());
 }
 
@@ -62,10 +62,10 @@ TEST_F(MobeatzPulseControlViewTest, ComesAndGoesWithTheSwitchInTheRunningTrainin
     train(false);
     Shell shell(*app, landscape);
     EXPECT_EQ(QStringList(), app->functions()->switchOn("pulseControl")) << "no restart needed";
-    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "pulseControlBar"); }, 2000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "resistanceMode_pulse"); }, 2000));
     EXPECT_TRUE(app->live()->pulseControl()->start());
     app->functions()->switchOff("pulseControl");
-    ASSERT_TRUE(QTest::qWaitFor([&] { return !shown(shell, "pulseControlBar"); }, 2000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !shown(shell, "resistanceMode_pulse"); }, 2000));
     EXPECT_EQ(PulseControl::Off, app->live()->pulseControl()->state());
 }
 
@@ -88,22 +88,27 @@ TEST_F(MobeatzPulseControlViewTest, ThePageClosesWithTheFunctionWithoutABindingL
     EXPECT_EQ("", warnings.join('\n').toStdString());
 }
 
-TEST_F(MobeatzPulseControlViewTest, TakesTwoTapsToSwitchOnAndOneToStop) {
+TEST_F(MobeatzPulseControlViewTest, IsSwitchedOnOnItsPageAndStoppedWithOneTap) {
     train(true);
     PulseControl &control = *app->live()->pulseControl();
     for (const QSize &size : {landscape, portrait}) {
         Shell shell(*app, size);
-        EXPECT_EQ("Pulsregelung aus", shell.text("pulseControlState"));
-        shell.click("pulseControlButton");
+        shell.click("resistanceMode_pulse");
+        EXPECT_EQ("Start", shell.text("resistanceButton"));
+        EXPECT_EQ("130", shell.text("resistanceTargetValue"));
+        shell.click("resistanceButton");
+        EXPECT_TRUE(shown(shell, "pulseControlWarning"));
         shell.click("pulseControlSwitch");
         EXPECT_EQ(PulseControl::Active, control.state());
         EXPECT_FALSE(shown(shell, "pulseControlPage"));
-        EXPECT_EQ("Pulsregelung aktiv", shell.text("pulseControlState"));
-        EXPECT_TRUE(shell.text("pulseControlLast").contains("Eingeschaltet bei Stufe 6")) << qPrintable(shell.text("pulseControlLast"));
-        shell.click("pulseControlButton");
+        EXPECT_EQ("Stopp", shell.text("resistanceButton"));
+        shell.click("resistanceTargetLess");
+        EXPECT_EQ(129, control.target());
+        shell.click("resistanceTargetMore");
+        shell.click("resistanceButton");
         EXPECT_EQ(PulseControl::Off, control.state());
         EXPECT_EQ(ResistanceControl::Nobody, app->resistance()->owner());
-        EXPECT_TRUE(shell.text("pulseControlLast").contains("Von dir gestoppt"));
+        shell.click("resistanceMode_hand");
     }
 }
 
@@ -115,13 +120,17 @@ TEST_F(MobeatzPulseControlViewTest, ShowsAnInterventionAndPausesWithTheTraining)
     QTest::qWait(1500); // the simulator takes the level of the start with its next second
     trainer->pressResistance(3);
     ASSERT_TRUE(QTest::qWaitFor([&] { return control.state() == PulseControl::Paused; }, 6000));
-    EXPECT_EQ("Pulsregelung pausiert", shell.text("pulseControlState"));
-    EXPECT_TRUE(shell.text("pulseControlLast").contains("Stufe 3 am Trainer")) << qPrintable(shell.text("pulseControlLast"));
+    EXPECT_EQ("Pausiert: Stufe 3 von Hand gewählt", shell.text("resistanceStatus"));
 
+    shell.click("resistanceButton"); // Weiter
+    ASSERT_EQ(PulseControl::Active, control.state());
+    shell.click("resistanceLevelMore");
+    EXPECT_EQ(PulseControl::Paused, control.state());
+    EXPECT_EQ("Pausiert: Stufe 4 von Hand gewählt", shell.text("resistanceStatus"));
     ASSERT_TRUE(control.start());
     trainer->setPaused(true);
     ASSERT_TRUE(QTest::qWaitFor([&] { return control.state() == PulseControl::Paused; }, 2000));
-    EXPECT_TRUE(shell.text("pulseControlLast").contains("Training angehalten"));
+    EXPECT_TRUE(control.lastText().contains("Training angehalten"));
 }
 
 TEST_F(MobeatzPulseControlViewTest, SaysWhyItCannotBeSwitchedOnAndLetsTheNumbersBeChanged) {
@@ -129,7 +138,8 @@ TEST_F(MobeatzPulseControlViewTest, SaysWhyItCannotBeSwitchedOnAndLetsTheNumbers
     PulseControl &control = *app->live()->pulseControl();
     control.setMaximumLevel(5); // the simulator is on 6
     Shell shell(*app, portrait);
-    shell.click("pulseControlButton");
+    shell.click("resistanceMode_pulse");
+    shell.click("resistanceButton");
     EXPECT_TRUE(shell.text("pulseControlRefusal").contains("Stufe 6"));
     EXPECT_FALSE(shell["pulseControlSwitch"]->isEnabled());
     shell.click("pulseMaximumLevelMore");
@@ -165,11 +175,8 @@ TEST_F(MobeatzPulseControlViewTest, StandsBesideEveryViewAndCoversNothing) {
             switchExtraFields(settings.qsettings, extra);
             Shell shell(*app, size);
             QTest::qWait(100);
-            ASSERT_TRUE(shown(shell, "pulseControlBar"));
-            const QRectF bar = box(shell, "pulseControlBar");
-            EXPECT_TRUE(bar.contains(box(shell, "pulseControlButton")));
-            EXPECT_TRUE(bar.contains(box(shell, "pulseControlLast"))) << view.first;
-            EXPECT_FALSE(box(shell, "pulseControlLast").intersects(box(shell, "pulseControlButton")));
+            ASSERT_TRUE(shown(shell, "resistanceBar"));
+            const QRectF bar = box(shell, "resistanceBar");
             QVector<const char *> parts = view.second;
             if (extra)
                 parts << "extraField1" << "extraField2";
@@ -195,9 +202,9 @@ TEST_F(MobeatzPulseControlViewTest, StaysClearOfTheMenuInAPause) {
     QTest::qWait(300);
     for (const QSize &size : {landscape, portrait}) {
         Shell shell(*app, size);
-        ASSERT_TRUE(shown(shell, "menuButton") && shown(shell, "pulseControlBar"));
+        ASSERT_TRUE(shown(shell, "menuButton") && shown(shell, "resistanceBar"));
         for (const char *button : {"menuButton", "chooseTemplateButton"})
-            EXPECT_FALSE(box(shell, "pulseControlBar").intersects(box(shell, button))) << button << " " << size.width();
+            EXPECT_FALSE(box(shell, "resistanceBar").intersects(box(shell, button))) << button << " " << size.width();
     }
     EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml")), QStringLiteral("pulsregelung-pause"),
                                   {{QStringLiteral("app"), QVariant::fromValue(app.data())}}));

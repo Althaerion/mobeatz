@@ -9,18 +9,19 @@
 
 /**
  * The one place that lets commands of the app for the resistance through to the trainer. Without the permission of the
- * person nothing goes out. One owner at a time has it: a plan and the control by the pulse exclude each other.
+ * person nothing goes out. One owner at a time has it: a plan, the control by the pulse and the hand exclude each other.
+ * Nobody goes above the highest level of the person.
  *
  * It also watches the reported level after every command. When the person changes the level at the trainer, nothing
  * goes out until resume(). Trainers report late and pass the levels in between, that is no intervention.
  *
- * A lost connection, or another trainer, takes the permission away: nobody knows what happened meanwhile. interrupted
- * tells who had it, for a button that gives it back.
+ * A lost connection, or another trainer, takes the permission away: nobody knows what happened meanwhile. The hand takes
+ * it, too. interrupted tells who had it, for a button that gives it back.
  */
 class ResistanceControl : public QObject {
     Q_OBJECT
     Q_PROPERTY(Owner owner READ owner NOTIFY changed)
-    /** Who had the permission when the connection was lost, until allow() is called again. */
+    /** Who had the permission when the connection was lost or the hand took it, until allow() is called again. */
     Q_PROPERTY(Owner interrupted READ interrupted NOTIFY changed)
     /** The trainer can set its resistance. False without a trainer. */
     Q_PROPERTY(bool controllable READ controllable NOTIFY changed)
@@ -29,10 +30,12 @@ class ResistanceControl : public QObject {
     Q_PROPERTY(State state READ state NOTIFY changed)
     /** The commanded level, 0 without one. */
     Q_PROPERTY(int level READ level NOTIFY changed)
+    /** The highest level that may be sent: that of the trainer, or a lower one of the person. */
+    Q_PROPERTY(int highest READ highest NOTIFY changed)
 
   public:
     /** Who may set the resistance. */
-    enum Owner { Nobody, Plan, HeartRate };
+    enum Owner { Nobody, Plan, HeartRate, Hand };
     Q_ENUM(Owner)
     enum State {
         Idle,       ///< Nothing commanded since the permission or the connection
@@ -63,14 +66,26 @@ class ResistanceControl : public QObject {
     QString refusal() const;
     /** The level the trainer reports, 0 while it has not reported one on this connection. */
     int reported() const;
-    /** The highest level of the trainer, 0 when it is not controllable. */
-    int highest() const { return controllable() ? qMax(1, int(m_device->maxResistance())) : 0; }
+    /** The level the trainer has or is on its way to, 0 while unknown. The next step begins here. */
+    int expected() const;
+    /** 0 when the trainer is not controllable. */
+    int highest() const;
+    /** The Höchststufe of the person, stored. A large one without. */
+    static int maximumLevel();
+    Q_INVOKABLE void setMaximumLevel(int level);
+    /** The hand has it from a plan, whose next section takes it back. */
+    bool returns() const { return m_owner == Hand && m_interrupted == Plan && !m_lost; }
 
     /** The person gives the permission, or takes it back with Nobody. Replaces the owner before. */
     Q_INVOKABLE void allow(Owner owner);
+    /** This owner does not want it any more, also not back. Nothing happens to another one. */
+    void release(Owner owner);
+    /** The person wants this level, whoever sets it now. False without a controllable trainer. */
+    bool setByHand(int level);
     /** Sends the level, at most the highest one of the trainer. False when it is not allowed or not possible now. */
     bool request(Owner owner, int level);
-    /** Ends an intervention, the next request() is sent again. Only for the one who has the permission. */
+    /** Ends an intervention, the next request() is sent again. Only for the one who has the permission, or for a plan
+        that lost it to the hand. */
     void resume(Owner owner);
 
     /** Reads the reported level. now: a clock in ms that never jumps. */
@@ -95,6 +110,7 @@ class ResistanceControl : public QObject {
 
     QPointer<bluetoothdevice> m_device;
     bool m_connected = false;
+    bool m_lost = false; // interrupted by a lost connection
     Owner m_owner = Nobody, m_interrupted = Nobody;
     State m_state = Idle;
     int m_level = 0;
@@ -102,6 +118,7 @@ class ResistanceControl : public QObject {
     qint64 m_sentAt = -1; // the last command on this connection, -1 without one
     qint64 m_otherSince = -1; // the reported level differs since then
     int m_reportedBefore = 0; // when the level was sent, 0 for unknown
+    bool m_held = false;      // the driver sends no level that the trainer still reports
     bool m_moved = false;     // the reported level changed since then
     int m_low = 0, m_high = 0; // the levels that late reports may still show
 };

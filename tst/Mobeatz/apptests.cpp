@@ -840,12 +840,11 @@ TEST(MobeatzAppTest, AGapInTheTrainingWithAPlan) {
     EXPECT_NEAR(distance, trainer->odometer(), 0.008);
     EXPECT_EQ(ResistanceControl::Nobody, app.resistance()->owner());
     EXPECT_EQ(ResistanceControl::Plan, app.resistance()->interrupted());
-    ASSERT_TRUE(item("gapNotice")->isVisible());
+    EXPECT_FALSE(item("gapNotice")->isVisible());
     picture("vorgabe-weiter.png");
-    press("gapContinueButton");
+    press("resistanceButton");
     EXPECT_EQ(ResistanceControl::Plan, app.resistance()->owner());
     QTest::qWait(1500);
-    EXPECT_FALSE(item("gapNotice")->isVisible());
     EXPECT_NE(ResistanceControl::Idle, app.resistance()->state()) << "the level of the section went out at once";
 
     // Long: from its beginning it was a pause, and with the first movement the training goes on

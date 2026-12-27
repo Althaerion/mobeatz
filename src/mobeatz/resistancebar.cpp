@@ -1,0 +1,152 @@
+#include "resistancebar.h"
+
+ResistanceBar::ResistanceBar(ResistanceControl *control, const QVector<ResistanceMode *> &regulations, QObject *parent)
+    : QObject(parent), m_control(control), m_regulations(regulations) {
+    connect(control, &ResistanceControl::changed, this, [this] {
+        if (m_control->owner() == ResistanceControl::Plan)
+            m_chosen = nullptr;
+        refresh();
+    });
+    for (ResistanceMode *regulation : m_regulations) {
+        connect(regulation, &ResistanceMode::changed, this, [this, regulation] {
+            if (regulation->state() == ResistanceMode::Active) // also from its page
+                m_chosen = regulation;
+            refresh();
+        });
+    }
+}
+
+ResistanceMode *ResistanceBar::current() const { return m_chosen && m_chosen->offered() ? m_chosen : nullptr; }
+
+QVariantList ResistanceBar::modes() const {
+    const auto entry = [](const QString &id, const QString &name) {
+        return QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), name}};
+    };
+    QVariantList all{entry(QStringLiteral("hand"), QStringLiteral("Hand"))};
+    for (const ResistanceMode *regulation : m_regulations)
+        if (regulation->offered())
+            all.append(entry(regulation->id(), regulation->name()));
+    return all;
+}
+
+QString ResistanceBar::mode() const {
+    if (current())
+        return current()->id();
+    return planWaits() || m_control->owner() == ResistanceControl::Plan ? QStringLiteral("plan") : QStringLiteral("hand");
+}
+
+int ResistanceBar::target() const { return current() ? current()->target() : 0; }
+
+QString ResistanceBar::unit() const { return current() ? current()->unit() : QString(); }
+
+QString ResistanceBar::status() const {
+    if (!m_control->controllable())
+        return QStringLiteral("Keine Verbindung zum Trainer");
+    const ResistanceMode *regulation = current();
+    const bool active = regulation && regulation->state() == ResistanceMode::Active; // tells about the trainer itself
+    if (!active && m_control->state() == ResistanceControl::NoAnswer)
+        return m_control->reported() > 0 ? QStringLiteral("Der Trainer nimmt Stufe %1 nicht an").arg(m_control->level())
+                                         : QStringLiteral("Der Trainer bestätigt die Stufe nicht");
+    if (regulation) {
+        const QString refusal = active ? QString() : regulation->refusal();
+        return !refusal.isEmpty() ? refusal : regulation->state() == ResistanceMode::Off ? QStringLiteral("Aus") : regulation->status();
+    }
+    if (m_control->returns())
+        return QStringLiteral("Vorgabe pausiert bis zum nächsten Abschnitt");
+    if (planWaits())
+        return QStringLiteral("Vorgabe stellt seit der Unterbrechung nicht mehr");
+    if (m_control->state() == ResistanceControl::Waiting)
+        return QStringLiteral("Stufe %1 wird eingestellt").arg(m_control->level());
+    if (level() == 0)
+        return QStringLiteral("Der Trainer meldet noch keine Stufe");
+    if (m_control->owner() == ResistanceControl::Plan)
+        return m_control->state() == ResistanceControl::Intervened
+                   ? QStringLiteral("Am Trainer geändert, gilt bis zum nächsten Abschnitt")
+                   : QStringLiteral("Die Vorgabe stellt die Stufe");
+    if (level() >= m_control->highest())
+        return QStringLiteral("Höchststufe erreicht");
+    return QStringLiteral("Du stellst die Stufe");
+}
+
+bool ResistanceBar::warning() const {
+    return !m_control->controllable() || m_control->state() == ResistanceControl::NoAnswer || planWaits() ||
+           (current() && current()->state() == ResistanceMode::Paused);
+}
+
+QString ResistanceBar::action() const {
+    if (planWaits())
+        return QStringLiteral("Weiter");
+    if (!current())
+        return QStringLiteral("max. %1").arg(m_control->controllable() ? m_control->highest() : ResistanceControl::maximumLevel());
+    switch (current()->state()) {
+    case ResistanceMode::Active:
+        return QStringLiteral("Stopp");
+    case ResistanceMode::Paused:
+        return QStringLiteral("Weiter");
+    case ResistanceMode::Off:
+        break;
+    }
+    return QStringLiteral("Start");
+}
+
+bool ResistanceBar::canAct() const {
+    if (planWaits())
+        return m_control->controllable();
+    return !current() || current()->state() != ResistanceMode::Paused || current()->refusal().isEmpty();
+}
+
+void ResistanceBar::choose(const QString &mode) {
+    ResistanceMode *chosen = nullptr;
+    for (ResistanceMode *regulation : m_regulations)
+        if (regulation->id() == mode && regulation->offered())
+            chosen = regulation;
+    if (ResistanceMode *before = current(); before && before != chosen)
+        before->stop();
+    m_chosen = chosen;
+    if (!chosen)
+        m_control->release(ResistanceControl::Plan);
+    refresh();
+}
+
+void ResistanceBar::step(int direction) {
+    if (direction < 0 ? canLower() : canRaise())
+        m_control->setByHand(level() + (direction < 0 ? -1 : 1));
+}
+
+void ResistanceBar::changeTarget(int direction) {
+    if (ResistanceMode *regulation = current())
+        regulation->setTarget(regulation->target() + direction * regulation->targetStep());
+}
+
+bool ResistanceBar::act() {
+    if (planWaits()) {
+        m_control->allow(ResistanceControl::Plan);
+        return true;
+    }
+    if (!current() || current()->state() == ResistanceMode::Off)
+        return false;
+    if (current()->state() == ResistanceMode::Active)
+        current()->stop();
+    else
+        current()->start();
+    return true;
+}
+
+void ResistanceBar::update(bluetoothdevice *device) {
+    if (device && device->connected())
+        m_offered = ResistanceControl::controllable(device);
+    refresh();
+}
+
+void ResistanceBar::refresh() {
+    if (modes() != m_shownModes) { // by itself: the page builds its buttons again
+        m_shownModes = modes();
+        emit modesChanged();
+    }
+    const QVariantList shown{m_offered, mode(), level(),  canLower(), canRaise(), target(),
+                             unit(),    status(), warning(), action(), canAct()};
+    if (shown == m_shown)
+        return;
+    m_shown = shown;
+    emit changed();
+}
