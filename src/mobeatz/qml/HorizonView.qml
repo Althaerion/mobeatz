@@ -246,8 +246,8 @@ LiveView {
             standardText: modelData === "power" ? view.powerText : modelData === "efficiency" ? view.efficiencyText : ""
             width: (view.width - view.marginLeft - view.marginRight + 14) / view.columns - 14
             x: view.marginLeft + index % view.columns * (width + 14)
-            y: view.fieldsTop + Math.floor(index / view.columns) * Math.min(view.rowSpace, size + 70)
-            size: Math.min(view.rowSpace - 34, view.landscape ? 70 : 76)
+            y: view.fieldsTop + Math.floor(index / view.columns) * Math.min(view.rowSpace, size + view.height * 0.09)
+            size: Math.min(view.rowSpace - 34, view.landscape ? 70 : view.height * 0.11)
             labelSize: 18
             family: Style.posterFont
             ink: view.pale

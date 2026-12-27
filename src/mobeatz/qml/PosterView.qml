@@ -56,8 +56,8 @@ LiveView {
         opacity: view.burning ? 1 : 0
         Behavior on opacity { enabled: view.animated; NumberAnimation { duration: 400 } }
         colors: view.flameColors
-        top: view.flameTop
-        Behavior on top { enabled: view.animated; NumberAnimation { duration: 800 } }
+        tall: view.flameTop
+        Behavior on tall { enabled: view.animated; NumberAnimation { duration: 800 } }
         swell: heartBeat.swell
         still: view.reducedMotion
         landscape: view.landscape

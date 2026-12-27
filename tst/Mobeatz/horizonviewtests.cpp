@@ -66,7 +66,7 @@ TEST_F(MobeatzHorizonViewTest, HasNoPureWhiteAndSaysThatThereIsNoPulse) {
         const QImage image = page.window.grabWindow();
         const double ratio = double(image.width()) / portrait.width();
         int white = 0;
-        for (int y = qRound(page["controls"]->height() * ratio) + 20; y < image.height(); y++) // below the buttons of the frame
+        for (int y = qRound((boxOf(page["controls"]).bottom() + 4) * ratio); y < image.height(); y++) // below the buttons of the frame
             for (int x = 0; x < image.width(); x++)
                 white += qGray(image.pixel(x, y)) > 245;
         EXPECT_EQ(0, white) << heart;

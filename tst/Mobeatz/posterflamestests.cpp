@@ -91,14 +91,15 @@ TEST_F(MobeatzPosterFlamesTest, StandBehindAllTexts) {
         const QImage with = page.window.grabWindow();
         page["flames"]->setOpacity(0);
         const QImage without = page.window.grabWindow();
+        const QColor color = page["pulse"]->property("color").value<QColor>();
         for (const char *name : {"pulse", "zoneName", "fieldTime", "field0", "field1", "field2", "field3"}) {
             const QRect area = pixelsOf(page[name], without, size);
             int ink = 0, lost = 0;
             for (int y = area.top(); y <= area.bottom(); y++)
                 for (int x = area.left(); x <= area.right(); x++)
-                    if (qGray(without.pixel(x, y)) < 30) {
+                    if (without.pixelColor(x, y) == color) { // fully covered by a letter, no soft edge
                         ink++;
-                        lost += qGray(with.pixel(x, y)) >= 30;
+                        lost += with.pixelColor(x, y) != color;
                     }
             EXPECT_GT(ink, 0) << name;
             EXPECT_EQ(0, lost) << name << " " << size.width();
@@ -178,6 +179,22 @@ TEST_F(MobeatzPosterFlamesTest, GoOnBelowTheExtraFields) {
                 different += image.pixel(x, edge - 2) != image.pixel(x, edge + 2);
             EXPECT_EQ(0, different) << heart << " " << size.width();
         }
+    }
+}
+
+TEST_F(MobeatzPosterFlamesTest, Screenshots) {
+    for (const auto &[name, heart] : QVector<std::pair<const char *, double>>{
+             {"ohne-puls", qQNaN()}, {"zone1", 125}, {"zone2", 138}, {"zone3", 151}, {"zone4", 163},
+             {"zone5-anfang", 171}, {"zone5-hoch", 181}}) {
+        ride(heart);
+        EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")),
+                                      QStringLiteral("plakat-") + QLatin1String(name), properties(true)));
+    }
+    switchExtraFields(settings.qsettings, true);
+    for (const auto &[name, heart] : QVector<std::pair<const char *, double>>{{"zone4", 163}, {"zone5", 181}}) {
+        ride(heart);
+        EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")),
+                                      QStringLiteral("plakat-zusatzfelder-") + QLatin1String(name), properties(true)));
     }
 }
 

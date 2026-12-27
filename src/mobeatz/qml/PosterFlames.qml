@@ -6,7 +6,7 @@ Item {
     id: flames
     objectName: "flames"
     property var colors: ["#ff6a2a", "#ff9a2e", "#ffc93f"] // from the back to the front
-    property real top: 0.2 // the highest flames, in parts of the height
+    property real tall: 0.2 // the highest flames, in parts of the height
     property real swell: 0 // 0 to 1, of the heart
     property bool still: false // reduced motion
     property bool landscape: false
@@ -35,8 +35,8 @@ Item {
             blending: true
             property size area: Qt.size(width, height)
             property real across: flames.across
-            property real layer: index
-            property real reach: height * flames.top * (1 - index * 0.27) * (1 + 0.1 * (flames.still ? 0 : flames.swell))
+            property real depth: index
+            property real reach: height * flames.tall * (1 - index * 0.27) * (1 + 0.1 * (flames.still ? 0 : flames.swell))
             property real time: flames.still ? 0 : flames.flow * (0.9 + 0.2 * index)
             property real sway: flames.still ? 0 : 1
             property color fill: flames.colors[index] || "transparent"
@@ -48,7 +48,7 @@ Item {
                 attribute highp vec2 qt_MultiTexCoord0;
                 uniform highp vec2 area;
                 uniform highp float across;
-                uniform highp float layer;
+                uniform highp float depth;
                 uniform highp float reach;
                 uniform highp float time;
                 uniform highp float sway;
@@ -57,9 +57,9 @@ Item {
                     highp float along = qt_MultiTexCoord0.x * across;
                     highp float number = min(floor(along + 0.001), across - 1.0);
                     highp float t = clamp(along - number, 0.0, 1.0);
-                    highp float k = number - 1.0 + layer * 0.5;
+                    highp float k = number - 1.0 + depth * 0.5;
                     highp float wide = area.x / (across - 2.0);
-                    highp float chance = fract(sin((k * 3.0 + layer * 9.0 + 2.0) * 127.1 + 11.7) * 43758.5453);
+                    highp float chance = fract(sin((k * 3.0 + depth * 9.0 + 2.0) * 127.1 + 11.7) * 43758.5453);
                     highp float high = reach * (0.62 + 0.38 * chance + 0.12 * sin(time * 2.0 + k * 2.4));
                     highp float lean = sway * sin(time * 1.6 + k) * wide * 0.14;
                     highp float x = k * wide;
