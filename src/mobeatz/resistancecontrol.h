@@ -13,10 +13,15 @@
  *
  * It also watches the reported level after every command. When the person changes the level at the trainer, nothing
  * goes out until resume(). Trainers report late and pass the levels in between, that is no intervention.
+ *
+ * A lost connection, or another trainer, takes the permission away: nobody knows what happened meanwhile. interrupted
+ * tells who had it, for a button that gives it back.
  */
 class ResistanceControl : public QObject {
     Q_OBJECT
     Q_PROPERTY(Owner owner READ owner NOTIFY changed)
+    /** Who had the permission when the connection was lost, until allow() is called again. */
+    Q_PROPERTY(Owner interrupted READ interrupted NOTIFY changed)
     /** The trainer can set its resistance. False without a trainer. */
     Q_PROPERTY(bool controllable READ controllable NOTIFY changed)
     /** Why the trainer cannot set it, for the pages. Empty when it can. */
@@ -48,6 +53,7 @@ class ResistanceControl : public QObject {
     static ResistanceControl *instance();
 
     Owner owner() const { return m_owner; }
+    Owner interrupted() const { return m_interrupted; }
     State state() const { return m_state; }
     int level() const { return m_level; }
     bool controllable() const { return controllable(m_device); }
@@ -55,7 +61,7 @@ class ResistanceControl : public QObject {
         then the user can choose the other driver, see TrainerDriver. */
     static bool controllable(bluetoothdevice *device);
     QString refusal() const;
-    /** The level the trainer reports, 0 while it has not reported one. */
+    /** The level the trainer reports, 0 while it has not reported one on this connection. */
     int reported() const;
     /** The highest level of the trainer, 0 when it is not controllable. */
     int highest() const { return controllable() ? qMax(1, int(m_device->maxResistance())) : 0; }
@@ -89,7 +95,7 @@ class ResistanceControl : public QObject {
 
     QPointer<bluetoothdevice> m_device;
     bool m_connected = false;
-    Owner m_owner = Nobody;
+    Owner m_owner = Nobody, m_interrupted = Nobody;
     State m_state = Idle;
     int m_level = 0;
     qint64 m_now = 0;

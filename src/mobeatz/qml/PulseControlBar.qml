@@ -17,6 +17,8 @@ Rectangle {
 
     readonly property bool active: control !== null && control.state === 1 // PulseControl.State
     readonly property bool paused: control !== null && control.state === 2
+    // After a lost connection one tap is enough, with the same target as before
+    readonly property bool goesOn: control !== null && control.interrupted && control.refusal === ""
 
     width: wide ? 164 + insetLeft : parent.width
     height: wide ? parent.height : 112 + insetBottom
@@ -77,10 +79,10 @@ Rectangle {
         y: bar.wide ? bar.height - Math.max(12, bar.insetBottom) - height : (112 - height) / 2
         width: bar.wide ? 140 : 132
         height: 64
-        text: bar.active ? "Stopp" : "Einschalten"
-        Accessible.name: "Pulsregelung " + (bar.active ? "stoppen" : "einschalten")
+        text: bar.active ? "Stopp" : bar.goesOn ? "Weiter" : "Einschalten"
+        Accessible.name: "Pulsregelung " + (bar.active ? "stoppen" : bar.goesOn ? "fortsetzen" : "einschalten")
         fill: bar.active ? Style.accent : Style.card
         ink: bar.active ? Style.ink : Style.text
-        onClicked: bar.active ? bar.control.stop() : bar.settingsRequested()
+        onClicked: bar.active ? bar.control.stop() : bar.goesOn ? bar.control.start() : bar.settingsRequested()
     }
 }

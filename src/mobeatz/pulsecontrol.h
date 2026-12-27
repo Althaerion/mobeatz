@@ -35,6 +35,8 @@ class PulseControl : public QObject {
     Q_PROPERTY(int lastSecond READ lastSecond NOTIFY changed)
     /** Why start() is not possible now, empty if it is. */
     Q_PROPERTY(QString refusal READ refusal NOTIFY changed)
+    /** Paused because the connection to the trainer was lost, or there is another one. */
+    Q_PROPERTY(bool interrupted READ interrupted NOTIFY changed)
     /** A plan sets the resistance. start() takes that from it. */
     Q_PROPERTY(bool replacesPlan READ replacesPlan NOTIFY changed)
 
@@ -71,6 +73,7 @@ class PulseControl : public QObject {
     int lastSecond() const { return m_events.isEmpty() ? 0 : m_events.constLast().second; }
     QString refusal() const;
     bool replacesPlan() const { return m_control && m_control->owner() == ResistanceControl::Plan; }
+    bool interrupted() const { return m_state == Paused && m_events.constLast().kind == PulseEvent::Disconnected; }
     /** Of this training. */
     const QVector<PulseEvent> &events() const { return m_events; }
 

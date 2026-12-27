@@ -23,6 +23,7 @@
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
         <file>qml/FunctionRow.qml</file>
+        <file>qml/GapNotice.qml</file>
         <file>qml/HealthConnectPage.qml</file>
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>

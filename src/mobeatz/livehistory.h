@@ -20,6 +20,8 @@ class LiveHistory {
         is filled in between, a longer one stays open. */
     void append(int second, const QHash<QString, double> &values);
     void clear();
+    /** Forgets everything from this second on. */
+    void cut(int second);
     int seconds() const { return m_seconds; }
 
     /**

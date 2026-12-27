@@ -38,10 +38,12 @@ PulseControl::PulseControl(QObject *parent) : QObject(parent), m_offered(AppFunc
 void PulseControl::connectTo(ResistanceControl *control) {
     m_control = control;
     connect(control, &ResistanceControl::changed, this, [this] {
-        if (m_state == Active && m_control->owner() != ResistanceControl::HeartRate)
-            end(Off, PulseEvent::Replaced);
-        else
+        if (m_state != Active || m_control->owner() == ResistanceControl::HeartRate)
             emit changed();
+        else if (m_control->interrupted() == ResistanceControl::HeartRate)
+            end(Paused, PulseEvent::Disconnected);
+        else
+            end(Off, PulseEvent::Replaced);
     });
 }
 
@@ -182,9 +184,9 @@ void PulseControl::update(const LiveState &live, bluetoothdevice *device, qint64
             end(Off, PulseEvent::SwitchedOff);
         else if (m_testing)
             end(Off, PulseEvent::Replaced);
-        else if (other || !live.connected())
-            end(Off, PulseEvent::Disconnected);
-    } else if (m_state == Paused && (!offered || m_testing || other || !live.connected())) {
+        else if (other || !live.connected()) // ResistanceControl has noticed it before
+            end(Paused, PulseEvent::Disconnected);
+    } else if (m_state == Paused && (!offered || m_testing)) {
         m_state = Off;
         emit changed();
     }

@@ -133,6 +133,65 @@ TEST_F(MobeatzTimelineTest, ABreakOfTheConnectionStaysAGapInTheFile) {
     EXPECT_EQ(400, withZones.zoneSeconds(2));
 }
 
+TEST_F(MobeatzTimelineTest, TheBeltGoesOnInTheGapOfTheFile) {
+    QList<SessionLine> lines = trainingLines(evening, 700);
+    for (int second = 200; second < 700; second++) // the training ends in it
+        lines[second].setMissing(second < 500 ? 140 : 0);
+    const Training stored = Training::read(writeTraining(folder.filePath("a.fit"), lines));
+    ASSERT_EQ(700, stored.info.seconds);
+    EXPECT_EQ(100, stored.info.averagePower);
+    EXPECT_EQ(140, stored.heart.at(350));
+    EXPECT_TRUE(std::isnan(stored.heart.at(550)));
+    for (const int second : {200, 350, 499, 550, 699}) {
+        EXPECT_TRUE(std::isnan(stored.power.at(second))) << second;
+        EXPECT_TRUE(std::isnan(stored.cadence.at(second)));
+        EXPECT_TRUE(std::isnan(stored.speed.at(second)));
+        EXPECT_TRUE(std::isnan(stored.resistance.at(second)));
+    }
+}
+
+TEST_F(MobeatzTimelineTest, AGapThatBecomesAPauseIsTakenBack) {
+    LiveState live;
+    StaticTrainer trainer(100, 120, 60, 6);
+    for (int second = 1; second <= 100; second++) {
+        trainer.setSeconds(second);
+        live.update(&trainer);
+    }
+    ASSERT_TRUE(live.targetTime()->choose(60));
+    trainer.setHeart(170);
+    trainer.online = false;
+    for (int second = 101; second <= 400; second++) {
+        trainer.setSeconds(second);
+        live.update(&trainer);
+    }
+    const int zone = live.zoneOf(170), before = live.zoneOf(120);
+    ASSERT_NE(zone, before);
+    EXPECT_EQ(400, live.seconds());
+    EXPECT_EQ(400, live.targetTime()->elapsed());
+    EXPECT_NEAR(300, live.zoneSeconds(zone), 1);
+
+    live.goBackTo(100);
+    trainer.setSeconds(100);
+    trainer.setPaused(true);
+    live.update(&trainer);
+    EXPECT_TRUE(live.paused());
+    EXPECT_EQ(100, live.seconds());
+    EXPECT_EQ(100, live.targetTime()->elapsed());
+    EXPECT_NEAR(0, live.zoneSeconds(zone), 1);
+    EXPECT_NEAR(100, live.zoneSeconds(before), 1);
+    EXPECT_EQ(120, live.highest(QStringLiteral("heart")));
+    EXPECT_LE(live.series(QStringLiteral("power"), 0, 1000, 2000).size(), 101);
+
+    trainer.online = true;
+    trainer.setPaused(false);
+    trainer.setSeconds(101);
+    live.update(&trainer);
+    EXPECT_EQ(101, live.seconds());
+    EXPECT_EQ(101, live.targetTime()->elapsed());
+    EXPECT_EQ(60, live.targetTime()->minutes());
+    EXPECT_TRUE(live.interrupted(90, 101));
+}
+
 // The clock of the driver goes on, but neither distance nor energy or work of the time without a trainer
 TEST_F(MobeatzTimelineTest, TheDriverCountsNothingButTheTimeWithoutAConnection) {
     using Access = TreadmillHeartRateTestAccess;

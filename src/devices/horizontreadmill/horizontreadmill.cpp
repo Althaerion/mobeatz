@@ -1728,6 +1728,8 @@ void horizontreadmill::characteristicChanged(const QLowEnergyCharacteristic &cha
 
 void horizontreadmill::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue) {
     rawRecorder.packet(uuid, newValue);
+    if (!run_bt_treadmill && !TP1) // Mobeatz: these have their own way below
+        readMachineStatus(uuid, newValue);
     double heart = 0; // NOTE : Should be initialized with a value to shut clang-analyzer's
                       // UndefinedBinaryOperatorResult
     // qDebug() << "characteristicChanged" << uuid << newValue << newValue.length();

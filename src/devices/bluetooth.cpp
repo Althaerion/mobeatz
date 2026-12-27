@@ -5956,7 +5956,7 @@ void bluetooth::restart() {
         delete skandikaWiriBike;
         skandikaWiriBike = nullptr;
     }
-    if (heartRateBelt) {
+    if (heartRateBelt && !mobeatzGate.keepsBelt) {
 
         // heartRateBelt->disconnectBluetooth(); // to test
         delete heartRateBelt;

@@ -1542,6 +1542,7 @@ void ftmsbike::characteristicChanged(const QLowEnergyCharacteristic &characteris
 }
 
 void ftmsbike::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue) {
+    readMachineStatus(uuid, newValue); // Mobeatz
     QDateTime now = QDateTime::currentDateTime();
     // qDebug() << "characteristicChanged" << uuid << newValue << newValue.length();
     QSettings settings;

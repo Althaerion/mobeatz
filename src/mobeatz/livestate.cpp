@@ -88,11 +88,12 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     LiveMetric *heart = metric(QStringLiteral("heart"));
     heart->update(*this, device);
     const QString source = heart->available() ? ::pulseSource(device, belt, antHeartRate()) : QString();
-    const bool statusIsNew = connected != m_connected || running != m_running || simulated != m_simulated ||
+    const bool paused = !device || device->isPaused();
+    const bool statusIsNew = connected != m_connected || running != m_running || paused != m_paused || simulated != m_simulated ||
                              trainerName != m_trainerName || source != m_pulseSource;
     m_connected = connected;
     m_running = running;
-    m_paused = !device || device->isPaused();
+    m_paused = paused;
     m_simulated = simulated;
     m_trainerName = trainerName;
     m_pulseSource = source;
@@ -134,7 +135,7 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     const bool zoneIsNew = zone != m_zone;
     m_zone = zone;
     // The time of the device stands still in a pause
-    if (zone > 0 && connected && passed > 0 && passed <= LiveHistory::maximumDelay)
+    if (zone > 0 && passed > 0 && passed <= LiveHistory::maximumDelay)
         m_zoneSeconds[zone - 1] += passed;
 
     m_plan.update(*this);
@@ -148,6 +149,23 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
         emit zoneChanged();
     if (secondsAreNew)
         emit secondsChanged();
+}
+
+void LiveState::goBackTo(int clock) {
+    const int second = secondOf(clock), back = m_seconds - second;
+    if (!begun() || back <= 0)
+        return;
+    for (const QPointF &heart : m_history.series(QStringLiteral("heart"), second + 1, m_seconds, m_seconds))
+        if (const int zone = m_zones.zoneOf(heart.y()))
+            m_zoneSeconds[zone - 1] = qMax(0, m_zoneSeconds[zone - 1] - 1);
+    m_history.cut(second + 1);
+    while (!m_pauses.isEmpty() && m_pauses.last() > second)
+        m_pauses.removeLast();
+    m_clock = clock;
+    m_seconds = second;
+    m_plan.goBack(back);
+    m_targetTime.goBack(back);
+    emit secondsChanged();
 }
 
 void LiveState::clear() {

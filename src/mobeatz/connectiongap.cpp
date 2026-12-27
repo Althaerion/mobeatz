@@ -1,5 +1,6 @@
 #include "connectiongap.h"
 
+#include "driverdatetime.h"
 #include "qfit.h"
 
 void ConnectionGap::update(bluetoothdevice *device) {
@@ -15,7 +16,12 @@ void ConnectionGap::update(bluetoothdevice *device) {
         m_paused = false;
     if (!TrainingHandover::valuesMissing(*device)) {
         m_before.reset();
-        if (m_paused && qfit::isMoving(device->deviceType(), device->currentSpeed().value(),
+        if (!m_paused)
+            return;
+        // Some trainers send a last value after they told that they pause
+        if (m_pausedAt.isValid() && m_pausedAt.msecsTo(DriverDateTime::currentDateTime()) < 3000)
+            TrainingHandover(*device).giveTo(*device);
+        else if (qfit::isMoving(device->deviceType(), device->currentSpeed().value(),
                                        device->currentCadence().value(), device->wattsMetric().value())) {
             m_paused = false;
             emit movingAgain();
@@ -34,5 +40,21 @@ void ConnectionGap::update(bluetoothdevice *device) {
     m_before->giveTo(*device);
     device->setPaused(true);
     m_paused = true;
+    m_pausedAt = QDateTime();
     emit becamePause(QTime(0, 0).secsTo(device->elapsedTime()), qRound(lost));
+}
+
+void ConnectionGap::setPausedAtTrainer(bool paused) {
+    if (!m_device || !TrainingHandover::begun(*m_device))
+        return;
+    if (paused && !m_device->isPaused()) {
+        TrainingHandover(*m_device).giveTo(*m_device); // the last values are over, the next ones may be long after them
+        m_device->setPaused(true);
+        m_paused = true;
+        m_pausedAt = DriverDateTime::currentDateTime();
+        emit becamePause(QTime(0, 0).secsTo(m_device->elapsedTime()), 0);
+    } else if (!paused && m_paused) {
+        m_paused = false;
+        emit movingAgain();
+    }
 }

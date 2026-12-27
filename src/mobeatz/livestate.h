@@ -23,6 +23,8 @@ class LiveState : public QObject {
     Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
     /** The training runs: connected and not paused. */
     Q_PROPERTY(bool running READ running NOTIFY statusChanged)
+    /** Paused, or no device at all. False while the connection is broken: the training goes on. */
+    Q_PROPERTY(bool paused READ paused NOTIFY statusChanged)
     Q_PROPERTY(bool simulated READ simulated NOTIFY statusChanged)
     /** The connected trainer, or the last one while the connection is broken. */
     Q_PROPERTY(QString trainerName READ trainerName NOTIFY statusChanged)
@@ -100,6 +102,8 @@ class LiveState : public QObject {
     /** Reads the device, null without one. Called some times a second by MobeatzApp. belt: the one that is connected
      * besides the trainer, or null. */
     void update(bluetoothdevice *device, bluetoothdevice *belt = nullptr);
+    /** The clock of the trainer was set back in the training: what came after this second of it was a pause. */
+    void goBackTo(int clock);
     /** Forgets the training. A new one on the same device does that by itself. */
     void clear();
 

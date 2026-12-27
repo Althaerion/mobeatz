@@ -57,6 +57,15 @@ void bluetoothdevice::changeInclination(double grade, double percentage) {}
 
 void bluetoothdevice::offsetElapsedTime(int offset) { elapsed += offset; }
 
+void bluetoothdevice::readMachineStatus(const QBluetoothUuid &uuid, const QByteArray &value) {
+    if (uuid != QBluetoothUuid(quint16(0x2ADA)) || value.isEmpty())
+        return;
+    if (value.at(0) == 0x02) // stopped or paused by the person, both can go on
+        emit pausedAtTrainer(true);
+    else if (value.at(0) == 0x04) // started or resumed
+        emit pausedAtTrainer(false);
+}
+
 void bluetoothdevice::countTimeWithoutConnection() {
     const QDateTime current = QDateTime::currentDateTime();
     if (!_firstUpdate && !paused) {

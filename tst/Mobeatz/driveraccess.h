@@ -39,6 +39,12 @@ class TreadmillHeartRateTestAccess {
     static void answer(ypooelliptical &device, const char *bytes) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2AD9), QByteArray::fromHex(bytes));
     }
+    static void feedStatus(ftmsbike &device, const QByteArray &packet) {
+        device.processCharacteristic(QBluetoothUuid((quint16)0x2ADA), packet);
+    }
+    static void feedStatus(ypooelliptical &device, const QByteArray &packet) {
+        device.processCharacteristic(QBluetoothUuid((quint16)0x2ADA), packet);
+    }
     static void feed(ftmsbike &device, const QByteArray &packet) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2AD2), packet);
     }

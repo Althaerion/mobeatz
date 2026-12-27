@@ -48,11 +48,12 @@ SessionLine::SessionLine(double speed, int8_t inclination, double distance, uint
 
 SessionLine::SessionLine() {}
 
-void SessionLine::setMissing() {
+void SessionLine::setMissing(double pulse) {
     missing = true;
     speed = pace = 0;
     watt = 0;
-    heart = cadence = 0;
+    heart = pulse > 0 ? uint8_t(qMin(pulse, 254.0)) : 0;
+    cadence = 0;
     resistance = peloton_resistance = 0;
     hrv = 0;
     rrIntervals.clear();

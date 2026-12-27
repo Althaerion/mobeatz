@@ -289,6 +289,7 @@ void ypooelliptical::characteristicChanged(const QLowEnergyCharacteristic &chara
 
 void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newvalue) {
     rawRecorder.packet(uuid, newvalue);
+    readMachineStatus(uuid, newvalue); // Mobeatz
     QDateTime now = QDateTime::currentDateTime();
     double heart = 0; // the heart rate in this notification, set at the end of the function
     QSettings settings;

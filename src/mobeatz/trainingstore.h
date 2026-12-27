@@ -57,6 +57,9 @@ class TrainingStore : public QObject {
     void track(const LiveState &live, const QString &recording, const QVector<Evaluation::Change> &modes = {},
                const QString &plan = QString(), qint64 now = QDateTime::currentMSecsSinceEpoch());
 
+    /** After LiveState::goBackTo(): what came after this second was a pause. Before track(). */
+    void goBackTo(int second, qint64 now = QDateTime::currentMSecsSinceEpoch());
+
     QStringList tags() const;
     QVariantMap recoverable() const;
     TrainingImport *importer() const { return m_importer; }

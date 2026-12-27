@@ -185,7 +185,10 @@ void HealthConnect::onResult(const QString &id, const QString &state, const QStr
 static double activeCalories(const Training &training) {
     if (QSettings().value(QZSettings::calories_active_only, QZSettings::default_calories_active_only).toBool())
         return training.calories; // the trainer counted only these
-    return qMax(0.0, training.calories - metric::calculateBMR() / (24 * 60 * 60) * training.power.size());
+    int seconds = 0; // a Verbindungslücke has no values, and the trainer counted nothing in it
+    for (int i = 0; i < training.speed.size(); i++)
+        seconds += !std::isnan(training.speed.at(i)) || !std::isnan(training.cadence.at(i)) || !std::isnan(training.power.at(i));
+    return qMax(0.0, training.calories - metric::calculateBMR() / (24 * 60 * 60) * seconds);
 }
 
 // Read by HealthTransfer.kt. One value per second, null is missing

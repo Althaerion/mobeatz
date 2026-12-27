@@ -13,6 +13,8 @@ class TrainingHandover {
     explicit TrainingHandover(const bluetoothdevice &from);
     /** Call it before the new driver has got its first packet. */
     void giveTo(bluetoothdevice &to) const;
+    /** The time since from was read does not count: there was no device meanwhile. */
+    void skipTimeUntilNow() { m_lastUpdate = DriverDateTime::currentDateTime(); }
     /** The clock of the training since from was read, in s. */
     double secondsSince(bluetoothdevice &device) const { return device.elapsed.value() - metric(m_totals.at(0)).value(); }
 

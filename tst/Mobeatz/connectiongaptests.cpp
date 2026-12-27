@@ -25,6 +25,8 @@ template <class Driver> class Trainer : public Driver {
     /** What update() does while the trainer is connected. */
     void tick() { tick(*this); }
     double steps() { return this->StepCount.value(); }
+    /** Fitness Machine Status, for the drivers of trainers that have it. */
+    void status(const char *hex) { status(*this, QByteArray::fromHex(hex)); }
     void send(int watt = 150, int cadence = 90) { send(*this, watt, cadence, ++seconds); }
 
   private:
@@ -33,6 +35,13 @@ template <class Driver> class Trainer : public Driver {
     void tick(npecablebike &trainer) { MobeatzBikeAccess::tick(trainer); }
     void tick(flywheelbike &trainer) { MobeatzBikeAccess::tick(trainer); }
     void tick(ftmsbike &) { this->update_metrics(false, this->m_watt.value()); }
+
+    template <class Device> void status(Device &trainer, const QByteArray &packet) {
+        TreadmillHeartRateTestAccess::feedStatus(trainer, packet);
+    }
+    void status(horizontreadmill &trainer, const QByteArray &packet) {
+        HorizonTreadmillHeartRateTestAccess::feedStatus(trainer, packet);
+    }
 
     static QByteArray matrix(int watt, int cadence, int seconds) {
         MatrixPackets::Second second;
@@ -105,6 +114,7 @@ template <class Driver> class MobeatzGapTest : public testing::Test {
             begin = clock;
             lost = seconds;
         });
+        QObject::connect(trainer.data(), &bluetoothdevice::pausedAtTrainer, &gap, &ConnectionGap::setPausedAtTrainer);
         QObject::connect(&gap, &ConnectionGap::movingAgain, &gap, [this] {
             goesOn++;
             trainer->setPaused(false); // as the app
@@ -205,6 +215,41 @@ TYPED_TEST(MobeatzGapTest, AfterFiveMinutesItIsAPauseFromItsBeginning) {
     EXPECT_EQ(1, this->goesOn);
     EXPECT_NEAR(clock + 10, this->seconds(), 2);
     EXPECT_NEAR(distance * 7 / 6, this->trainer->odometer(), distance / 60 * 4);
+}
+
+template <class Driver> class MobeatzTrainerPauseTest : public MobeatzGapTest<Driver> {};
+using DriversWithStatus = testing::Types<ypooelliptical, horizontreadmill, ftmsbike>;
+TYPED_TEST_SUITE(MobeatzTrainerPauseTest, DriversWithStatus);
+
+TYPED_TEST(MobeatzTrainerPauseTest, APauseAtTheTrainerIsAPauseAndNoGap) {
+    this->pass(60);
+    const double clock = this->seconds(), distance = this->trainer->odometer();
+    this->trainer->status("02 02");
+    this->trainer->send(); // a last packet, just too late
+    EXPECT_TRUE(this->trainer->isPaused());
+    EXPECT_EQ(0, this->lost);
+    this->pass(900, false); // it sends nothing, and is still connected
+    EXPECT_EQ(0, this->goesOn);
+    EXPECT_NEAR(clock, this->seconds(), 1);
+    this->trainer->status("04");
+    EXPECT_EQ(1, this->goesOn);
+    EXPECT_FALSE(this->trainer->isPaused());
+    this->pass(10);
+    EXPECT_NEAR(clock + 10, this->seconds(), 2);
+    EXPECT_NEAR(distance * 7 / 6, this->trainer->odometer(), distance / 60 * 4);
+
+    // Without the message to go on it is enough to pedal
+    this->trainer->status("02 02");
+    this->pass(10, false);
+    EXPECT_TRUE(this->trainer->isPaused());
+    this->pass(3);
+    EXPECT_EQ(2, this->goesOn);
+
+    // The person has paused in the app: only the person goes on there
+    this->trainer->setPaused(true);
+    this->trainer->status("02 02");
+    this->trainer->status("04");
+    EXPECT_TRUE(this->trainer->isPaused());
 }
 
 using MobeatzGapPauseTest = MobeatzGapTest<ypooelliptical>;

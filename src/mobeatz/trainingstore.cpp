@@ -504,8 +504,10 @@ void TrainingStore::track(const LiveState &live, const QString &recording,
     m_context.plan = plan;
     m_context.templateId = live.templateTraining().used() ? live.templateTraining().id() : QString();
     if (!live.connected()) {
-        if (m_begin != 0)
-            trackPulseControl(live); // it ended with the connection
+        if (m_begin != 0) {
+            m_lastSeconds = qMax(m_lastSeconds, live.seconds()); // the time goes on
+            trackPulseControl(live); // it was paused with the connection
+        }
         return;
     }
     if (live.seconds() < m_lastSeconds) { // a new training, or the trainer is back after a lost connection
@@ -553,6 +555,13 @@ void TrainingStore::track(const LiveState &live, const QString &recording,
 }
 
 // The file counts the seconds of the training only, the time of day needs the pauses too
+void TrainingStore::goBackTo(int second, qint64 now) {
+    if (m_begin == 0 || second >= m_lastSeconds)
+        return;
+    m_pausedAt = now - (m_lastSeconds - second) * 1000;
+    m_lastSeconds = second;
+}
+
 void TrainingStore::trackPause(const LiveState &live, qint64 now) {
     if (!live.paused()) {
         const int duration = int((now - m_pausedAt + 500) / 1000);

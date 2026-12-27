@@ -274,7 +274,8 @@ void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_T
                 max_watt = (uint16_t)session.at(i).watt;
             total_work_joules += (uint32_t)session.at(i).watt;
         }
-        np_power_samples.push_back(session.at(i).watt > 0 ? session.at(i).watt : 0.0);
+        if (!session.at(i).missing) // Mobeatz: a gap is not 0 W
+            np_power_samples.push_back(session.at(i).watt > 0 ? session.at(i).watt : 0.0);
 
         // Collect the values actually written to FIT records.
         const uint8_t cadence = cadenceForFit(session.at(i).cadence);
@@ -1082,8 +1083,17 @@ void qfit::save(const QString &filename, QList<SessionLine> session, BLUETOOTH_T
 
         fit::RecordMesg newRecord;
         sl = session.at(i);
-        if (sl.missing) // Mobeatz: a gap, the timestamps of the other records count it
+        if (sl.missing && !sl.lapTrigger) { // Mobeatz: a gap, the timestamps of the other records count it
+            if (sl.heart > 0 || i == session.length() - 1) { // the last one has the duration
+                if (sl.heart > 0)
+                    newRecord.SetHeartRate(sl.heart);
+                newRecord.SetDistance((sl.distance - startingDistanceOffset) * 1000.0);
+                newRecord.SetCalories(sl.calories);
+                newRecord.SetTimestamp(date.GetTimeStamp() + i);
+                encode.Write(newRecord);
+            }
             continue;
+        }
 
         fit::DeveloperField targetCadenceField(targetCadenceMesg, devIdMesg);
         targetCadenceField.AddValue(sl.target_cadence);
