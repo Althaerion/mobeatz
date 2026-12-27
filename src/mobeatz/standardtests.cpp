@@ -80,8 +80,11 @@ void StandardTests::update(const LiveState &live, bluetoothdevice *device, qint6
         m_run = Run(); // a new training, not the same one after a break of the connection
         m_storedId.clear();
         m_started = false;
-    } else if (fresh && m_run.level > 0 && plan.active() && (m_run.to < 0 || plan.index() < 2)) {
-        m_run.interrupted = true;
+    } else if (fresh && m_run.level > 0 && plan.active()) {
+        if (m_run.to < 0 || plan.index() < 2)
+            m_run.interrupted = true;
+        // The plan is back that ended in the break: still the same test
+        m_started = m_started || (plan.started() && StandardTest::levelOf(plan.id()) == m_run.level);
     }
     if (fresh)
         m_lost = false;
