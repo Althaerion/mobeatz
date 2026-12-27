@@ -39,6 +39,13 @@ class flywheelbike : public bike {
     bool connected() override;
 
   private:
+    // Mobeatz
+    friend class RawReplay; // feeds a recording
+    friend class MobeatzBikeAccess;
+    void processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue);
+    void updateMetrics();
+    uint8_t zero_fix_filter = 0;
+
     typedef enum DecoderRXState { WFSYNC_1 = 0, WFLENGTH, WFID, DATA, CHECKSUM, EOF_1 } DecoderRXState;
 
     typedef enum DecoderErrorState {

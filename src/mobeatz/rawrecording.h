@@ -44,7 +44,8 @@ class RawRecording {
 
     static RawRecording read(const QString &path);
     /** A copy to give away as test data: without date, weight and the address of the trainer in its name, and only with
-        the packets of the standard characteristics of fitness machines. Others can hold serial numbers or names. */
+        the packets of the standard characteristics of fitness machines and the live values of ICG bikes. Others can hold
+        serial numbers or names. */
     RawRecording testData() const;
     bool write(const QString &path) const;
     /** Only the header, for lists. */

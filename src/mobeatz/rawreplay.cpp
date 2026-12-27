@@ -1,5 +1,7 @@
 #include "rawreplay.h"
+#include "devices/flywheelbike/flywheelbike.h"
 #include "devices/horizontreadmill/horizontreadmill.h"
+#include "devices/npecablebike/npecablebike.h"
 #include "devices/ypooelliptical/ypooelliptical.h"
 #include "driverdatetime.h"
 #include "qzsettings.h"
@@ -35,6 +37,10 @@ RawReplay::RawReplay(const RawRecording &recording, Settings settings, QObject *
         device->refresh->stop();
         device->initDone = true;
         device->deviceDiscovered(trainer);
+    } else if (driver == QLatin1String("flywheelbike")) {
+        prepareBike(new flywheelbike(false, false), trainer);
+    } else if (driver == QLatin1String("npecablebike")) {
+        prepareBike(new npecablebike(false, false), trainer);
     }
 
     if (m_device)
@@ -43,6 +49,13 @@ RawReplay::RawReplay(const RawRecording &recording, Settings settings, QObject *
     m_timer.setSingleShot(true);
     m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &RawReplay::applyDue);
+}
+
+template <class Bike> void RawReplay::prepareBike(Bike *bike, const QBluetoothDeviceInfo &trainer) {
+    m_device.reset(bike);
+    bike->rawRecorder.setReplaying();
+    bike->refresh->stop();
+    bike->deviceDiscovered(trainer);
 }
 
 RawReplay::~RawReplay() {
@@ -70,16 +83,26 @@ void RawReplay::applyNext() {
     DriverDateTime::setReplayTime(m_startTime + event.ms);
     auto elliptical = qobject_cast<ypooelliptical *>(m_device.data());
     auto treadmill = qobject_cast<horizontreadmill *>(m_device.data());
+    auto flywheel = qobject_cast<flywheelbike *>(m_device.data());
+    auto cable = qobject_cast<npecablebike *>(m_device.data());
     switch (event.type) {
     case RawEvent::Packet:
         if (elliptical)
             elliptical->processCharacteristic(event.characteristic, event.data);
+        else if (flywheel)
+            flywheel->processCharacteristic(event.characteristic, event.data);
+        else if (cable)
+            cable->processCharacteristic(event.characteristic, event.data);
         else
             treadmill->processCharacteristic(event.characteristic, event.data);
         break;
     case RawEvent::Tick:
         if (elliptical)
             elliptical->update();
+        else if (flywheel)
+            flywheel->updateMetrics();
+        else if (cable)
+            cable->updateMetrics();
         else
             treadmill->update();
         break;
