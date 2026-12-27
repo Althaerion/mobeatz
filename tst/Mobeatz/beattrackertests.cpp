@@ -1,5 +1,5 @@
 #include "beattracker.h"
-#include "testmusic.h"
+#include "testsongs.h"
 
 #include <cstdio>
 #include <functional>
@@ -97,16 +97,66 @@ TEST(MobeatzBeatTrackerTest, IsNotSureWhenTheMusicIsLost) {
 
 TEST(MobeatzBeatTrackerTest, SpeechAndNoiseHaveNoBeat) {
     double highest = 0;
-    for (unsigned i = 0; i < 4; i++) {
+    for (unsigned i = 0; i < 6; i++) {
         TestMusic sound(50 + i);
         sound.silence(20);
-        i % 2 ? sound.addNoise(0.05f) : sound.addSpeech(0.2f);
+        i % 3 == 0 ? sound.addNoise(0.05f) : sound.addSpeech(0.2f);
+        if (i % 3 == 2)
+            sound.throughRoom();
         Listener listener;
         listener.hear(sound);
         highest = std::max(highest, listener.highestConfidence);
     }
     std::printf("confidence in speech and noise: at most %.2f\n", highest);
     EXPECT_LT(highest, BeatTracker::sure);
+}
+
+TEST(MobeatzBeatTrackerTest, TheBeatOfASongDoesNotStayWhenSomebodyTalksAfterIt) {
+    double longest = 0;
+    for (const int style : {TestMusic::Rock, TestMusic::Ballad}) {
+        for (const double bpm : {95.0, 128.0}) {
+            TestMusic music, speech{unsigned(style + bpm)};
+            music.play(TestMusic::Style(style), bpm, 14);
+            speech.silence(22).addSpeech(0.2f);
+            music.samples.insert(music.samples.end(), speech.samples.begin(), speech.samples.end());
+            Listener listener;
+            listener.hear(music, 0, 14);
+            ASSERT_TRUE(listener.sureOf(bpm));
+            for (double after = 0; after < 21; after += 0.5) {
+                listener.hear(music, 14 + after, 14.5 + after);
+                if (listener.tracker.beat().confidence >= BeatTracker::sure)
+                    longest = std::max(longest, after + 0.5);
+            }
+        }
+    }
+    std::printf("speech after a song: its beat stays for up to %.1f s\n", longest);
+    EXPECT_LE(longest, 10);
+}
+
+// Half time drums and strokes between the beats fit the half or double count nearly as well
+TEST(MobeatzBeatTrackerTest, StaysWithOneCountAndOnTheBeatWhileTheDrumsPlay) {
+    for (const TestSong &song : TestSong::all()) {
+        for (const double bpm : {88.0, 128.0}) {
+            TestMusic music;
+            music.bars(int(26 * bpm / 60 / 4), bpm, song.drums);
+            Listener listener;
+            listener.hear(music, 0, 10);
+            ASSERT_TRUE(listener.sureOf(bpm)) << song.name << " at " << bpm << ": " << listener.tracker.beat().bpm << ", confidence "
+                                              << listener.tracker.beat().confidence;
+            const MusicalBeat first = listener.tracker.beat();
+            MusicalBeat last = first;
+            int jumps = 0;
+            for (double time = 10; time < music.seconds() - 0.5; time += 0.5) {
+                listener.hear(music, time, time + 0.5);
+                const MusicalBeat beat = listener.tracker.beat();
+                ASSERT_GE(beat.confidence, BeatTracker::sure) << song.name << " at " << bpm << " after " << time << " s";
+                ASSERT_NEAR(first.bpm, beat.bpm, first.bpm * 0.02) << song.name << " at " << bpm << " after " << time << " s";
+                jumps += std::abs(std::remainder(beat.time - last.time, 60 / beat.bpm)) > 0.1;
+                last = beat;
+            }
+            EXPECT_LE(jumps, 1) << song.name << " at " << bpm;
+        }
+    }
 }
 
 TEST(MobeatzBeatTrackerTest, FollowsTheNextSong) {

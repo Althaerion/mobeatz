@@ -57,7 +57,10 @@ class BeatTracker {
     long long m_cell = -1;
     int m_filled = 0;    // cells since the start
     int m_untilNext = 0; // cells until the beat is looked for again
-    std::vector<double> m_found; // the last results in bpm
+    std::vector<double> m_found; // the last that fitted best, in bpm
+    int m_others = 0;            // of them in a row the same beat, but not the one that was sure
+    double m_sureBpm = 0;        // the last beat that was sure
+    double m_sureAt = -1e9;
     MusicalBeat m_beat;
 };
 
