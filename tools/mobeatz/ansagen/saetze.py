@@ -30,5 +30,43 @@ for m in list(range(2,31))+[35,40,45,50,55,60]: a(f'dauer-{m*60}s',f'{zahl(m).ca
 for m in range(1,10):
     for x in (15,30,45):
         if m*60+x!=90: a(f'dauer-{m*60+x}s',f"{'Eine Minute' if m==1 else zahl(m).capitalize()+' Minuten'} und {zahl(x)} Sekunden lang.",'[confident]')
+# Zwischenzeiten im freien Training, geschaffte Minuten
+for m,x in {
+ 10:['Zehn Minuten geschafft, super Start!','Die ersten zehn Minuten hast du schon!'],
+ 20:['Zwanzig Minuten geschafft, du bist richtig drin!','Schon zwanzig Minuten, das läuft bei dir!'],
+ 30:['Dreißig Minuten geschafft, eine halbe Stunde, stark!','Eine halbe Stunde hast du schon, weiter so!'],
+ 40:['Vierzig Minuten geschafft, du ziehst das durch!','Schon vierzig Minuten, richtig stark!'],
+ 50:['Fünfzig Minuten geschafft, die Stunde ist ganz nah!','Schon fünfzig Minuten, bleib dran!'],
+ 60:['Eine ganze Stunde geschafft, großartig!','Sechzig Minuten! Du bist eine Maschine!'],
+ 70:['Siebzig Minuten geschafft, was für eine Ausdauer!'],
+ 80:['Achtzig Minuten geschafft, du hörst ja gar nicht mehr auf!'],
+ 90:['Neunzig Minuten geschafft, anderthalb Stunden, Wahnsinn!'],
+ 100:['Einhundert Minuten geschafft, dreistellig, Hut ab!'],
+ 110:['Einhundertzehn Minuten geschafft, die zwei Stunden sind ganz nah!'],
+ 120:['Zwei Stunden geschafft, das ist richtig groß!'],
+ 150:['Zweieinhalb Stunden geschafft, unglaublich!'],
+ 180:['Drei Stunden geschafft, du bist nicht zu stoppen!'],
+ 210:['Dreieinhalb Stunden geschafft, was für eine Leistung!'],
+ 240:['Vier Stunden geschafft, das schaffen nur wenige!'],
+ 270:['Viereinhalb Stunden geschafft, absolut verrückt!'],
+ 300:['Fünf Stunden geschafft, du bist eine Legende!']}.items():
+    for i,t in enumerate(x,1): a(f'zeit-{m}-{i}',t,'[excited]' if i==1 else '[encouraging]')
+# Mit Zielzeit ab der Hälfte, Minuten bis zum Ziel
+for m,x in {
+ 10:['Noch zehn Minuten, jetzt nicht nachlassen!','Nur noch zehn Minuten, das packst du!'],
+ 20:['Noch zwanzig Minuten, du machst das super!','Nur noch zwanzig Minuten, bleib dran!'],
+ 30:['Noch dreißig Minuten, die letzte halbe Stunde!','Nur noch eine halbe Stunde, weiter so!'],
+ 40:['Noch vierzig Minuten, schön im Rhythmus bleiben!'],
+ 50:['Noch fünfzig Minuten, du bist gut unterwegs!'],
+ 60:['Noch eine Stunde, das schaffst du auch noch!'],
+ 70:['Noch siebzig Minuten, bleib locker und bleib dran!'],
+ 80:['Noch achtzig Minuten, du hast schon so viel geschafft!'],
+ 90:['Nur noch neunzig Minuten, ruhig weiter so!'],
+ 100:['Noch einhundert Minuten, Schritt für Schritt!'],
+ 110:['Noch einhundertzehn Minuten, du bleibst stark!'],
+ 120:['Noch zwei Stunden, teil dir die Kraft gut ein!'],
+ 130:['Noch einhundertdreißig Minuten, immer schön weiter!'],
+ 140:['Noch einhundertvierzig Minuten, du bist auf Kurs!']}.items():
+    for i,t in enumerate(x,1): a(f'rest-{m}-{i}',t)
 with open('saetze.csv','w',encoding='utf-8',newline='') as f: csv.writer(f,delimiter=';',lineterminator='\n').writerows([('datei','satz','betonung')]+R)
 print(len(R),sum(len(t)+len(p)+1 for _,t,p in R)); assert len({r[0] for r in R})==len(R)
