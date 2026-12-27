@@ -13,6 +13,8 @@ class TrainingHandover {
     explicit TrainingHandover(const bluetoothdevice &from);
     /** Call it before the new driver has got its first packet. */
     void giveTo(bluetoothdevice &to) const;
+    /** The driver has taken over a training and got no speed yet: its 0 says nothing about the trainer. */
+    static bool waitsForValues(bluetoothdevice &device);
 
   private:
     /** The same metrics of two drivers. */

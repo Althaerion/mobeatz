@@ -1,6 +1,9 @@
 #include "traininghandover.h"
 
 #include <QTime>
+#include <QVariant>
+
+static const char handedOverProperty[] = "mobeatzHandedOver"; // metric::updateSequence() of the speed then
 
 // Only grow, the drivers add to them
 const QVector<metric bluetoothdevice::*> &TrainingHandover::totals() {
@@ -57,4 +60,10 @@ void TrainingHandover::giveTo(bluetoothdevice &to) const {
     to._firstUpdate = !m_begun;
     to.evaluation.carryOn(m_modes, QTime(0, 0).secsTo(to.elapsedTime()));
     to.setPaused(to.isPaused() || m_paused);
+    to.setProperty(handedOverProperty, to.Speed.updateSequence());
+}
+
+bool TrainingHandover::waitsForValues(bluetoothdevice &device) {
+    const QVariant sequence = device.property(handedOverProperty);
+    return sequence.isValid() && sequence.toULongLong() == device.Speed.updateSequence();
 }

@@ -105,7 +105,7 @@ TEST_F(MobeatzPlansPageTest, PointsToTheDriverWhenTheTrainerRunsAsATreadmill) {
     app->resistance()->update(&treadmill, 0);
     EXPECT_FALSE(shell["allowRow"]->isEnabled());
     const QString note = shell["allowRow"]->property("note").toString();
-    EXPECT_TRUE(note.contains(QStringLiteral("Treiber"))) << qPrintable(note);
+    EXPECT_TRUE(note.contains(QStringLiteral("Geräteart"))) << qPrintable(note);
     app->resistance()->update(nullptr, 0);
 }
 

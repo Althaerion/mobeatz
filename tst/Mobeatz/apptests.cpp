@@ -679,17 +679,17 @@ TEST(MobeatzAppTest, AnotherDriverInTheTrainingMakesNoSecondTraining) {
     HorizonTreadmillHeartRateTestAccess::replaceBluetooth(*asTreadmill);
     QPointer<bluetoothdevice> sending = asTreadmill;
     MatrixPackets::Second values;
-    QTimer sender;
-    QObject::connect(&sender, &QTimer::timeout, [&] {
+    const auto send = [&] {
         if (auto *treadmill = dynamic_cast<horizontreadmill *>(sending.data()))
             HorizonTreadmillHeartRateTestAccess::feed(*treadmill, MatrixPackets::crossTrainerData(values));
         else if (auto *crossTrainer = dynamic_cast<ypooelliptical *>(sending.data()))
             TreadmillHeartRateTestAccess::feed(*crossTrainer, MatrixPackets::crossTrainerData(values));
-    });
+    };
+    send(); // at once: QZ pauses a treadmill that stands still
+    QTimer sender;
+    QObject::connect(&sender, &QTimer::timeout, send);
     sender.start(200);
-    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->connected(); }, 3000));
-    if (!app.live()->running())
-        press("startButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running(); }, 5000));
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 6; }, 12000));
 
     const int before = app.live()->seconds();
@@ -716,6 +716,21 @@ TEST(MobeatzAppTest, AnotherDriverInTheTrainingMakesNoSecondTraining) {
     QTest::qWait(4000);
     EXPECT_GT(asCrossTrainer->odometer(), distance);
     EXPECT_EQ(11, app.live()->metric(QStringLiteral("resistance"))->value());
+    const int withCrossTrainer = app.live()->seconds();
+    EXPECT_NEAR(before + gap.elapsed() / 1000.0, withCrossTrainer, 1.5);
+
+    // And back. It is silent, not standing still: QZ must not pause it, also not between connection and first packet
+    app.devices()->chooseDriver(TrainerDriver::treadmill);
+    asTreadmill = dynamic_cast<horizontreadmill *>(manager.device());
+    ASSERT_TRUE(asTreadmill);
+    QTest::qWait(2500);
+    EXPECT_FALSE(manager.device()->isPaused());
+    HorizonTreadmillHeartRateTestAccess::replaceBluetooth(*asTreadmill);
+    QTest::qWait(1500);
+    EXPECT_FALSE(manager.device()->isPaused());
+    sending = asTreadmill;
+    QTest::qWait(2500);
+    EXPECT_TRUE(app.live()->running());
     const int seconds = app.live()->seconds();
     EXPECT_NEAR(before + gap.elapsed() / 1000.0, seconds, 1.5);
     press("pauseButton");
@@ -729,11 +744,11 @@ TEST(MobeatzAppTest, AnotherDriverInTheTrainingMakesNoSecondTraining) {
     EXPECT_NEAR(seconds + 1, training.info.seconds, 2);
     EXPECT_EQ(0, info.pauses.size());
     EXPECT_NEAR(power, training.power.at(2), 1); // the values from before
-    EXPECT_NEAR(200, training.power.at(training.power.size() - 2), 1);
+    EXPECT_NEAR(200, training.power.at(withCrossTrainer - 1), 1);
     int missing = 0;
     for (const double watt : training.power)
         missing += std::isnan(watt);
-    EXPECT_NEAR(4, missing, 1.5);
+    EXPECT_NEAR(4 + 2.5, missing, 2);
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);
