@@ -1,8 +1,8 @@
 import QtQuick 2.15
 import "."
 
-// The Verbindungslücke over the view: another trainer after half a minute without one. What set the resistance goes on
-// with the button of the bar beside the view
+// The Verbindungslücke over the view: another trainer after half a minute without one. For trainers without the bar
+// beside the view, which shows the same and covers nothing (ResistanceBar.qml)
 Rectangle {
     id: notice
     objectName: "gapNotice"
@@ -11,7 +11,9 @@ Rectangle {
 
     // The search looks once a second only, the view knows earlier that the trainer is back
     readonly property bool lost: app !== null && app.devices.lostLong && !app.live.connected
-    readonly property bool shown: lost
+    readonly property string explanation: app !== null && app.live.paused
+        ? "Das Training ist angehalten. Es geht weiter, sobald der Trainer wieder da ist und du trittst."
+        : "Mobeatz sucht weiter, die Zeit läuft."
 
     height: Math.max(texts.height, button.height) + 24
     radius: 20
@@ -35,9 +37,7 @@ Rectangle {
             id: detail
             objectName: "gapText"
             width: parent.width
-            text: notice.app === null ? ""
-                  : notice.app.live.paused ? "Das Training ist angehalten. Es geht weiter, sobald der Trainer wieder da ist und du trittst."
-                  : "Mobeatz sucht weiter, die Zeit läuft."
+            text: notice.explanation
             color: Style.dimText
             wrapMode: Text.WordWrap
             font { family: Style.textFont; pixelSize: 15 }
