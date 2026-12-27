@@ -111,6 +111,8 @@ class PulseControl : public ResistanceMode {
     void regulate(qint64 now);
     /** What the pulse needs now. Returns the status. */
     QString judge(qint64 now, int level, PowerControl::Order &order) const;
+    /** The same power means a higher pulse when the person pedals faster: what it knows is open again. */
+    void watchCadence(qint64 now);
     /** Some seconds after a step of the pulse: what the level gives is what the person needs. */
     void measurePower(qint64 now, int level);
     /** Mean of the samples from this long ago until that long ago, NaN with too few. */
@@ -152,7 +154,10 @@ class PulseControl : public ResistanceMode {
     bool m_stepped = false;        // there was one since start()
     qint64 m_loweredAt = -1;       // the last one down because of the pulse, -1 not since start()
     bool m_lastLowered = false;    // that was the last one because of the pulse
-    double m_tooMuch = qInf();     // W, with them the pulse went over the target
+    double m_tooMuch = qInf();     // W, with them the pulse went over the target,
+    double m_tooMuchCadence = 0;   // at these rpm. Slower the same power means a lower pulse
+    double m_triedCadence = qQNaN(); // rpm, with them the pulse has had time to answer
+    qint64 m_fasterSince = -1;       // clearly faster than that, -1 not
 };
 
 #endif // MOBEATZ_PULSECONTROL_H

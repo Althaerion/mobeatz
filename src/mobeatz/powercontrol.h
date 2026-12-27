@@ -104,6 +104,8 @@ class PowerControl : public ResistanceMode {
     /** The same on this level for the last seconds, while the cadence is steady. */
     double steadyPower(int level) const { return steady(m_now) ? mean(m_now, 8000, 0, level).power : qQNaN(); }
     double cadence() const { return mean(m_now, meanTime, 0).cadence; }
+    double cadenceBetween(qint64 from, qint64 to) const { return mean(m_now, from, to).cadence; }
+    double steadyCadence() const { return steady(m_now) ? cadence() : qQNaN(); }
 
     /** Takes the resistance from the one before. */
     bool start() override;

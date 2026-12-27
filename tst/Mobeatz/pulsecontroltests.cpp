@@ -524,6 +524,37 @@ TEST_F(MobeatzPulseControlTest, TheSameLevelWithFewerWattsIsNotTooMuch) {
     EXPECT_EQ(QList<int>{6}, sent());
 }
 
+// With the same power the pulse is lower when the person pedals slower
+TEST_F(MobeatzPulseControlTest, WithASlowerCadenceMayNeedMoreWattsThanWereTooMuch) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    control.setMaximumLevel(12);
+    begin(137);
+    run(32, 137);
+    EXPECT_EQ(QList<int>{5}, sent());
+    trainer.setCadence(45);
+    run(170, 110);
+    EXPECT_TRUE(sent().isEmpty()) << "the 3 minutes stay";
+    run(320, 110);
+    EXPECT_GE(resistance.level(), 10) << "104 W, before it was too much with 102";
+}
+
+// and higher when faster: the power it held is only right again when the pulse has shown that
+TEST_F(MobeatzPulseControlTest, WithAFasterCadenceItWaitsForThePulseBeforeItRaises) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    trainer.press(10);
+    begin(128);
+    run(40, 128);
+    trainer.setCadence(95);
+    run(12, 128);
+    const QList<int> relieved = sent();
+    ASSERT_FALSE(relieved.isEmpty());
+    trainer.setCadence(72); // still faster than before, now with too few watts
+    run(50, 128);
+    EXPECT_TRUE(sent().isEmpty());
+    run(60, 128);
+    EXPECT_FALSE(sent().isEmpty());
+}
+
 TEST_F(MobeatzPulseControlTest, RaisesOnlyWithAPulseOfNow) {
     begin(100);
     run(26, 100);

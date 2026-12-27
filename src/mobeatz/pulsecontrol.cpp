@@ -36,6 +36,7 @@ constexpr qint64 againTooHigh = 600000;        // ms, until a power that was too
 constexpr qint64 effectTime = 1500;            // ms for each second of the delay: then most of the effect of a step is there
 constexpr qint64 measureTime = 15000;          // ms after a step, some trainers and legs need that long
 constexpr double sameCadence = 4;              // rpm
+constexpr double otherCadence = 8;             // rpm, the pulse may need another power
 } // namespace
 
 PulseControl::PulseControl(QObject *parent) : ResistanceMode(parent), m_offered(AppFunctions::isOn(function)) {}
@@ -145,6 +146,8 @@ bool PulseControl::start() {
     m_least = 0;
     m_measures = true;
     m_tooMuch = qInf();
+    m_triedCadence = qQNaN();
+    m_fasterSince = -1;
     m_odd = false;
     m_samples.clear();
     m_status = QStringLiteral("Beobachtet den Puls");
@@ -318,13 +321,15 @@ void PulseControl::regulate(qint64 now) {
     if (!answered)
         return setStatus(QStringLiteral("Wartet auf den Trainer"));
 
+    watchCadence(now);
     measurePower(now, level);
     PowerControl::Order order;
     order.maximumLevel = maximum;
     const QString status = judge(now, level, order);
     order.power = m_power;
     // The pulse of now comes from the power of some time ago
-    const double cause = m_powerControl->powerBetween((delay() + 10) * 1000, (delay() - 10) * 1000);
+    const qint64 from = (delay() + 10) * 1000, to = (delay() - 10) * 1000;
+    const double cause = m_powerControl->powerBetween(from, to), causeCadence = m_powerControl->cadenceBetween(from, to);
     const double cadence = m_powerControl->cadence();
     const PowerControl::Answer change = m_powerControl->hold(order);
     if (change.after != change.before) {
@@ -342,8 +347,10 @@ void PulseControl::regulate(qint64 now) {
                 m_expected = qMax(m_least, change.expected);
                 m_power = m_expected;
             } else {
-                if (!m_lastLowered)
+                if (!m_lastLowered) {
                     m_tooMuch = qIsFinite(cause) ? cause : 0; // unknown: no raise
+                    m_tooMuchCadence = qIsFinite(cause) ? causeCadence : 0;
+                }
                 m_loweredAt = now;
                 m_least = 0;
                 m_expected = change.expected;
@@ -354,6 +361,22 @@ void PulseControl::regulate(qint64 now) {
         }
     }
     setStatus(status);
+}
+
+void PulseControl::watchCadence(qint64 now) {
+    const double cadence = m_powerControl->steadyCadence();
+    if (!qIsFinite(cadence))
+        return;
+    if (!qIsFinite(m_triedCadence) || cadence < m_triedCadence - otherCadence)
+        m_triedCadence = cadence; // slower is no risk
+    if (cadence <= m_triedCadence + otherCadence) {
+        m_fasterSince = -1;
+    } else if (m_fasterSince < 0) {
+        m_fasterSince = now;
+    } else if (now - m_fasterSince >= delay() * effectTime) {
+        m_triedCadence = cadence;
+        m_fasterSince = -1;
+    }
 }
 
 void PulseControl::measurePower(qint64 now, int level) {
@@ -409,9 +432,11 @@ QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) c
     if (level >= qMin(order.maximumLevel, m_control->highest()))
         return tooLow ? QStringLiteral("Höchststufe erreicht") : status;
     const qint64 sinceLowered = m_loweredAt < 0 ? againTooHigh : now - m_loweredAt;
-    order.tooMuch = sinceLowered < againTooHigh ? m_tooMuch * nearlyTooMuch : qInf();
+    // Clearly slower than then that power says nothing any more
+    const bool slower = m_powerControl->steadyCadence() < m_tooMuchCadence - otherCadence;
+    order.tooMuch = sinceLowered < againTooHigh && !slower ? m_tooMuch * nearlyTooMuch : qInf();
     order.mayRaise = mayChange && (!m_lastRaised || waited >= 2 * interval() * 1000) && now - m_heartAt <= recent &&
-                     qIsFinite(slope) && qMax(heart, farther) <= goal && sinceLowered >= raiseAfterLowering;
+                     qIsFinite(slope) && qMax(heart, farther) <= goal && sinceLowered >= raiseAfterLowering && m_fasterSince < 0;
     if (order.mayRaise && tooLow && farther < goal - tolerance && (!m_stepped || now - m_steppedAt >= delay() * effectTime))
         order.step = 1;
     return status;
