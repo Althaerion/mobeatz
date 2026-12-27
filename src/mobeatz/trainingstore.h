@@ -128,6 +128,7 @@ class TrainingStore : public QObject {
     struct Context {
         bool simulated = false;
         QVector<int> zoneLimits;
+        int ftp = 0;
         QStringList recordings;
         QStringList modes; // "second id"
         QStringList pulseControl; // PulseEvent::toString()
@@ -135,7 +136,7 @@ class TrainingStore : public QObject {
         QString plan; // as in the table trainings
         QString templateId;
         bool operator==(const Context &other) const {
-            return simulated == other.simulated && zoneLimits == other.zoneLimits &&
+            return simulated == other.simulated && zoneLimits == other.zoneLimits && ftp == other.ftp &&
                    recordings == other.recordings && modes == other.modes && pulseControl == other.pulseControl &&
                    pauses == other.pauses && plan == other.plan && templateId == other.templateId;
         }

@@ -1,0 +1,250 @@
+#include "Tools/testsettings.h"
+#include "bodydata.h"
+#include "devices/bluetooth.h"
+#include "mobeatzapp.h"
+#include "shell.h"
+#include "viewchecks.h"
+
+namespace {
+
+/** The view Cycling: colors, their targets, the missing FTP, and how it comes by itself. */
+class MobeatzCyclingViewTest : public testing::Test {
+  protected:
+    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzCyclingView")};
+    bluetooth manager{false, QString(), true, true, 200, true, false, 4, 1.0, false};
+    LiveState live;
+    MobeatzCyclingViewTest() {
+        settings.qsettings.clear();
+        settings.qsettings.setValue(HeartZones::restingKey, 58);
+        settings.qsettings.setValue(HeartZones::maximumKey, 182);
+        showView("cycling");
+        settings.activate();
+        manager.homeformLoaded = true;
+    }
+    void showView(const char *id) {
+        settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(id));
+        settings.qsettings.sync();
+    }
+    static void enter(const char *ftp) { ASSERT_EQ(QString(), BodyData().saveFtp(QLatin1String(ftp))); }
+    void ride(double power, double heart = 140) {
+        StaticTrainer trainer(power, heart, 86, 34);
+        trainer.setSeconds(1234);
+        live.update(&trainer);
+    }
+    QVariantMap properties() {
+        return {{QStringLiteral("live"), QVariant::fromValue(&live)}, {QStringLiteral("reducedMotion"), true}};
+    }
+    static bool shown(const Page &page, const char *name) { return page[name] && page[name]->isVisible(); }
+    static bool shows(const Shell &shell, const char *name) {
+        return QTest::qWaitFor([&] { return shell[name] && shell[name]->isVisible(); }, 3000);
+    }
+    static bool gone(const Shell &shell, const char *name) {
+        return QTest::qWaitFor([&] { return !shell[name] || !shell[name]->isVisible(); }, 3000);
+    }
+    static void wipe(Shell &shell) { // to the view before
+        const QPoint from(200, 300), to(800, 300);
+        QTest::mousePress(&shell.window, Qt::LeftButton, Qt::NoModifier, from);
+        for (int i = 1; i <= 25; i++) {
+            QTest::mouseMove(&shell.window, from + (to - from) * i / 25);
+            QTest::qWait(8);
+        }
+        QTest::mouseRelease(&shell.window, Qt::LeftButton, Qt::NoModifier, to);
+        QTest::qWait(700);
+    }
+};
+
+TEST_F(MobeatzCyclingViewTest, ShowsTheColorThePowerAndTheRangesInWatts) {
+    enter("200");
+    ride(165);
+    for (const QSize &size : {landscape, portrait}) {
+        Page page("LiveFrame.qml", {{QStringLiteral("live"), QVariant::fromValue(&live)}}, size); // stands there at once
+        EXPECT_EQ("Grün", page.text("zoneName"));
+        EXPECT_EQ("165", page.text("field0"));
+        EXPECT_EQ("86", page.text("field1"));
+        EXPECT_EQ("34", page.text("field2"));
+        EXPECT_EQ("bis 111", page.text("watts1"));
+        EXPECT_EQ("112–151", page.text("watts2"));
+        EXPECT_EQ("ab 212", page.text("watts5"));
+        EXPECT_FALSE(shown(page, "ftpMissing"));
+        const QRectF color = boxOf(page["color3"]), pointer = boxOf(page["pointer"]);
+        EXPECT_TRUE(pointer.center().x() > color.left() && pointer.center().x() < color.right());
+        EXPECT_GE(pointer.top(), color.bottom());
+    }
+}
+
+TEST_F(MobeatzCyclingViewTest, ATapOnAColorSetsItsTarget) {
+    enter("200");
+    ride(100);
+    for (const QSize &size : {landscape, portrait}) {
+        live.cycling()->trainingFinished();
+        Page page("LiveFrame.qml", properties(), size);
+        QTest::qWait(50);
+        EXPECT_EQ("Tippe eine Farbe an, sie wird dein Ziel.", page.text("targetText"));
+        page.click("color2");
+        EXPECT_EQ("Ziel 131 W, Blau Mitte", page.text("targetText"));
+        EXPECT_TRUE(shown(page, "targetMark2"));
+        const double middle = page["targetMark2"]->x();
+        page.click("color2");
+        EXPECT_EQ("Ziel 144 W, Blau oben", page.text("targetText"));
+        EXPECT_GT(page["targetMark2"]->x(), middle);
+        page.click("color2");
+        EXPECT_EQ("Ziel 118 W, Blau unten", page.text("targetText"));
+        EXPECT_LT(page["targetMark2"]->x(), middle);
+        page.click("color5");
+        EXPECT_EQ("Ziel 224 W, Rot", page.text("targetText"));
+        EXPECT_FALSE(shown(page, "targetMark2"));
+        page.click("color1");
+        EXPECT_EQ("Ziel 100 W, Weiß", page.text("targetText"));
+    }
+}
+
+TEST_F(MobeatzCyclingViewTest, ShowsNoSpeedByItself) {
+    enter("200");
+    ride(150);
+    switchExtraFields(settings.qsettings, true);
+    Page page("LiveFrame.qml", properties(), landscape);
+    for (const char *field : {"fieldTime", "field0", "field1", "field2", "extraField1", "extraField2"}) {
+        const QString metric = page[field]->property("metricId").toString();
+        EXPECT_FALSE(metric == "speed" || metric == "averageSpeed" || metric == "pace") << field;
+    }
+}
+
+TEST_F(MobeatzCyclingViewTest, KeepsItsPartsApartWithTheColors) {
+    enter("200");
+    expectPartsApart({"badge", "pauseButton", "moreButton", "fieldTime", "field0", "field1", "field2", "pulse",
+                      "color1", "color2", "color3", "color4", "color5", "zoneName", "targetText"});
+    expectTheBadgeMovesNothing({"fieldTime", "field0", "field1", "field2", "pulse", "color1", "color5"});
+    expectEveryMetricFits({"fieldTime", "field0", "field1", "field2"});
+}
+
+// The glow follows the pulse and not the color of the power
+TEST_F(MobeatzCyclingViewTest, TheGlowBelongsToTheZoneOfThePulse) {
+    enter("200");
+    ride(300, 120); // red with a calm pulse
+    {
+        Page page("LiveFrame.qml", properties(), landscape);
+        EXPECT_EQ("Rot", page.text("zoneName"));
+        EXPECT_EQ("Pulszone 1", page.text("heartZone"));
+        EXPECT_FALSE(shown(page, "pulseGlow"));
+    }
+    ride(80, 178); // white with a high one
+    Page page("LiveFrame.qml", properties(), landscape);
+    EXPECT_EQ("Weiß", page.text("zoneName"));
+    EXPECT_EQ("Pulszone 5", page.text("heartZone"));
+    EXPECT_TRUE(shown(page, "pulseGlow"));
+}
+
+TEST_F(MobeatzCyclingViewTest, ComesOnceByItselfWithABike) {
+    showView("orbit");
+    enter("200");
+    MobeatzApp app(&manager);
+    app.functions()->skip();
+    Shell shell(app, landscape);
+    app.startSimulation(false);
+    ASSERT_TRUE(shows(shell, "orbitView"));
+    QTest::qWait(500);
+    EXPECT_FALSE(shell["cyclingView"]);
+
+    app.startSimulation(true);
+    ASSERT_TRUE(shows(shell, "cyclingView"));
+    manager.device()->setPaused(false);
+    QTest::qWait(1500);
+    // The page that sorts the views unloads this one. It comes back
+    QMetaObject::invokeMethod(shell.item.data(), "openPage", Q_ARG(QVariant, QStringLiteral("ViewsPage.qml")));
+    EXPECT_TRUE(gone(shell, "cyclingView"));
+    QMetaObject::invokeMethod(shell.item.data(), "closePage");
+    EXPECT_TRUE(shows(shell, "cyclingView"));
+
+    wipe(shell);
+    ASSERT_TRUE(shows(shell, "mapView"));
+    EXPECT_TRUE(gone(shell, "cyclingView"));
+    QTest::qWait(1500);
+    EXPECT_FALSE(shell["cyclingView"]) << "only once";
+
+    app.startSimulation(false); // an elliptical begins with the last other view
+    QTest::qWait(1000);
+    EXPECT_FALSE(shell["cyclingView"]);
+    app.startSimulation(true); // the next bike again
+    EXPECT_TRUE(shows(shell, "cyclingView"));
+    app.startSimulation(false);
+    QTest::qWait(1000);
+    settings.qsettings.sync();
+    EXPECT_EQ("map", settings.qsettings.value(QStringLiteral("mobeatz/last_view")).toString());
+    app.stopSimulation();
+}
+
+TEST_F(MobeatzCyclingViewTest, StaysAwayWhenItIsHidden) {
+    showView("orbit");
+    settings.qsettings.setValue(QStringLiteral("mobeatz/hidden_views"), QStringLiteral("cycling"));
+    settings.qsettings.sync();
+    MobeatzApp app(&manager);
+    app.functions()->skip();
+    Shell shell(app, landscape);
+    app.startSimulation(true);
+    EXPECT_TRUE(shows(shell, "orbitView"));
+    QTest::qWait(500);
+    EXPECT_FALSE(shell["cyclingView"]);
+    app.stopSimulation();
+}
+
+TEST_F(MobeatzCyclingViewTest, AsksForTheFtpWithoutOne) {
+    for (const QSize &size : {landscape, portrait}) {
+        BodyData().saveFtp("");
+        MobeatzApp app(&manager);
+        app.functions()->skip();
+        Shell shell(app, size);
+        app.startSimulation(true);
+        ASSERT_TRUE(shows(shell, "ftpMissing"));
+        EXPECT_TRUE(gone(shell, "color1"));
+        EXPECT_FALSE(shell["zoneName"]->isVisible());
+        manager.device()->setPaused(false);
+        ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->running(); }, 3000));
+        shell.click("ftpButton");
+        ASSERT_TRUE(shows(shell, "ftpCard"));
+        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+            shell.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS"))
+                .filePath(QStringLiteral("cycling-ftp-karte-%1.png").arg(size.width())));
+        for (const char *wrong : {"", "20"}) {
+            shell.type("ftpCardField", QLatin1String(wrong));
+            shell.click("ftpCardAccept");
+            EXPECT_EQ("Bitte gib deinen FTP zwischen 50 und 600 Watt ein.", shell.text("ftpCardError")) << wrong;
+        }
+        QVariant handled;
+        QMetaObject::invokeMethod(shell.item.data(), "goBack", Q_RETURN_ARG(QVariant, handled));
+        EXPECT_TRUE(handled.toBool());
+        EXPECT_TRUE(gone(shell, "ftpCard"));
+        shell.click("ftpButton");
+        ASSERT_TRUE(shows(shell, "ftpCard"));
+        shell.type("ftpCardField", "215");
+        shell.click("ftpCardAccept");
+        EXPECT_TRUE(gone(shell, "ftpCard"));
+        EXPECT_TRUE(shows(shell, "color1"));
+        EXPECT_TRUE(gone(shell, "ftpMissing"));
+        EXPECT_EQ("215", app.body()->ftp());
+        app.stopSimulation();
+    }
+}
+
+TEST_F(MobeatzCyclingViewTest, Screenshots) {
+    ride(150);
+    EXPECT_TRUE(shoot(live, "cycling-ohne-ftp"));
+    enter("200");
+    ride(150);
+    int tap = 0;
+    for (const auto &[name, power, heart] : QVector<std::tuple<const char *, double, double>>{
+             {"weiss", 85, 112}, {"blau", 131, 125}, {"gruen", 170, 148}, {"gelb", 196, 163}, {"rot", 262, 179}}) {
+        ride(power, heart);
+        live.cycling()->trainingFinished();
+        for (int i = 0; i <= tap % 4 && tap > 0; i++) // no target, middle, upper part and so on
+            live.cycling()->choose(tap + 1 > 5 ? 5 : tap + 1);
+        tap++;
+        EXPECT_TRUE(shoot(live, qPrintable(QStringLiteral("cycling-") + QLatin1String(name))));
+        EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")),
+                                      QStringLiteral("cycling-%1-ruhig").arg(QLatin1String(name)), properties()));
+    }
+    switchExtraFields(settings.qsettings, true);
+    ride(170, 148);
+    EXPECT_TRUE(shoot(live, "cycling-zusatzfelder"));
+}
+
+} // namespace
