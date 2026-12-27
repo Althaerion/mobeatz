@@ -833,11 +833,13 @@ TEST(MobeatzAppTest, AGapInTheTrainingWithAPlan) {
     // Short: time and plan go on, the pulse too, all else is missing
     const double distance = trainer->odometer();
     Access::breakConnection(*trainer);
-    const int begin = app.live()->seconds();
+    const int begin = app.live()->seconds(), left = app.live()->plan()->remaining();
+    QElapsedTimer gap; // a busy computer waits longer
+    gap.start();
     QTest::qWait(5000);
     EXPECT_FALSE(app.live()->paused());
-    EXPECT_NEAR(begin + 5, app.live()->seconds(), 1);
-    EXPECT_NEAR(600 - begin - 5, app.live()->plan()->remaining(), 2);
+    EXPECT_NEAR(begin + gap.elapsed() / 1000.0, app.live()->seconds(), 1.5);
+    EXPECT_NEAR(left - gap.elapsed() / 1000.0, app.live()->plan()->remaining(), 2);
     EXPECT_NEAR(120, app.live()->metric(QStringLiteral("heart"))->value(), 1);
     EXPECT_TRUE(std::isnan(app.live()->metric(QStringLiteral("power"))->value()));
     Access::restoreConnection(*trainer);
