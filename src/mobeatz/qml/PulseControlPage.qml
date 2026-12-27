@@ -83,26 +83,6 @@ MobeatzPage {
                         onStepped: page.control.maximumLevel += direction
                     }
                 }
-                NumberRow {
-                    label: "Pause vor dem Erhöhen"
-                    PlanStepper {
-                        objectName: "pulseInterval"
-                        anchors.fill: parent
-                        label: "Pause vor dem Erhöhen"
-                        text: page.control.interval + " s"
-                        onStepped: page.control.interval += 5 * direction
-                    }
-                }
-                NumberRow {
-                    label: "Pulsverzögerung"
-                    PlanStepper {
-                        objectName: "pulseDelay"
-                        anchors.fill: parent
-                        label: "Pulsverzögerung"
-                        text: page.control.delay + " s"
-                        onStepped: page.control.delay += 2 * direction
-                    }
-                }
                 FrameButton {
                     objectName: "pulseControlSwitch"
                     width: parent.width
@@ -137,13 +117,33 @@ MobeatzPage {
                     color: Style.text
                 }
                 Note {
-                    text: "Die App sucht langsam die Watt, mit denen dein Puls das Ziel hält. Sie erhöht um höchstens eine Stufe auf einmal und wartet, was dein Puls macht. Trittst du plötzlich schneller, senkt sie sofort, um höchstens sechs Stufen. Stellst du die Stufe selbst, pausiert sie. Das tut sie auch ohne brauchbaren Puls und in einer Pause. Weiter geht es nur, wenn du sie wieder einschaltest. Die Stufe bleibt dabei stehen."
+                    text: "Kein medizinisches Hilfsmittel. Hör bei Schwindel, Schmerzen oder Atemnot sofort auf. Bei einer Herzerkrankung oder Medikamenten, die den Puls beeinflussen, frag vorher in deiner Arztpraxis."
+                }
+                NumberRow {
+                    label: "Pause vor dem Erhöhen"
+                    PlanStepper {
+                        objectName: "pulseInterval"
+                        anchors.fill: parent
+                        label: "Pause vor dem Erhöhen"
+                        text: page.control.interval + " s"
+                        onStepped: page.control.interval += 5 * direction
+                    }
+                }
+                NumberRow {
+                    label: "Pulsverzögerung"
+                    PlanStepper {
+                        objectName: "pulseDelay"
+                        anchors.fill: parent
+                        label: "Pulsverzögerung"
+                        text: page.control.delay + " s"
+                        onStepped: page.control.delay += 2 * direction
+                    }
                 }
                 Note {
                     text: "Pulsverzögerung ist die Zeit, um die dein Puls einer Änderung der Leistung nachläuft. Deine steht nach dem Training unter der Puls-Leistungs-Kurve. Ohne eigenen Wert lass 38 Sekunden stehen."
                 }
                 Note {
-                    text: "Kein medizinisches Hilfsmittel. Hör bei Schwindel, Schmerzen oder Atemnot sofort auf. Bei einer Herzerkrankung oder Medikamenten, die den Puls beeinflussen, frag vorher in deiner Arztpraxis."
+                    text: "Die App sucht langsam die Watt, mit denen dein Puls das Ziel hält. Sie erhöht um höchstens eine Stufe auf einmal und wartet, was dein Puls macht. Trittst du plötzlich schneller, senkt sie sofort, um höchstens sechs Stufen. Stellst du die Stufe selbst, pausiert sie. Das tut sie auch ohne brauchbaren Puls und in einer Pause. Weiter geht es nur, wenn du sie wieder einschaltest. Die Stufe bleibt dabei stehen."
                 }
             }
         }
