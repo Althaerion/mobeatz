@@ -12,6 +12,7 @@ CONFIG += console c++17 thread
 CONFIG -= app_bundle
 
 INCLUDEPATH += $$PWD/.. $$PWD/../../src $$PWD/../../src/devices $$PWD/../../src/fit-sdk $$PWD/../../src/mobeatz
+INCLUDEPATH += $$OUT_PWD/../../src # qz_build_info.h, for main.cpp in quittests.cpp
 DEPENDPATH += $$PWD/../../src $$PWD/../../src/devices $$PWD/../../src/mobeatz
 
 SOURCES += $$files($$PWD/*.cpp) ../Tools/testsettings.cpp ../Devices/devicediscoveryinfo.cpp

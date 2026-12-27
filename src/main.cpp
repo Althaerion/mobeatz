@@ -2022,6 +2022,16 @@ int main(int argc, char *argv[]) {
         homeform::loadAppTranslation(
             settings.value(QZSettings::app_language, QZSettings::default_app_language).toString());
 
+        // Mobeatz: what the QML pages use comes before the engine, so that it is destroyed after it. The other way round
+        // the pages react to a part of mobeatz that goes and read one that has gone already: a crash when the app closes
+        FileSearcher fileSearcher;
+        TrainingStore trainings(TrainingStore::defaultFolder(), QDir(homeform::getWritableAppDir()).absolutePath());
+        MobeatzApp mobeatz(&bl);
+        mobeatz.setTrainings(&trainings);
+        HealthConnect health(&trainings);
+        mobeatz.setHealth(&health);
+        RawRecordingStore rawRecordings; // records the raw data of every training from here on
+
         QQmlApplicationEngine engine;
         const QUrl url(QStringLiteral("qrc:/main.qml"));
         QObject::connect(
@@ -2050,15 +2060,8 @@ int main(int argc, char *argv[]) {
         engine.rootContext()->setContextProperty("qzBuildCommit", QStringLiteral(QZ_BUILD_COMMIT));
         engine.rootContext()->setContextProperty("qzBuildUtc", QStringLiteral(QZ_BUILD_UTC));
         // Expose FileSearcher for fast recursive file searching
-        FileSearcher fileSearcher;
         engine.rootContext()->setContextProperty("fileSearcher", &fileSearcher);
-        TrainingStore trainings(TrainingStore::defaultFolder(), QDir(homeform::getWritableAppDir()).absolutePath());
-        MobeatzApp mobeatz(&bl);
-        mobeatz.setTrainings(&trainings);
-        HealthConnect health(&trainings);
-        mobeatz.setHealth(&health);
         engine.rootContext()->setContextProperty("mobeatz", &mobeatz);
-        RawRecordingStore rawRecordings; // Mobeatz: records the raw data of every training from here on
         engine.rootContext()->setContextProperty("rawRecordings", &rawRecordings);
 
 #if defined(Q_OS_ANDROID) && QT_VERSION < QT_VERSION_CHECK(5, 15, 9)
