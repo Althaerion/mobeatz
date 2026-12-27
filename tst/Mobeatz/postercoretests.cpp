@@ -114,7 +114,8 @@ TEST_F(MobeatzPosterCoreTest, ThePosterShowsTheWholePulse) {
 TEST_F(MobeatzPosterCoreTest, KeepTheirPartsApart) {
     const QStringList names{QStringLiteral("pulse"),  QStringLiteral("zoneName"), QStringLiteral("fieldTime"),
                             QStringLiteral("field0"), QStringLiteral("field1"),   QStringLiteral("field2"),
-                            QStringLiteral("field3"), QStringLiteral("controls"), QStringLiteral("badge")};
+                            QStringLiteral("field3"), QStringLiteral("pauseButton"), QStringLiteral("moreButton"),
+                            QStringLiteral("badge")};
     for (const char *id : {"poster", "core"}) {
         startWith(id);
         for (const QVector<double> &v : {QVector<double>{5, 45, 5, 5}, {150, 141, 70, 12}, {999, 230, 188, 100}}) {
@@ -132,7 +133,7 @@ TEST_F(MobeatzPosterCoreTest, KeepTheirPartsApart) {
                     Page page("LiveFrame.qml", all, size);
                     for (const char *name : {"fieldTime", "field0", "field1", "field2", "field3"})
                         page[name]->setProperty("standardLabel", true); // as with another metric
-                    page["badge"]->setWidth(170); // the longest text
+                    page["badge"]->setWidth(page["badge"]->property("widest").toReal()); // the longest text
                     QTest::qWait(50);
                     const QRectF free = QRectF(QPointF(0, 0), size).adjusted(left, top, 0, -bottom);
                     QVector<QRectF> boxes;
@@ -141,7 +142,7 @@ TEST_F(MobeatzPosterCoreTest, KeepTheirPartsApart) {
                         ASSERT_TRUE(item) << id << " " << qPrintable(name);
                         const QRectF box = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
                         EXPECT_TRUE(free.contains(box)) << id << " " << qPrintable(name) << " of " << size.width();
-                        for (int i = 0; i < boxes.size() - (name == QStringLiteral("badge") ? 1 : 0); i++) // it belongs to the controls
+                        for (int i = 0; i < boxes.size(); i++)
                             EXPECT_FALSE(boxes.at(i).intersects(box))
                                 << id << " " << qPrintable(name) << " over " << qPrintable(names.at(i)) << ", power "
                                 << v.at(0) << ", width " << size.width() << ", bars " << bars;

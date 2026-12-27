@@ -26,8 +26,8 @@ LiveView {
 
     // Landscape: the pulse on the left, the rest in a column. Portrait: one below the other
     readonly property real columnX: landscape ? Math.min(Math.max(width * 0.665, marginLeft + width * 0.6), width - timeRight - 80) : marginLeft
-    // Landscape: the time is left of the buttons and of the badge under them, that is up to 170 wide
-    readonly property real timeRight: landscape ? Math.max(controlsWidth + 8, marginRight + 170) : marginRight
+    // Landscape: the time is left of the buttons and of the badge under them
+    readonly property real timeRight: landscape ? controlsWidth + 8 : marginRight
     readonly property real columnWidth: width - marginRight - columnX
     readonly property real pulseTop: landscape ? marginTop : controlsRoom + height * 0.02
     readonly property real pulseSize: landscape ? Math.min((columnX - 24 - marginLeft) / threeDigits, (height - marginTop - marginBottom) / digitHeight)

@@ -6,6 +6,7 @@ import "."
 T.AbstractButton {
     id: choice
     property bool selected: false
+    property color fill: Style.card // while it is not selected
 
     implicitWidth: Math.max(48, label.implicitWidth + 28)
     implicitHeight: 48
@@ -18,7 +19,7 @@ T.AbstractButton {
         Rectangle {
             anchors { fill: parent; topMargin: 3; bottomMargin: 3 } // 48 for the finger, 42 for the eye
             radius: height / 2
-            color: choice.selected ? Style.accent : choice.down ? "#574560" : Style.card
+            color: choice.selected ? Style.accent : choice.down ? Qt.lighter(choice.fill, 1.5) : choice.fill
             border { width: choice.visualFocus ? 3 : 0; color: Style.text }
         }
     }

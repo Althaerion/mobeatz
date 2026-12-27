@@ -41,7 +41,7 @@ inline void expectPartsApart(const QVector<const char *> &names) {
             trainer.setProperty(LiveState::simulatedProperty, true);
             trainer.setSeconds(35999); // 9:59:59
             state.update(&trainer);
-            EvaluationState evaluation; // one more button, as in the app
+            EvaluationState evaluation; // as in the app
             Page page("LiveFrame.qml", {{QStringLiteral("live"), QVariant::fromValue(&state)},
                                         {QStringLiteral("evaluation"), QVariant::fromValue(&evaluation)}}, size);
             QTest::qWait(50);

@@ -38,7 +38,7 @@ LiveView {
     readonly property real groundY: height - groundHeight
     readonly property real sunRadius: landscape ? height * 0.165 : Math.min(width * 0.15, height * 0.12)
     readonly property real haloRadius: sunRadius * 1.22
-    readonly property real sunHigh: haloRadius + marginTop + (landscape ? 0 : controlsHeight)
+    readonly property real sunHigh: haloRadius + marginTop + (landscape ? 0 : controlsRoom)
     readonly property real sunLow: Math.max(sunHigh, landscape ? height * 0.52 : height * 0.5)
 
     readonly property real highestPower: 300
@@ -382,7 +382,7 @@ LiveView {
         plan: view.live ? view.live.plan : null
         wide: !view.landscape
         x: view.landscape ? sun.x + sun.width + 10 : view.marginLeft
-        y: view.landscape ? view.controlsHeight + 10 : view.sunLow + view.haloRadius + 8
+        y: view.landscape ? view.controlsRoom + 10 : view.sunLow + view.haloRadius + 8
         width: view.width - view.marginRight - x
     }
 
@@ -403,7 +403,7 @@ LiveView {
         objectName: "fieldMain"
         host: view; name: "main"; standard: "power"; standardText: view.powerText
         x: view.marginLeft
-        y: view.landscape ? time.y + time.height + 6 : view.marginTop + view.controlsHeight + 8
+        y: view.landscape ? time.y + time.height + 6 : view.marginTop + view.controlsRoom + 8
         size: view.landscape ? Math.min(110, view.height * 0.24) : view.width * 0.22
         width: sun.x - x - 12
         labelSize: 18
