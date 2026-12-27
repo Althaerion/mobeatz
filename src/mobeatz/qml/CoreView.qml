@@ -121,6 +121,11 @@ LiveView {
                 gl_FragColor = vec4(mix(inner.rgb, outer.rgb, q), 1.0) * alpha * qt_Opacity;
             }"
     }
+    PulseGlow {
+        anchors.fill: middle
+        reach: view.radius * 0.24
+        live: view.live; beat: view.beat; still: view.reducedMotion
+    }
     Rectangle { // the calm middle for the number
         id: middle
         x: view.centerX - width / 2

@@ -302,6 +302,11 @@ LiveView {
             Behavior on x { enabled: view.animated && view.moving && mark.visible; NumberAnimation { duration: view.tick } }
             Behavior on y { enabled: view.animated && view.moving && mark.visible; NumberAnimation { duration: view.tick } }
             color: "transparent"
+            PulseGlow {
+                anchors.fill: parent
+                reach: 20
+                live: view.live; beat: heartBeat.beat; still: view.reducedMotion
+            }
             Rectangle {
                 objectName: "markDisc"
                 anchors.fill: parent

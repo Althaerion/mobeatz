@@ -46,7 +46,7 @@ LiveView {
     // ---- Curve
     readonly property real textWidth: landscape ? 130 : 94
     readonly property real pastX: marginLeft + textWidth + 8
-    readonly property real nowX: mark.x + 10
+    readonly property real nowX: mark.x - 30 // the dot of the pointer
     // Pixels per second
     function scaleAt(second) { return (nowX - pastX) / (timeWindow > 0 ? timeWindow : Math.max(60, second)) }
     property int drawnSecond: 0
@@ -212,6 +212,29 @@ LiveView {
             }
         }
 
+        PulseGlow {
+            x: mark.x; y: mark.y; width: mark.width; height: mark.height
+            radius: mark.radius
+            live: view.live; beat: heartBeat.beat; still: view.reducedMotion
+        }
+        Rectangle { // from the exact height of the pulse to its mark, that stays inside the ladder
+            objectName: "pointerLine"
+            visible: view.beating
+            x: view.nowX
+            y: pointerDot.y + (pointerDot.height - height) / 2
+            width: mark.x + mark.radius - x // ends under the round side of the mark
+            height: 3
+            color: view.ink
+        }
+        Rectangle {
+            id: pointerDot
+            objectName: "pointerDot"
+            visible: view.beating
+            width: 14; height: 14; radius: 7
+            x: view.nowX - 7
+            y: view.heartY(view.shownHeart) - 7
+            color: "#000000"
+        }
         Rectangle { // the pulse now
             id: mark
             objectName: "mark"
