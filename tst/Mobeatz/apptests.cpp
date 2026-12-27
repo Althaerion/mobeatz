@@ -413,8 +413,7 @@ TEST(MobeatzAppTest, ANewTrainingEndsThePulserholungAndIsStoredWhole) {
 
     // The pulse goes on, the training does not
     const int seconds = app.live()->seconds(), left = app.recovery()->secondsLeft(), pulse = app.recovery()->pulse();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return app.recovery()->pulse() < pulse; }, 6000));
-    EXPECT_LT(app.recovery()->secondsLeft(), left);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.recovery()->pulse() < pulse && app.recovery()->secondsLeft() < left; }, 6000));
     EXPECT_EQ("measuring", app.recovery()->state().toStdString());
     EXPECT_EQ(seconds, app.live()->seconds());
 
