@@ -152,6 +152,7 @@ TEST_F(MobeatzBikeRecordingTest, StartsWithoutARestOfTheBikeBefore) {
         flywheelbike before(false, false);
         send(before, {31, 0, 0, 120});
     }
+    DriverDateTime::setReplayTime(now += 60000); // the files are named by the second
     QMap<QString, double> training;
     {
         flywheelbike bike(false, false);
