@@ -91,6 +91,8 @@ class LiveState : public QObject {
     /** Course of power, heart, cadence or resistance, see LiveHistory::series(). */
     Q_INVOKABLE QVariantList series(const QString &metric, double from, double to, int maximumPoints) const;
     Q_INVOKABLE double highest(const QString &metric) const { return m_history.highest(metric); }
+    /** The course is not one piece between these seconds: a pause or a gap in power or heart rate. */
+    Q_INVOKABLE bool interrupted(double from, double to) const;
 
     /** Average efficiency in W per bpm since the start, NaN without values. */
     Q_INVOKABLE double averageEfficiency() const { return m_history.averageEfficiency(m_history.seconds()); }
@@ -112,6 +114,7 @@ class LiveState : public QObject {
 
     HeartZones m_zones = HeartZones::current();
     LiveHistory m_history;
+    QVector<int> m_pauses; // the last second before each
     PlanState m_plan;
     TargetTime m_targetTime{m_plan};
     TemplateState m_template;

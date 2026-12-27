@@ -2,8 +2,8 @@ import QtQuick 2.15
 import QtQuick.Shapes 1.15
 import "."
 
-// Karte: every moment of the training is a dot, to the right its power, upwards its pulse. On a line from the corner
-// the efficiency is the same. Right below the line of the template or of the own average one is fitter.
+// Karte: every moment of the training is a dot, to the right its power, upwards its pulse. Its color tells the minute,
+// thin lines lead from one to the next. On a line from the corner the efficiency is the same. Right below the line of the template or of the own average one is fitter.
 // Drawn once per second
 LiveView {
     id: view
@@ -14,7 +14,6 @@ LiveView {
     readonly property color fitGround: "#13666a"
     readonly property color ink: "#fff3df"
     readonly property color dimInk: "#d5ebe6"
-    readonly property color accent: "#ff8a6b"
 
     readonly property QtObject heart: live ? live.metric("heart") : null
     readonly property QtObject power: live ? live.metric("power") : null
@@ -57,8 +56,26 @@ LiveView {
         return multiples(Math.max(from, 0.1), to, stepOf(to - from, 10, [0.1, 0.2, 0.5, 1, 2, 5, 10]))
     }
 
-    // ---- Dots: x watts, y bpm, z from 0 (old) to 1 (now)
+    // ---- Colors: every minute has its own, six make a round. Blue to red as in the curve after the training
+    readonly property var minuteColors: ["#b478ff", "#5b7cff", "#4fd46a", "#f4e04d", "#ff9838", "#ff4b55"]
+    // Of this second of the training. Changes softly, 10 seconds before and after a full minute
+    function minuteColor(second) {
+        var minute = Math.floor(second / 60), into = second / 60 - minute, soft = 1 / 6
+        function of(n) { return minuteColors[n % minuteColors.length] }
+        if (into < soft && minute > 0) return Style.mix(of(minute - 1), of(minute), 0.5 + into / soft / 2)
+        if (into > 1 - soft) return Style.mix(of(minute), of(minute + 1), (into - 1 + soft) / soft / 2)
+        return Style.mix(of(minute), of(minute), 0)
+    }
+    // Earlier rounds are paler, the last minutes keep their full color
+    function colorOf(second) {
+        var rounds = Math.max(0, drawnSecond - second - 60) / (60 * minuteColors.length)
+        return Style.mix(ground, minuteColor(second), Math.max(0.4, 1 - 0.4 * rounds))
+    }
+    property real drawnSecond: 0 // of the newest value, when the dots were made
+
+    // ---- Dots: x watts, y bpm, z from 0 (old) to 1 (now), w the second of the training
     property var dots: []
+    property var lines: [] // from dot to dot, not across a pause or a gap
     property var templateDots: []
     property bool moving: false // a new second, not a new size of the view
     property point now: Qt.point(NaN, NaN)
@@ -71,7 +88,7 @@ LiveView {
             for (var k = i; k >= 0 && watts[i].x - watts[k].x < 5; k--)
                 if (!isNaN(watts[k].y)) { sum += watts[k].y; count++ }
             if (!isNaN(watts[i].y) && sum > 0 && beats[i].y > 0)
-                all.push(Qt.vector3d(sum / count, beats[i].y, (watts[i].x - from) / Math.max(1, to - from)))
+                all.push(Qt.vector4d(sum / count, beats[i].y, (watts[i].x - from) / Math.max(1, to - from), watts[i].x))
         }
         return all
     }
@@ -109,7 +126,12 @@ LiveView {
         var right = Math.max(left + 100, edge(highW + 5, 50, toWatts))
         fromBpm = bottom; toBpm = top; fromWatts = left; toWatts = right
 
+        var joined = []
+        for (var j = 1; j < today.length; j++)
+            if (!live.interrupted(today[j - 1].w, today[j].w)) joined.push({ from: today[j - 1], to: today[j] })
+        drawnSecond = second
         dots = today
+        lines = joined
         if (withTemplate || templateDots.length > 0) templateDots = then
         now = placed && today.length > 0 ? Qt.point(today[today.length - 1].x, heart.value) : Qt.point(NaN, NaN)
     }
@@ -277,16 +299,39 @@ LiveView {
                 color: "#66ffffff"
             }
         }
-        Repeater { // the older, the smaller and darker
+        Repeater {
+            model: 222
+            Rectangle {
+                readonly property var line: index < view.lines.length ? view.lines[index] : null
+                readonly property real startX: line ? view.xOf(line.from.x) : 0
+                readonly property real startY: line ? view.yOf(line.from.y) : 0
+                readonly property real alongX: line ? view.xOf(line.to.x) - startX : 0
+                readonly property real alongY: line ? view.yOf(line.to.y) - startY : 0
+                readonly property real from: line ? line.from.w : 0 // seconds of the training
+                readonly property real to: line ? line.to.w : 0
+                objectName: "line"
+                visible: line !== null
+                x: startX
+                y: startY - height / 2
+                width: Math.sqrt(alongX * alongX + alongY * alongY)
+                height: 1
+                antialiasing: true
+                transformOrigin: Item.Left
+                rotation: Math.atan2(alongY, alongX) * 180 / Math.PI
+                color: line ? view.colorOf(to) : "transparent"
+            }
+        }
+        Repeater { // the older, the smaller
             model: 222 // series() gives up to two more than asked for
             Rectangle {
                 readonly property var dot: index < view.dots.length ? view.dots[index] : null
                 objectName: "dot"
                 visible: dot !== null
+                readonly property real second: dot ? dot.w : 0
                 x: dot ? view.xOf(dot.x) - width / 2 : 0
                 y: dot ? view.yOf(dot.y) - height / 2 : 0
-                width: dot ? 3 + 9 * dot.z : 0; height: width; radius: width / 2
-                color: dot ? Style.mix(view.ground, view.accent, 0.35 + 0.6 * dot.z) : view.accent
+                width: dot ? 4 + 7 * dot.z : 0; height: width; radius: width / 2
+                color: dot ? view.colorOf(second) : "transparent"
             }
         }
 
@@ -312,8 +357,8 @@ LiveView {
                 anchors.fill: parent
                 radius: 17
                 scale: 1 + 0.35 * heartBeat.beat
-                color: view.accent
-                border { width: 2; color: view.ground }
+                color: view.minuteColor(view.drawnSecond)
+                border { width: 3; color: view.ink }
             }
             HeartBeat {
                 id: heartBeat
