@@ -14,6 +14,9 @@ LiveView {
     readonly property color fitGround: "#13666a"
     readonly property color ink: "#fff3df"
     readonly property color dimInk: "#d5ebe6"
+    extraGround: ground
+    extraInk: ink
+    extraDimInk: dimInk
 
     readonly property QtObject heart: live ? live.metric("heart") : null
     readonly property QtObject power: live ? live.metric("power") : null
@@ -154,7 +157,7 @@ LiveView {
     // ---- Picture
     Rectangle { anchors.fill: parent; color: view.ground }
 
-    readonly property real columnX: Math.min(width * 0.68, width - controlsWidth - 12 - (inPlan ? 116 : 80)) // of the fields, landscape. With a plan room for its targets
+    readonly property real columnX: Math.min(width * 0.68, width - controlsWidth - 12 - (inPlan ? 116 : 90)) // of the fields, landscape. With a plan room for its targets
     Item {
         id: plot
         objectName: "plot"

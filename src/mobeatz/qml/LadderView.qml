@@ -12,6 +12,9 @@ LiveView {
     readonly property var palette: ["#b9b9b9", "#cfe8ef", "#a9dfb0", "#ffe27a", "#ffac6b", "#ff7d7d"]
     readonly property color ink: "#141414"
     readonly property color dimInk: "#4c4c4c"
+    extraGround: "#ffffff"
+    extraInk: ink
+    extraDimInk: dimInk
     topColor: floorColor(5)
     function floorColor(floor) { return floor === zone ? palette[floor] : Style.mix(palette[floor], "#ffffff", 0.62) }
 
@@ -23,7 +26,7 @@ LiveView {
 
     // ---- Floors
     readonly property var limits: live ? live.zoneLimits : [120, 132, 145, 157, 170, 182]
-    readonly property real ladderWidth: landscape ? Math.min(width * 0.66, width - controlsWidth - 12 - 20 - (inPlan ? 116 : 80)) : width // room for the time, with a plan for its targets
+    readonly property real ladderWidth: landscape ? Math.min(width * 0.66, width - controlsWidth - 12 - 20 - (inPlan ? 116 : 90)) : width // room for the time, with a plan for its targets
     readonly property real ladderHeight: landscape ? height : height * 0.7
     readonly property real ladderTop: landscape ? (frame ? frame.insetTop : 0) : controlsRoom + 4 // the highest floor also fills the room above
     // All floors are equally high, however close the limits are. The lowest one is higher, it also holds the warm-up
@@ -295,10 +298,11 @@ LiveView {
         }
         var room = width - marginLeft - marginRight, two = (room - 16) / 2, three = (room - 24) / 3
         var top = ladderHeight + 14, low = top + (height - marginBottom - top) * 0.55
-        return [{ x: marginLeft, y: top, w: two, size: 84 },
+        var big = Math.min(84, low - top - 34) // the time also needs room for the chosen duration and its bar
+        return [{ x: marginLeft, y: top, w: two, size: big },
                 { x: marginLeft, y: low, w: three, size: 54 }, { x: marginLeft + three + 12, y: low, w: three, size: 54 },
                 { x: marginLeft + 2 * (three + 12), y: low, w: three, size: 54 },
-                { x: marginLeft + two + 16, y: top, w: two, size: 84 }]
+                { x: marginLeft + two + 16, y: top, w: two, size: big }]
     }
     Repeater {
         model: ["power", "cadence", "resistance", "efficiency", "elapsed"]

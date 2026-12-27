@@ -27,7 +27,21 @@ Item {
     property int revision: 0 // makes bindings read again
     readonly property var changes: host ? assignments(host) : ({})
 
-    function key(host) { return host.viewId + (host.landscape ? "/landscape" : "/portrait") }
+    function key(host) { return keyOf(host.viewId, host.landscape) }
+    function keyOf(viewId, landscape) { return viewId + (landscape ? "/landscape" : "/portrait") }
+
+    // ---- Two more fields below the view (ExtraFields), stored next to the assignments. Off until the user wants them
+    readonly property bool hostExtended: host !== null && host.extended
+    function extended(viewId, landscape) {
+        revision
+        return String(store.value(keyOf(viewId, landscape) + "_extra", false)) === "true"
+    }
+    function toggleExtra() {
+        selected = null // it may be one of them
+        store.setValue(key(host) + "_extra", !hostExtended)
+        revision++
+    }
+
     function assignments(host) {
         revision
         try {
@@ -157,13 +171,20 @@ Item {
                     onClicked: editor.selected ? editor.assign(editor.selected, editor.selected.standard)
                                                : editor.save(editor.host, {})
                 }
-            }
-            FrameButton {
-                objectName: "doneButton"
-                width: parent.width
-                text: "Fertig"
-                fill: Style.accent; ink: Style.ink
-                onClicked: editor.close()
+                FrameButton {
+                    objectName: "extraButton"
+                    width: actions.buttonWidth
+                    text: editor.hostExtended ? "Zwei Felder weniger" : "Zwei Felder mehr"
+                    fill: Style.card
+                    onClicked: editor.toggleExtra()
+                }
+                FrameButton {
+                    objectName: "doneButton"
+                    width: actions.buttonWidth
+                    text: "Fertig"
+                    fill: Style.accent; ink: Style.ink
+                    onClicked: editor.close()
+                }
             }
         }
     }

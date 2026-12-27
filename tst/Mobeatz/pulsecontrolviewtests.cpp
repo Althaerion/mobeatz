@@ -4,12 +4,12 @@
 #include "mobeatzapp.h"
 #include "screenshot.h"
 #include "shell.h"
+#include "viewchecks.h"
 
 #include <gtest/gtest.h>
 
 namespace {
 
-const QSize landscape(952, 427), portrait(427, 952);
 
 /** The start page with the simulator, the way of the person to the control by the pulse. */
 class MobeatzPulseControlViewTest : public testing::Test {
@@ -160,8 +160,8 @@ TEST_F(MobeatzPulseControlViewTest, StandsBesideEveryViewAndCoversNothing) {
         {"core", {"fieldTime", "field0", "field1", "field2", "field3"}}};
     for (const auto &view : views) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view.first));
-        settings.qsettings.sync();
-        for (const QSize &size : {landscape, portrait}) {
+        for (const auto &[size, extra] : {std::pair(landscape, false), {portrait, false}, {landscape, true}, {portrait, true}}) {
+            switchExtraFields(settings.qsettings, extra);
             Shell shell(*app, size);
             QTest::qWait(100);
             ASSERT_TRUE(shown(shell, "pulseControlBar"));
@@ -170,6 +170,8 @@ TEST_F(MobeatzPulseControlViewTest, StandsBesideEveryViewAndCoversNothing) {
             EXPECT_TRUE(bar.contains(box(shell, "pulseControlLast"))) << view.first;
             EXPECT_FALSE(box(shell, "pulseControlLast").intersects(box(shell, "pulseControlButton")));
             QVector<const char *> parts = view.second;
+            if (extra)
+                parts << "extraField1" << "extraField2";
             if (qstrcmp(view.first, "map") != 0) // stands beside the badge, within the box around the buttons
                 parts.append("controls");
             for (int i = 0; i < parts.size(); i++) {
@@ -218,6 +220,18 @@ TEST_F(MobeatzPulseControlViewTest, IsPictured) {
     trainer->pressResistance(3);
     ASSERT_TRUE(QTest::qWaitFor([&] { return control.state() == PulseControl::Paused; }, 6000));
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-eingriff"), properties));
+}
+
+TEST_F(MobeatzPulseControlViewTest, IsPicturedWithTheExtraFields) {
+    train(true);
+    switchExtraFields(settings.qsettings, true);
+    ASSERT_TRUE(app->live()->pulseControl()->start());
+    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map"}) {
+        settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
+        settings.qsettings.sync();
+        EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml")), QStringLiteral("pulsregelung-zusatzfelder-") + QLatin1String(view),
+                                      {{QStringLiteral("app"), QVariant::fromValue(app.data())}}));
+    }
 }
 
 } // namespace
