@@ -192,6 +192,8 @@ Item {
                 evaluation: shell.app.evaluation
                 reducedMotion: shell.app.reducedMotion
                 storageFull: shell.app.storageFull
+                simulatedLevel: shell.app.simulatedLevel
+                onSimulatedLevelTurned: shell.app.turnSimulatedLevel(change)
                 insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
                 onDevicesClicked: shell.devicesOpen = true
@@ -314,6 +316,7 @@ Item {
                 insetTop: shell.insetTop; insetBottom: shell.insetBottom
                 onCloseRequested: shell.devicesOpen = false
                 onSimulationRequested: shell.app.startSimulation()
+                onBikeSimulationRequested: shell.app.startSimulation(true)
                 onClassicRequested: shell.classic = true
                 onMenuRequested: shell.openPage("MainMenu.qml")
             }

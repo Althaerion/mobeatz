@@ -39,6 +39,12 @@ class npecablebike : public bike {
     bool connected() override;
 
   private:
+    // Mobeatz
+    friend class RawReplay; // feeds a recording
+    friend class MobeatzBikeAccess;
+    void processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue);
+    void updateMetrics();
+
     void writeCharacteristic(uint8_t *data, uint8_t data_len, QString info, bool disable_log = false,
                              bool wait_for_response = false);
     void startDiscover();

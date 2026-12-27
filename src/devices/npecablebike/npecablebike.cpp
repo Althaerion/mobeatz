@@ -55,6 +55,15 @@ data_len));
     loop.exec();
 }*/
 
+void npecablebike::updateMetrics() {
+    rawRecorder.tick();
+    // BLE power readings already have watt gain/offset applied.
+    // Preserve the periodic zero-power reset without reprocessing positive power.
+    const uint16_t currentWatts = watts();
+    const bool resetPower = currentWatts == 0 || (!paused && currentSpeed().value() == 0);
+    update_metrics(resetPower, resetPower ? 0 : currentWatts);
+}
+
 void npecablebike::update() {
     if (m_control->state() == QLowEnergyController::UnconnectedState) {
         emit disconnected();
@@ -69,11 +78,7 @@ void npecablebike::update() {
                                                                            // gattWriteCharacteristic.isValid() &&
                                                                            // gattNotify1Characteristic.isValid() &&
                /*initDone*/) {
-        // BLE power readings already have watt gain/offset applied.
-        // Preserve the periodic zero-power reset without reprocessing positive power.
-        const uint16_t currentWatts = watts();
-        const bool resetPower = currentWatts == 0 || (!paused && currentSpeed().value() == 0);
-        update_metrics(resetPower, resetPower ? 0 : currentWatts);
+        updateMetrics();
 
         // updating the treadmill console every second
         if (sec1Update++ == (500 / refresh->interval())) {
@@ -115,23 +120,27 @@ void npecablebike::serviceDiscovered(const QBluetoothUuid &gatt) {
 }
 
 void npecablebike::characteristicChanged(const QLowEnergyCharacteristic &characteristic, const QByteArray &newValue) {
+    processCharacteristic(characteristic.uuid(), newValue);
+}
+
+void npecablebike::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue) {
+    rawRecorder.packet(uuid, newValue);
     QDateTime now = QDateTime::currentDateTime();
     // qDebug() << "characteristicChanged" << characteristic.uuid() << newValue << newValue.length();
-    Q_UNUSED(characteristic);
     QSettings settings;
     QString heartRateBeltName =
         settings.value(QZSettings::heart_rate_belt_name, QZSettings::default_heart_rate_belt_name).toString();
 
-    qDebug() << QStringLiteral(" << char ") << characteristic.uuid();
+    qDebug() << QStringLiteral(" << char ") << uuid;
     emit debug(QStringLiteral(" << ") + newValue.toHex(' '));
     
     
-    if(BIKE_DEVICE && characteristic.uuid() == QBluetoothUuid(QStringLiteral("6e400003-b5a3-f393-e0a9-e50e24dcca9e")) &&
+    if(BIKE_DEVICE && uuid == QBluetoothUuid(QStringLiteral("6e400003-b5a3-f393-e0a9-e50e24dcca9e")) &&
        newValue.length() == 20 && (uint8_t)newValue.at(0) == 0xFF && newValue.at(1) == 0x1F) {
         Resistance = newValue.at(15);
         emit resistanceRead(Resistance.value());
         emit debug(QStringLiteral("Current Resistance: ") + QString::number(Resistance.value()));
-    } else if (characteristic.uuid() == QBluetoothUuid((quint16)0x2A5B)) {
+    } else if (uuid == QBluetoothUuid((quint16)0x2A5B)) {
         lastPacket = newValue;
 
         uint8_t index = 1;
@@ -213,19 +222,19 @@ void npecablebike::characteristicChanged(const QLowEnergyCharacteristic &charact
         emit debug(QStringLiteral("Current KCal: ") + QString::number(KCal.value()));
 
         lastRefreshCharacteristicChanged2A5B = now;
-    } else if (characteristic.uuid() == QBluetoothUuid::HeartRateMeasurement) {
+    } else if (uuid == QBluetoothUuid::HeartRateMeasurement) {
         if (newValue.length() > 1) {
             Heart = newValue[1];
         }
 
         emit debug(QStringLiteral("Current heart: ") + QString::number(Heart.value()));
-    } else if (characteristic.uuid() == QBluetoothUuid::CyclingPowerMeasurement) {
+    } else if (uuid == QBluetoothUuid::CyclingPowerMeasurement) {
         if (newValue.length() > 3) {
             m_watt = (((uint16_t)((uint8_t)newValue.at(3)) << 8) | (uint16_t)((uint8_t)newValue.at(2)));
         }
 
         emit debug(QStringLiteral("Current watt: ") + QString::number(m_watt.value()));
-    } else if(characteristic.uuid() == QBluetoothUuid((quint16)0x2ad2)) {
+    } else if(uuid == QBluetoothUuid((quint16)0x2ad2)) {
         bool disable_hr_frommachinery = settings.value(QZSettings::heart_ignore_builtin, QZSettings::default_heart_ignore_builtin).toBool();
 
         union flags {
@@ -434,7 +443,7 @@ void npecablebike::characteristicChanged(const QLowEnergyCharacteristic &charact
     emit debug(QStringLiteral("Current CrankRevs: ") + QString::number(CrankRevs));
     emit debug(QStringLiteral("Last CrankEventTime: ") + QString::number(LastCrankEventTime));
 
-    if (m_control->error() != QLowEnergyController::NoError) {
+    if (m_control && m_control->error() != QLowEnergyController::NoError) {
         qDebug() << QStringLiteral("QLowEnergyController ERROR!!") << m_control->errorString();
     }
 }
@@ -613,6 +622,8 @@ void npecablebike::deviceDiscovered(const QBluetoothDeviceInfo &device) {
             qDebug() << "BIKE workaround enabled";
             BIKE_DEVICE = true;
         }
+        if (rawRecorder.replaying())
+            return;
 
         m_control = QLowEnergyController::createCentral(bluetoothDevice, this);
         connect(m_control, &QLowEnergyController::serviceDiscovered, this, &npecablebike::serviceDiscovered);
@@ -649,7 +660,7 @@ void npecablebike::deviceDiscovered(const QBluetoothDeviceInfo &device) {
 
 bool npecablebike::connected() {
     if (!m_control) {
-        return false;
+        return rawRecorder.replaying();
     }
     return m_control->state() == QLowEnergyController::DiscoveredState;
 }
