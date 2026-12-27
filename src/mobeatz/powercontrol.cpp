@@ -11,10 +11,9 @@
 namespace {
 const QString function = QStringLiteral("powerHold");
 const QString targetKey = QStringLiteral("mobeatz/power_target");
-const QString maximumLevelKey = QStringLiteral("mobeatz/pulse_maximum_level"); // the same as for the pulse
-constexpr int firstTarget = 100;                                               // W
-constexpr int cautiousLevel = 8;                                               // preset for the first try
-constexpr int highestLevel = 100;
+const QString maximumLevelKey = QStringLiteral("mobeatz/power_maximum_level");
+constexpr int firstTarget = 100; // W
+constexpr int cautiousLevel = 8; // preset for the first try
 
 constexpr double lowestCadence = 20; // rpm, below nobody trains
 
@@ -37,13 +36,15 @@ double meanOf(const QVector<double> &values) {
 }
 } // namespace
 
-PowerControl::PowerControl(QObject *parent) : QObject(parent), m_offered(AppFunctions::isOn(function)) {}
+PowerControl::PowerControl(QObject *parent) : ResistanceMode(parent), m_offered(AppFunctions::isOn(function)) {}
 
 void PowerControl::connectTo(ResistanceControl *control) {
     m_control = control;
     connect(control, &ResistanceControl::changed, this, [this] {
         if (m_state != Active || m_control->owner() == ResistanceControl::Power)
             emit changed();
+        else if (m_control->owner() == ResistanceControl::Hand)
+            end(Paused, QStringLiteral("Pausiert: Stufe %1 von Hand gewählt").arg(m_control->expected()));
         else if (m_control->interrupted() == ResistanceControl::Power)
             disconnected();
         else
@@ -61,11 +62,11 @@ void PowerControl::setTarget(int target) {
 }
 
 int PowerControl::maximumLevel() const {
-    return qBound(1, QSettings().value(maximumLevelKey, cautiousLevel).toInt(), highestLevel);
+    return qBound(1, QSettings().value(maximumLevelKey, cautiousLevel).toInt(), ResistanceControl::maximumLevel());
 }
 
 void PowerControl::setMaximumLevel(int level) {
-    QSettings().setValue(maximumLevelKey, qBound(1, level, highestLevel));
+    QSettings().setValue(maximumLevelKey, qBound(1, level, ResistanceControl::maximumLevel()));
     emit changed();
 }
 
@@ -78,8 +79,8 @@ QString PowerControl::refusal() const {
         return QStringLiteral("Dieser Trainer lässt sich nicht steuern.");
     if (!m_control->controllable())
         return m_control->refusal();
-    const int level = m_control->reported();
-    if (level == 0)
+    const int level = m_control->expected();
+    if (level == 0 || m_control->reported() == 0)
         return QStringLiteral("Der Trainer meldet keine Stufe.");
     if (level > maximumLevel())
         return QStringLiteral("Der Trainer steht auf Stufe %1, das ist über der Höchststufe.").arg(level);
@@ -93,9 +94,9 @@ QString PowerControl::refusal() const {
 bool PowerControl::start() {
     if (!m_offered || m_state == Active || !refusal().isEmpty())
         return false;
-    m_control->allow(ResistanceControl::Power);
     // The level it already has: nothing changes, but from now on a level set by the person is noticed
-    const int level = m_control->reported();
+    const int level = m_control->expected();
+    m_control->allow(ResistanceControl::Power);
     if (!m_control->request(ResistanceControl::Power, level)) {
         m_control->allow(ResistanceControl::Nobody);
         return false;
@@ -137,8 +138,10 @@ void PowerControl::end(State state, const QString &why) {
     m_status.clear();
     if (m_control && m_control->owner() == ResistanceControl::Power)
         m_control->allow(ResistanceControl::Nobody);
-    const int level = m_control ? m_control->reported() : 0;
+    const int level = m_control ? m_control->expected() : 0;
     note(why, level, level, {});
+    if (state == Paused)
+        setStatus(why);
 }
 
 void PowerControl::note(const QString &what, int before, int after, const Values &values) {
@@ -259,7 +262,7 @@ bool PowerControl::steady(qint64 now) const {
 void PowerControl::regulate(qint64 now) {
     // Reasons to pause
     if (m_control->state() == ResistanceControl::Intervened)
-        return end(Paused, QStringLiteral("Pausiert: Stufe %1 am Trainer gewählt").arg(m_control->reported()));
+        return end(Paused, QStringLiteral("Pausiert: Stufe %1 von Hand gewählt").arg(m_control->reported()));
     if (!m_running)
         return end(Paused, QStringLiteral("Pausiert: Training angehalten"));
     if (now - m_valuesAt >= lostTime)

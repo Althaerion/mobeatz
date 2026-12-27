@@ -2,8 +2,8 @@
 #define MOBEATZ_POWERCONTROL_H
 
 #include "resistancecontrol.h"
+#include "resistancemode.h"
 
-#include <QObject>
 #include <QPointer>
 #include <QVector>
 #include <QtNumeric>
@@ -19,30 +19,21 @@ class LiveState;
  * does not raise. It never goes above the highest level the person allows, and leaves the level as it is when it ends
  * or pauses. Only start() makes it active: nothing resumes it by itself, and nothing of that is stored.
  */
-class PowerControl : public QObject {
+class PowerControl : public ResistanceMode {
     Q_OBJECT
-    /** The function is switched on in the wizard. Without it nothing of this is to be seen. */
-    Q_PROPERTY(bool offered READ offered NOTIFY changed)
-    Q_PROPERTY(State state READ state NOTIFY changed)
     /** W, stored. */
     Q_PROPERTY(int target READ target WRITE setTarget NOTIFY changed)
+    Q_PROPERTY(int targetStep READ targetStep CONSTANT)
     Q_PROPERTY(int maximumLevel READ maximumLevel WRITE setMaximumLevel NOTIFY changed)
-    /** What it does now, or why it does nothing. */
-    Q_PROPERTY(QString status READ status NOTIFY changed)
     /** The last thing it did in this training and why, empty without one, and its second. */
     Q_PROPERTY(QString lastText READ lastText NOTIFY changed)
     Q_PROPERTY(int lastSecond READ lastSecond NOTIFY changed)
-    /** Why start() is not possible now, empty if it is. */
-    Q_PROPERTY(QString refusal READ refusal NOTIFY changed)
     /** Paused because the connection to the trainer was lost, or there is another one. */
     Q_PROPERTY(bool interrupted READ interrupted NOTIFY changed)
     /** A plan sets the resistance. start() takes that from it. */
     Q_PROPERTY(bool replacesPlan READ replacesPlan NOTIFY changed)
 
   public:
-    enum State { Off, Active, Paused };
-    Q_ENUM(State)
-
     static constexpr int lowestTarget = 30, highestTarget = 500; // W
 
     // All in ms
@@ -58,24 +49,29 @@ class PowerControl : public QObject {
     explicit PowerControl(QObject *parent = nullptr);
     void connectTo(ResistanceControl *control);
 
-    bool offered() const { return m_offered; }
-    State state() const { return m_state; }
-    int target() const;
-    void setTarget(int target);
+    QString id() const override { return QStringLiteral("power"); }
+    QString name() const override { return QStringLiteral("Watt"); }
+    QString unit() const override { return QStringLiteral("W"); }
+    bool offered() const override { return m_offered; }
+    State state() const override { return m_state; }
+    int target() const override;
+    void setTarget(int target) override;
+    int targetStep() const override { return 5; }
     /** The power may be this far from the target, W. */
     double tolerance() const { return qMax(8.0, target() * 0.05); }
+    /** Of this control, never above ResistanceControl::maximumLevel(). */
     int maximumLevel() const;
     void setMaximumLevel(int level);
-    QString status() const { return m_status; }
+    QString status() const override { return m_status; }
     QString lastText() const { return m_lastText; }
     int lastSecond() const { return m_lastSecond; }
-    QString refusal() const;
+    QString refusal() const override;
     bool replacesPlan() const { return m_control && m_control->owner() == ResistanceControl::Plan; }
     bool interrupted() const { return m_state == Paused && m_interrupted; }
 
-    /** The person switches it on, also after a pause. Takes the resistance from the one before. */
-    Q_INVOKABLE bool start();
-    Q_INVOKABLE void stop();
+    /** Takes the resistance from the one before. */
+    bool start() override;
+    void stop() override;
 
     /** After ResistanceControl::update() and LiveState::update(). now: the same clock. */
     void update(const LiveState &live, bluetoothdevice *device, qint64 now);
@@ -83,7 +79,6 @@ class PowerControl : public QObject {
     void trainingStarted();
 
   signals:
-    void changed();
     /** For the raw recording: "312 14 11 246 85 160 Schnell entlastet": second, level before and after, power,
         cadence, target, what. */
     void noted(const QString &event);

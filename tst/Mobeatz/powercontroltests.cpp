@@ -1,6 +1,7 @@
 #include "devices/horizontreadmill/horizontreadmill.h"
 #include "driveraccess.h"
 #include "powertraining.h"
+#include "resistancebar.h"
 
 #include <QSignalSpy>
 
@@ -244,7 +245,7 @@ TEST_F(MobeatzPowerControlTest, PausesWhenThePersonSetsALevelAtTheTrainer) {
     trainer.press(5); // 93 W: the app would raise
     run(3);
     EXPECT_EQ(Control::Paused, control.state());
-    EXPECT_TRUE(tells("Stufe 5 am Trainer")) << qPrintable(control.lastText());
+    EXPECT_TRUE(tells("Stufe 5 von Hand")) << qPrintable(control.lastText());
     run(300);
     EXPECT_TRUE(sent().isEmpty());
 
@@ -264,7 +265,39 @@ TEST_F(MobeatzPowerControlTest, NeverRaisesAgainstThePersonWhoTakesAChangeBack) 
     run(60);
     EXPECT_TRUE(sent().isEmpty());
     EXPECT_EQ(Control::Paused, control.state());
-    EXPECT_TRUE(tells("am Trainer")) << qPrintable(control.lastText());
+    EXPECT_TRUE(tells("von Hand")) << qPrintable(control.lastText());
+}
+
+TEST_F(MobeatzPowerControlTest, MinusInTheAppPausesItUntilThePersonGoesOn) {
+    ResistanceBar bar{&resistance, {&control}};
+    control.setTarget(170);
+    begin();
+    bar.update(&trainer);
+    EXPECT_EQ("power", bar.mode());
+    run(5);
+    bar.step(-1);
+    EXPECT_EQ(QList<int>{7}, sent());
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_EQ("Pausiert: Stufe 7 von Hand gewählt", bar.status());
+    run(120);
+    EXPECT_TRUE(sent().isEmpty());
+
+    EXPECT_EQ("Weiter", bar.action());
+    EXPECT_TRUE(bar.act());
+    EXPECT_EQ(Control::Active, control.state());
+    sent();
+    run(12);
+    EXPECT_EQ(QList<int>{8}, sent()) << "from the level of the person";
+}
+
+// The Höchststufe for all that the app does
+TEST_F(MobeatzPowerControlTest, NeverGoesAboveTheHighestLevelForEverything) {
+    resistance.setMaximumLevel(9);
+    EXPECT_EQ(9, control.maximumLevel());
+    control.setTarget(500);
+    begin();
+    run(120);
+    EXPECT_EQ(QList<int>{9}, sent());
 }
 
 TEST_F(MobeatzPowerControlTest, ALateTrainerIsNoIntervention) {

@@ -63,7 +63,6 @@
         <file>qml/PlansPage.qml</file>
         <file>qml/PlanStepper.qml</file>
         <file>qml/PosterView.qml</file>
-        <file>qml/PulseControlBar.qml</file>
         <file>qml/PowerControlPage.qml</file>
         <file>qml/PulseControlPage.qml</file>
         <file>qml/PulseGlow.qml</file>
@@ -93,6 +92,8 @@
         <file>qml/ViewsPage.qml</file>
         <file>qml/qmldir</file>
         <file>qml/RawRecordings.qml</file>
+        <file>qml/ResistanceBar.qml</file>
+        <file>qml/ResistancePage.qml</file>
         <file>qml/SeriesKey.qml</file>
         <file>qml/WeightReminder.qml</file>
     </qresource>
