@@ -23,6 +23,7 @@ class MobeatzGapNoticeTest : public testing::Test {
     QScopedPointer<MobeatzApp> app;
     ypooelliptical *trainer = nullptr;
     QTimer sender, later;
+    QMetaObject::Connection stayLong;
     int pulse = 120;
 
     void train() {
@@ -56,13 +57,20 @@ class MobeatzGapNoticeTest : public testing::Test {
     /** The connection is broken for so long, without waiting for it. */
     void loseLong() {
         Access::breakConnection(*trainer);
-        QObject::connect(&later, &QTimer::timeout, [this] {
+        const auto update = [this] {
             app->devices()->update(manager->device(), QDateTime::currentMSecsSinceEpoch() + 40000);
-        });
+        };
+        QObject::connect(&later, &QTimer::timeout, update);
         later.start(20);
+        // The app updates with the real time once a second. The gap would be short again until the next timeout
+        stayLong = QObject::connect(app->devices(), &DeviceSelection::changed, [this, update] {
+            if (!app->devices()->lostLong())
+                update();
+        });
     }
     void findAgain() {
         later.stop();
+        QObject::disconnect(stayLong);
         Access::restoreConnection(*trainer);
         ASSERT_TRUE(QTest::qWaitFor([this] { return app->live()->running(); }, 3000));
         QTest::qWait(500);
