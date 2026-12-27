@@ -18,6 +18,9 @@ constexpr int firstTarget = 100; // W
 constexpr int firstWindow = 5;   // %
 constexpr int cautiousLevel = 8; // preset for the first try
 
+// For the pulse the power may be this much too low: fewer changes of the level, and in doubt none up
+constexpr double pulseLack = 12, pulseLackPercent = 10; // W, %
+
 constexpr double lowestCadence = 20; // rpm, below nobody trains
 
 // Raises only when the cadence stays: the last 3 seconds are like those 5 to 8 seconds ago
@@ -311,7 +314,7 @@ void PowerControl::regulate(qint64 now) {
     if (level > maximumLevel())
         return end(Paused, QStringLiteral("Pausiert: Stufe %1 liegt über der Höchststufe %2").arg(level).arg(maximumLevel()));
 
-    m_task = {ResistanceControl::Power, double(target()), tolerance(), qInf(), maximumLevel(), largestChange, true};
+    m_task = {ResistanceControl::Power, double(target()), tolerance(), tolerance(), qInf(), maximumLevel(), largestChange, true};
     setStatus(adjust(now, level));
 }
 
@@ -331,10 +334,11 @@ QString PowerControl::adjust(qint64 now, int level) {
         return QStringLiteral("Kein Tritt: Stufe bleibt");
     const auto mayChange = [&](int direction) {
         // A few strong or weak seconds near the edge of the window are no reason
+        const double tolerance = direction > 0 ? m_task.tolerableLack : m_task.tolerance;
         const auto off = [&](qint64 time, double tolerances) {
             const Values longer = mean(now, qMax(time, steadyTime), 0, level);
             return now - m_changedAt >= time && longer.count >= 7 &&
-                   direction * (m_task.target - longer.power) > tolerances * m_task.tolerance;
+                   direction * (m_task.target - longer.power) > tolerances * tolerance;
         };
         return m_direction == -direction ? off(turnTime, 2) || off(calmTurnTime, 1) : off(interval, 1);
     };
@@ -350,7 +354,7 @@ QString PowerControl::adjust(qint64 now, int level) {
             change(level, fitting > 0 ? fitting : level - 1, values, QStringLiteral("Stufe %1 auf %2: %3 W über dem Ziel %4 W"));
         return level > 1 ? QStringLiteral("Zu viel Watt") : QStringLiteral("Zu viel Watt, niedrigste Stufe erreicht");
     }
-    if (values.power >= m_task.target - m_task.tolerance)
+    if (values.power >= m_task.target - m_task.tolerableLack)
         return QStringLiteral("Watt im Ziel");
 
     // Too low: in doubt it stays
@@ -379,8 +383,8 @@ PowerControl::Answer PowerControl::hold(const Order &order) {
     const int level = m_control->level();
     m_answer = {level, level, qQNaN(), qQNaN()};
     const Values values = mean(m_now, meanTime, 0, level);
-    m_task = {ResistanceControl::HeartRate, order.power, qMax(8.0, order.power * firstWindow / 100), order.tooMuch,
-              order.maximumLevel, 1, order.mayRaise};
+    m_task = {ResistanceControl::HeartRate, order.power, qMax(8.0, order.power * firstWindow / 100),
+              qMax(pulseLack, order.power * pulseLackPercent / 100), order.tooMuch, order.maximumLevel, 1, order.mayRaise};
     const bool ready = m_control->state() == ResistanceControl::Following && m_control->reported() == level;
     if (order.step < 0 && ready && level > 1) { // the pulse is too high, that needs no watts
         change(level, level - 1, values, {});
@@ -438,9 +442,10 @@ int PowerControl::fitting(int level, const Values &values, double cadence, int d
     if (qAbs(share - 1) > largestDrift)
         return 0;
     double distance = qAbs(m_model.at(level, cadence).power * share - m_task.target);
-    if (distance <= m_task.tolerance)
+    const double tolerance = direction > 0 ? m_task.tolerableLack : m_task.tolerance;
+    if (distance <= tolerance)
         return level;
-    distance -= m_task.tolerance / 4; // not for a watt or two
+    distance -= tolerance / 4; // not for a watt or two
     int best = level;
     for (int i = 1; i <= most; i++) {
         const PowerModel::Prediction one = m_model.at(level + i * direction, cadence);

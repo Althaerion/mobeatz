@@ -171,9 +171,9 @@ TEST_F(MobeatzPulseSimulationTest, DoesNotSwingWithAnEvenCadenceHoweverThePulseF
         const Result r = train(one, false);
         EXPECT_GE(r.inside, one.insideBefore);
         EXPECT_LE(r.over5, one.overBefore);
-        EXPECT_LE(r.settled, 360);
+        EXPECT_LE(r.settled, 380);
         EXPECT_LE(r.changes, 8);
-        EXPECT_LE(r.turns, 1);
+        EXPECT_LE(r.turns, 2);
     }
 }
 

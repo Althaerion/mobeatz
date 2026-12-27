@@ -133,7 +133,7 @@ class PowerControl : public ResistanceMode {
     static constexpr qint64 keptTime = 130000; // ms, PulseControl asks for what was some time ago
     struct Task { // what adjust() has to do, for itself or for PulseControl
         ResistanceControl::Owner owner;
-        double target, tolerance, tooMuch; // W
+        double target, tolerance, tolerableLack, tooMuch; // W, over and under the target
         int maximumLevel, largestRaise;
         bool mayRaise;
     };
