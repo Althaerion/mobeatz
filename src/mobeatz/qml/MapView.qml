@@ -68,10 +68,10 @@ LiveView {
     }
     // Earlier rounds are paler, the last minutes keep their full color
     function colorOf(second) {
-        var rounds = Math.max(0, second0 - second - 60) / (60 * minuteColors.length)
+        var rounds = Math.max(0, drawnSecond - second - 60) / (60 * minuteColors.length)
         return Style.mix(ground, minuteColor(second), Math.max(0.4, 1 - 0.4 * rounds))
     }
-    property real second0: 0 // of the newest value, when the dots were made
+    property real drawnSecond: 0 // of the newest value, when the dots were made
 
     // ---- Dots: x watts, y bpm, z from 0 (old) to 1 (now), w the second of the training
     property var dots: []
@@ -129,7 +129,7 @@ LiveView {
         var joined = []
         for (var j = 1; j < today.length; j++)
             if (!live.interrupted(today[j - 1].w, today[j].w)) joined.push({ from: today[j - 1], to: today[j] })
-        second0 = second
+        drawnSecond = second
         dots = today
         lines = joined
         if (withTemplate || templateDots.length > 0) templateDots = then
@@ -352,7 +352,7 @@ LiveView {
                 anchors.fill: parent
                 radius: 17
                 scale: 1 + 0.35 * heartBeat.beat
-                color: view.minuteColor(view.second0)
+                color: view.minuteColor(view.drawnSecond)
                 border { width: 3; color: view.ink }
             }
             HeartBeat {
