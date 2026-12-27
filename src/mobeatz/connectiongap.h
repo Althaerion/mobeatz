@@ -35,9 +35,8 @@ class ConnectionGap : public QObject {
     void setPausedAtTrainer(bool paused);
 
   signals:
-    /** The device is paused and its clock is back at this second, where the gap began. seconds: what was taken away,
-        0 for a pause at the trainer. */
-    void becamePause(int clock, int seconds);
+    /** The device is paused and its clock is back at this second, where the gap or the pause at the trainer began. */
+    void becamePause(int clock);
     /** The person pedals again after becamePause(). */
     void movingAgain();
 

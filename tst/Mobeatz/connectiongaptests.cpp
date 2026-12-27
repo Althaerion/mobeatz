@@ -102,7 +102,7 @@ template <class Driver> class MobeatzGapTest : public testing::Test {
     QScopedPointer<Trainer<Driver>> trainer;
     ConnectionGap gap;
     LiveState live;
-    int begin = -1, lost = 0, goesOn = 0;
+    int begin = -1, goesOn = 0;
     bool belt = false;
 
     void SetUp() override {
@@ -111,10 +111,7 @@ template <class Driver> class MobeatzGapTest : public testing::Test {
         trainer.reset(create<Driver>());
         trainer->rawRecorder.setReplaying();
         trainer->bluetoothDevice = foundTrainer("AA:00:00:00:00:01");
-        QObject::connect(&gap, &ConnectionGap::becamePause, &gap, [this](int clock, int seconds) {
-            begin = clock;
-            lost = seconds;
-        });
+        QObject::connect(&gap, &ConnectionGap::becamePause, &gap, [this](int clock) { begin = clock; });
         QObject::connect(trainer.data(), &bluetoothdevice::pausedAtTrainer, &gap, &ConnectionGap::setPausedAtTrainer);
         QObject::connect(&gap, &ConnectionGap::movingAgain, &gap, [this] {
             goesOn++;
@@ -202,7 +199,7 @@ TYPED_TEST(MobeatzGapTest, AfterFiveMinutesItIsAPauseFromItsBeginning) {
     this->pass(4);
     EXPECT_TRUE(this->trainer->isPaused());
     EXPECT_NEAR(clock, this->begin, 1);
-    EXPECT_NEAR(300, this->lost, 1);
+
     this->pass(600);
     EXPECT_NEAR(clock, this->seconds(), 1);
 
@@ -228,7 +225,7 @@ TYPED_TEST(MobeatzTrainerPauseTest, APauseAtTheTrainerIsAPauseAndNoGap) {
     this->trainer->tellStatus("02 02");
     this->trainer->send(); // a last packet, just too late
     EXPECT_TRUE(this->trainer->isPaused());
-    EXPECT_EQ(0, this->lost);
+    EXPECT_NEAR(clock, this->begin, 1);
     this->pass(900, false); // it sends nothing, and is still connected
     EXPECT_EQ(0, this->goesOn);
     EXPECT_NEAR(clock, this->seconds(), 1);
