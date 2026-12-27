@@ -43,6 +43,12 @@ QSqlQuery prepared(const QSqlDatabase &database, const QString &sql, const QVari
 QStringList list(const QVariant &text) { return text.toString().split(QLatin1Char(','), Qt::SkipEmptyParts); }
 
 // Never null, the columns are NOT NULL
+/** Each begins with its second: without those after the end. */
+void cut(QStringList &noted, int seconds) {
+    while (!noted.isEmpty() && noted.constLast().section(QLatin1Char(' '), 0, 0).toInt() >= seconds)
+        noted.removeLast();
+}
+
 QString text(const QStringList &list) { return QStringLiteral("") + list.join(QLatin1Char(',')); }
 
 QString lines(const QStringList &files) { return QStringLiteral("") + files.join(QLatin1Char('\n')); }
@@ -573,11 +579,15 @@ TrainingInfo TrainingStore::resumable(BLUETOOTH_TYPE machine, bool simulated, qi
                                             QStringLiteral("SELECT * FROM trainings WHERE simulated = ? AND imported = 0 "
                                                            "ORDER BY start DESC LIMIT 1"),
                                             {int(simulated)})).value(0);
-    const qint64 since = now - last.end().toMSecsSinceEpoch();
+    return canGoOn(last, now) && ResumeState::fromString(last.resume).machine == machine ? last : TrainingInfo();
+}
+
+bool TrainingStore::canGoOn(const TrainingInfo &info, qint64 now) {
+    if (info.id.isEmpty() || ResumeState::fromString(info.resume).machine == UNKNOWN)
+        return false;
+    const qint64 since = now - info.end().toMSecsSinceEpoch();
     // The clock of the phone may have been set, and the seconds are rounded
-    const bool recent = since > -60 * 1000 && since <= longestBreak;
-    return !last.id.isEmpty() && recent && machine != UNKNOWN && ResumeState::fromString(last.resume).machine == machine
-               ? last : TrainingInfo();
+    return since > -60 * 1000 && since <= longestBreak;
 }
 
 bool TrainingStore::resume(const QString &id, qint64 now) {
@@ -819,6 +829,8 @@ void TrainingStore::findInterrupted() {
         one.context.plan = query.value(7).toString();
         one.context.templateId = query.value(8).toString();
         one.context.ftp = query.value(9).toInt();
+        one.context.resume = query.value(QStringLiteral("resume")).toString();
+        one.context.resumed = query.value(QStringLiteral("resumed")).toString();
         all.append(one);
     }
     query.finish();
@@ -836,7 +848,10 @@ void TrainingStore::findInterrupted() {
             if (modified < one.begin || modified >= next)
                 continue;
             const Training training = Training::read(file.filePath());
-            if (!pedaled(training) || !info(training.info.id).id.isEmpty() || isDeleted(training.info.id))
+            if (!pedaled(training) || isDeleted(training.info.id))
+                continue;
+            const TrainingInfo stored = info(training.info.id);
+            if (!stored.id.isEmpty() && (stored.id != one.context.resumed || training.info.seconds <= stored.seconds))
                 continue;
             if (training.info.id == one.info.id && training.info.seconds <= one.info.seconds) {
                 one.files.append(file.filePath());
@@ -848,6 +863,11 @@ void TrainingStore::findInterrupted() {
             }
         }
         if (!one.files.isEmpty()) {
+            for (QStringList *noted : {&one.context.pauses, &one.context.modes, &one.context.pulseControl})
+                cut(*noted, one.info.seconds);
+            one.info.simulated = one.context.simulated;
+            one.info.pauses = pausesOf(one.context.pauses);
+            one.info.resume = one.context.resume;
             m_interrupted = one;
             break;
         }
@@ -865,13 +885,14 @@ QVariantMap TrainingStore::recoverable() const {
             {QStringLiteral("simulated"), m_interrupted.context.simulated}};
 }
 
-void TrainingStore::recover() {
+QString TrainingStore::recover() {
     if (m_interrupted.files.isEmpty())
-        return;
+        return QString();
     const QString &longest = m_interrupted.files.constFirst();
-    if (add(Training::read(longest), longest, m_interrupted.files, m_interrupted.context, QString(), true).isEmpty())
-        return; // still offered
-    discardRecoverable();
+    const QString id = add(Training::read(longest), longest, m_interrupted.files, m_interrupted.context, QString(), true);
+    if (!id.isEmpty()) // else still offered
+        discardRecoverable();
+    return id;
 }
 
 void TrainingStore::discardRecoverable() {

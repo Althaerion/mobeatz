@@ -64,6 +64,10 @@ class TrainingStore : public QObject {
         Empty id without one. now: ms since 1970. */
     TrainingInfo resumable(BLUETOOTH_TYPE machine, bool simulated,
                            qint64 now = QDateTime::currentMSecsSinceEpoch()) const;
+    /** Whether it can go on at this time, on the machine in its ResumeState. */
+    static bool canGoOn(const TrainingInfo &info, qint64 now = QDateTime::currentMSecsSinceEpoch());
+    /** What a crash has cut off and recover() will store. Empty id without. */
+    TrainingInfo interrupted() const { return m_interrupted.info; }
     /** A training has begun and is not finished. */
     bool tracking() const { return m_begin != 0; }
     /** It is one that was stored before and goes on. */
@@ -114,7 +118,8 @@ class TrainingStore : public QObject {
     Q_INVOKABLE bool correct(const QString &id, double powerFactor, double cadenceFactor);
     /** Out of comparisons and trends, or back in. */
     Q_INVOKABLE bool exclude(const QString &id, bool excluded);
-    Q_INVOKABLE void recover();
+    /** Stores what a crash has cut off, a resumed training becomes longer. Returns its id, empty if that failed. */
+    Q_INVOKABLE QString recover();
     Q_INVOKABLE void discardRecoverable();
 
     /** Brings a database to the last of the steps. PRAGMA user_version counts them. */

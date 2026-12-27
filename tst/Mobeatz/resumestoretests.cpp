@@ -190,4 +190,126 @@ TEST_F(MobeatzResumeStoreTest, ATrainingCannotBeDeletedWhileItGoesOn) {
     EXPECT_EQ(600, store.load(id).power.size());
 }
 
+/** A crash: the store is gone, what it has noted and the backups of QZ stay. */
+class MobeatzResumeAfterCrashTest : public MobeatzResumeStoreTest {
+  protected:
+    /** Trains 600 seconds, the last backup has the first ones only. */
+    void crash(int backedUp = 550) {
+        TrainingStore store(folder.path(), qz.path());
+        StaticTrainer trainer(100, 120, 60, 6);
+        LiveState live;
+        trainAsNow(store, live, trainer, 0, 599);
+        backup("0QZ-backup-x.fit", backedUp);
+    }
+    /** As train(), but at the time of the files. */
+    void trainAsNow(TrainingStore &store, LiveState &live, StaticTrainer &trainer, int first, int last) {
+        train(store, live, trainer, QDateTime::currentDateTime().addSecs(first - last), first, last);
+    }
+    void backup(const char *name, int seconds) {
+        QThread::msleep(20); // the clock of the file system is some ms behind
+        exported(name, trainingLines(begin, seconds));
+        QThread::msleep(20);
+    }
+};
+
+TEST_F(MobeatzResumeAfterCrashTest, TheTrainingIsOfferedAndGoesOnOnceItIsStored) {
+    crash(550);
+    TrainingStore store(folder.path(), qz.path());
+    ASSERT_FALSE(store.recoverable().isEmpty());
+    EXPECT_EQ(ELLIPTICAL, ResumeState::fromString(store.interrupted().resume).machine);
+    EXPECT_EQ(begin.addSecs(550), store.interrupted().end());
+    const QString id = store.recover();
+    ASSERT_EQ(1, store.all().size());
+    EXPECT_EQ(id, store.resumable(ELLIPTICAL, false, after(550 + 59 * 60)).id);
+    EXPECT_EQ(QString(), store.resumable(ELLIPTICAL, false, after(550 + 61 * 60)).id);
+
+    ASSERT_TRUE(store.resume(id));
+    StaticTrainer trainer(150, 130, 60, 8);
+    LiveState live;
+    train(store, live, trainer, begin.addSecs(1800), 549, 700);
+    EXPECT_EQ(id, store.finish(exported("b.fit", trainingLines(begin, 701))));
+    ASSERT_EQ(1, store.all().size());
+    EXPECT_EQ(701, store.info(id).seconds);
+    ASSERT_EQ(1, store.info(id).pauses.size());
+    EXPECT_EQ(549, store.info(id).pauses.at(0).second);
+    EXPECT_NEAR(1250, store.info(id).pauses.at(0).duration, 1);
+}
+
+TEST_F(MobeatzResumeAfterCrashTest, WhatCameAfterTheLastBackupIsForgotten) {
+    {
+        TrainingStore store(folder.path(), qz.path());
+        StaticTrainer trainer(100, 120, 60, 6);
+        LiveState live;
+        trainAsNow(store, live, trainer, 0, 599);
+        trainer.setPaused(true);
+        live.update(&trainer);
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        store.track(live, recording, {}, QString(), now, state.toString());
+        trainer.setPaused(false);
+        live.update(&trainer);
+        store.track(live, recording, {}, QString(), now + 40000, state.toString());
+        backup("0QZ-backup-x.fit", 550);
+    }
+    TrainingStore store(folder.path(), qz.path());
+    EXPECT_EQ(0, store.info(store.recover()).pauses.size()) << "its second is not there any more";
+}
+
+TEST_F(MobeatzResumeAfterCrashTest, ACrashAfterResumingLosesAMinuteAtMost) {
+    QString id;
+    {
+        TrainingStore store(folder.path(), qz.path());
+        id = trained(store, 600);
+        ASSERT_TRUE(store.edit(id, {{"note", "gut"}}));
+        ASSERT_TRUE(store.resume(id));
+        StaticTrainer trainer(150, 130, 60, 8);
+        LiveState live;
+        trainAsNow(store, live, trainer, 599, 900);
+        backup("0QZ-backup-x.fit", 850);
+    }
+    TrainingStore store(folder.path(), qz.path());
+    EXPECT_EQ(850, store.recoverable()["seconds"].toInt());
+    EXPECT_EQ(600, store.info(id).seconds) << "until somebody has answered";
+    QSignalSpy recovered(&store, &TrainingStore::recovered);
+    EXPECT_EQ(id, store.recover());
+    EXPECT_EQ(1, recovered.size());
+    ASSERT_EQ(1, store.all().size());
+    EXPECT_EQ(850, store.info(id).seconds);
+    EXPECT_EQ(850, store.load(id).power.size());
+    EXPECT_EQ("gut", store.info(id).note.toStdString());
+    ASSERT_EQ(1, store.info(id).pauses.size());
+    EXPECT_EQ(599, store.info(id).pauses.at(0).second);
+    EXPECT_TRUE(store.recoverable().isEmpty());
+}
+
+TEST_F(MobeatzResumeAfterCrashTest, ACrashRightAfterResumingLeavesTheStoredTraining) {
+    QString id;
+    {
+        TrainingStore store(folder.path(), qz.path());
+        id = trained(store, 600);
+        ASSERT_TRUE(store.resume(id));
+        backup("0QZ-backup-x.fit", 600); // has nothing new
+    }
+    TrainingStore store(folder.path(), qz.path());
+    EXPECT_TRUE(store.recoverable().isEmpty());
+    EXPECT_EQ(600, store.load(id).power.size());
+    EXPECT_EQ(id, store.resumable(ELLIPTICAL, false, after(700)).id);
+}
+
+TEST_F(MobeatzResumeAfterCrashTest, DiscardingWhatWasAddedLeavesTheStoredTraining) {
+    QString id;
+    {
+        TrainingStore store(folder.path(), qz.path());
+        id = trained(store, 600);
+        ASSERT_TRUE(store.resume(id));
+        StaticTrainer trainer(150, 130, 60, 8);
+        LiveState live;
+        trainAsNow(store, live, trainer, 599, 900);
+        backup("0QZ-backup-x.fit", 850);
+    }
+    TrainingStore store(folder.path(), qz.path());
+    store.discardRecoverable();
+    EXPECT_TRUE(store.recoverable().isEmpty());
+    EXPECT_EQ(600, store.load(id).power.size());
+}
+
 } // namespace

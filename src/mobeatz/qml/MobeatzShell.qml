@@ -393,6 +393,7 @@ Item {
                 connected: shell.connected
                 simulated: shell.connected && shell.live.simulated
                 canClose: shell.training
+                notice: shell.resume !== null && shell.resume.waiting ? "Dein Training geht weiter, sobald der Trainer verbunden ist." : ""
                 beltsOffered: {
                     shell.app.functions.list // again when it changes
                     return shell.app.functions.isMetricVisible("heart")

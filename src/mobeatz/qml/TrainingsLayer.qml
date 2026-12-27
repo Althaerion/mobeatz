@@ -90,7 +90,6 @@ Item {
         function onChanged() { over.revision++ }
         // QML hears of a signal before C++ does: MobeatzApp has not noted the Vorgabe and the Trainingsart yet
         function onFinished(id) { Qt.callLater(over.trainingFinished, id) }
-        function onRecovered(id) { Qt.callLater(over.trainingFinished, id) }
     }
 
     Loader {
@@ -241,7 +240,7 @@ Item {
     Loader {
         id: recovery
         anchors.fill: parent
-        active: !over.running && over.summaryId === "" && over.editedId === "" && over.trainings !== null && over.trainings.recoverable.title !== undefined
+        active: (over.app === null || over.app.resume.ready) && !over.running && over.summaryId === "" && over.editedId === "" && over.trainings !== null && over.trainings.recoverable.title !== undefined
         sourceComponent: Question {
             readonly property var training: over.trainings.recoverable
             title: "Training wiederherstellen?"
@@ -249,7 +248,13 @@ Item {
                   + " von „" + (training.title || "") + "“" + (training.simulated ? " (simuliert)" : "")
                   + ". Bis zu eine Minute am Ende kann fehlen."
             answers: ["Wiederherstellen", "Verwerfen"]
-            onAnswered: index === 0 ? over.trainings.recover() : over.trainings.discardRecoverable()
+            onAnswered: {
+                if (index === 1) over.trainings.discardRecoverable()
+                else {
+                    var id = over.trainings.recover()
+                    if (id !== "") Qt.callLater(over.trainingFinished, id)
+                }
+            }
         }
     }
 }
