@@ -171,6 +171,33 @@ TEST_F(MobeatzPlanStateTest, LeavesAChangeAtTheTrainerUntilTheNextSection) {
     EXPECT_DOUBLE_EQ(8, trainer->currentResistance().value());
 }
 
+// Minus and plus of the app. The program of QZ tells of a section before the plan does
+TEST_F(MobeatzPlanStateTest, LeavesALevelByHandUntilTheNextSection) {
+    load({{1, {section(60, PlanSection::Resistance, 12), section(60, PlanSection::Resistance, 8)}}});
+    QObject::connect(program.data(), &trainprogram::intervalTransitionApplied, &control, &ResistanceControl::programSection);
+    begin();
+    control.allow(ResistanceControl::Plan);
+    run(20);
+    control.setByHand(10);
+    run(35);
+    EXPECT_DOUBLE_EQ(10, trainer->currentResistance().value());
+    EXPECT_EQ("Von Hand geändert", plan.resistanceText().toStdString());
+    run(20);
+    EXPECT_EQ((QList<int>{12, 10, 8}), levels()) << "the new level once, the old one not again";
+    EXPECT_EQ(ResistanceControl::Plan, control.owner());
+}
+
+TEST_F(MobeatzPlanStateTest, GoesDownWithTheHighestLevelOfThePerson) {
+    load({{1, {section(60, PlanSection::Resistance, 12)}}});
+    begin();
+    control.allow(ResistanceControl::Plan);
+    run(20);
+    control.setMaximumLevel(9);
+    run(5);
+    EXPECT_EQ((QList<int>{12, 9}), levels());
+    EXPECT_EQ("Stufe 9", plan.target().toStdString());
+}
+
 TEST_F(MobeatzPlanStateTest, EndsWithTheTrainingAndKeepsItsNameForTheSavedOne) {
     load({{1, {section(60, PlanSection::Resistance, 12)}}}, "grundlage");
     begin();

@@ -180,6 +180,39 @@ TEST_F(MobeatzResistanceBarViewTest, WattHaltenIsChosenStartedAndStoppedByTouch)
     }
 }
 
+// To look at, see tools/mobeatz/test.sh shots
+TEST_F(MobeatzResistanceBarViewTest, EveryViewIsPicturedWithTheBar) {
+    if (!qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+        GTEST_SKIP();
+    train();
+    dynamic_cast<fakeelliptical *>(manager->device())->advance(600);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/powerHold"), true);
+    settings.qsettings.sync();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app->resistanceBar()->modes().size() == 3 && app->live()->seconds() >= 600; }, 5000));
+    app->live()->powerControl()->setMaximumLevel(25);
+    app->live()->pulseControl()->setMaximumLevel(25);
+    const QVector<std::pair<QString, ResistanceMode *>> modes{
+        {QStringLiteral("hand"), nullptr}, {QStringLiteral("watt"), app->live()->powerControl()}, {QStringLiteral("puls"), app->live()->pulseControl()}};
+    for (const auto &[name, regulation] : modes) {
+        app->resistanceBar()->choose(regulation ? regulation->id() : QStringLiteral("hand"));
+        if (regulation) {
+            ASSERT_TRUE(QTest::qWaitFor([&, mode = regulation] { return mode->refusal().isEmpty(); }, 5000)) << qPrintable(regulation->refusal());
+            ASSERT_TRUE(regulation->start());
+        }
+        for (const char *view : {"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling"}) {
+            settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
+            settings.qsettings.sync();
+            for (const QSize &size : {landscape, portrait}) {
+                Shell shell(*app, size);
+                QTest::qWait(300);
+                EXPECT_TRUE(shell.window.grabWindow().save(QStringLiteral("%1/%2-%3-%4.png").arg(
+                    qEnvironmentVariable("MOBEATZ_SHOTS"), name, QLatin1String(view), size == landscape ? QStringLiteral("quer") : QStringLiteral("hochkant"))));
+            }
+        }
+    }
+}
+
 TEST_F(MobeatzResistanceBarViewTest, IsPictured) {
     train();
     const QUrl shell(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml"));

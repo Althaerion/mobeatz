@@ -128,6 +128,18 @@ _Avoid_: Herzfrequenzsteuerung, PID
 Die App verändert den Widerstand des **Trainers**, damit die Leistung in einem Fenster um den Zielwert bleibt.
 _Avoid_: ERG-Modus, Watt-Modus
 
+**Widerstandsleiste**:
+Der Streifen neben oder unter jeder **Ansicht**, in dem eine Person die Stufe stellt und die **Betriebsart** wählt.
+_Avoid_: Toolbar, Pulsleiste
+
+**Betriebsart**:
+Wer den Widerstand stellt: die Hand, die **Leistungsregelung** oder die **Pulsregelung**. Nur eine zur selben Zeit.
+_Avoid_: Modus
+
+**Höchststufe**:
+Die Stufe, über die die App den **Trainer** nie stellt, egal in welcher **Betriebsart** und auch nicht für eine **Vorgabe**.
+_Avoid_: Limit, Maximum
+
 **Funktion**:
 Ein im Wizard wählbarer Teil der App, etwa eine Geräteart oder ein Dienst. Abgewählt ist sie unsichtbar und abgeschaltet.
 _Avoid_: Modul, Feature

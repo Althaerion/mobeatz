@@ -23,6 +23,7 @@ class MobeatzGapNoticeTest : public testing::Test {
     QScopedPointer<MobeatzApp> app;
     ypooelliptical *trainer = nullptr;
     QTimer sender, later;
+    QMetaObject::Connection stayLong;
     int pulse = 120;
 
     void train() {
@@ -56,13 +57,20 @@ class MobeatzGapNoticeTest : public testing::Test {
     /** The connection is broken for so long, without waiting for it. */
     void loseLong() {
         Access::breakConnection(*trainer);
-        QObject::connect(&later, &QTimer::timeout, [this] {
+        const auto update = [this] {
             app->devices()->update(manager->device(), QDateTime::currentMSecsSinceEpoch() + 40000);
-        });
+        };
+        QObject::connect(&later, &QTimer::timeout, update);
         later.start(20);
+        // The app updates with the real time once a second. The gap would be short again until the next timeout
+        stayLong = QObject::connect(app->devices(), &DeviceSelection::changed, [this, update] {
+            if (!app->devices()->lostLong())
+                update();
+        });
     }
     void findAgain() {
         later.stop();
+        QObject::disconnect(stayLong);
         Access::restoreConnection(*trainer);
         ASSERT_TRUE(QTest::qWaitFor([this] { return app->live()->running(); }, 3000));
         QTest::qWait(500);
@@ -84,9 +92,37 @@ class MobeatzGapNoticeTest : public testing::Test {
     }
 };
 
-TEST_F(MobeatzGapNoticeTest, OffersAnotherTrainerInALongGap) {
+// The bar beside the view tells it, and the view stays free
+TEST_F(MobeatzGapNoticeTest, TheBarOffersAnotherTrainerInALongGap) {
     ASSERT_NO_FATAL_FAILURE(train());
     Shell shell(*app, landscape), upright(*app, portrait);
+    EXPECT_EQ("max. 25", shell.text("resistanceButton"));
+    loseLong();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shell.text("resistanceButton") == "Geräte" && upright.text("resistanceButton") == "Geräte"; }, 3000));
+    trainer->setPaused(true); // the longest sentence
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shell.text("resistanceStatus").contains("angehalten"); }, 2000));
+    QTest::qWait(300);
+    for (Shell *one : {&shell, &upright}) {
+        EXPECT_FALSE(shown(*one, "gapNotice"));
+        EXPECT_FALSE((*one)["resistanceStatus"]->property("truncated").toBool());
+        EXPECT_FALSE((*one)["resistanceLevelMore"]->isEnabled());
+        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+            one->window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS")).filePath(one == &shell ? "luecke-leiste-quer.png" : "luecke-leiste-hochkant.png"));
+    }
+    trainer->setPaused(false);
+    upright.item->setProperty("classic", true); // two pages would both tell whether the list is open
+    shell.click("resistanceButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "devicesPage"); }, 2000));
+    ASSERT_NO_FATAL_FAILURE(findAgain());
+    EXPECT_FALSE(shown(shell, "devicesPage"));
+    EXPECT_EQ("max. 25", shell.text("resistanceButton"));
+}
+
+TEST_F(MobeatzGapNoticeTest, OffersAnotherTrainerInALongGapWithoutTheBar) {
+    ASSERT_NO_FATAL_FAILURE(train());
+    Shell shell(*app, landscape), upright(*app, portrait);
+    for (Shell *one : {&shell, &upright})
+        (*one)["resistanceBar"]->setProperty("control", QVariant::fromValue<QObject *>(nullptr)); // as with a trainer that cannot be controlled
     EXPECT_FALSE(shown(shell, "gapNotice"));
     loseLong();
     ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "gapNotice") && shown(upright, "gapNotice"); }, 3000));
