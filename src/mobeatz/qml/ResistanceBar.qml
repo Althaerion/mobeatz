@@ -1,0 +1,160 @@
+import QtQuick 2.15
+import "."
+
+// The Widerstandsleiste beside every view: who sets the resistance, the level with minus and plus, the target of a
+// regulation, what happens in one sentence, and one button. The shell gives the views less room for it, so it covers
+// nothing
+Rectangle {
+    id: bar
+    objectName: "resistanceBar"
+    property QtObject control: null // ResistanceBar of the app
+    property bool wide: true // left of the view, else below it
+    property real insetLeft: 0
+    property real insetTop: 0
+    property real insetRight: 0
+    property real insetBottom: 0
+    signal settingsRequested()
+
+    readonly property bool regulation: control !== null && control.unit !== ""
+
+    width: wide ? 164 + insetLeft : parent.width
+    height: wide ? parent.height : 112 + insetBottom
+    color: Style.ground
+
+    component Stepper: Item {
+        id: stepper
+        property string value
+        property string unit
+        property string label // for the screen reader
+        property bool canLess: true
+        property bool canMore: true
+        property bool repeats: false // while it is held
+        signal stepped(int direction)
+        width: 140
+        height: 48
+        FrameButton {
+            objectName: stepper.objectName + "Less"
+            text: "−"
+            Accessible.name: stepper.label + " verringern, jetzt " + stepper.value
+            enabled: stepper.canLess
+            opacity: enabled ? 1 : 0.4
+            fill: Style.card; ink: Style.text
+            autoRepeat: stepper.repeats
+            onClicked: stepper.stepped(-1)
+        }
+        Column {
+            anchors { left: parent.left; right: parent.right; margins: 48; verticalCenter: parent.verticalCenter }
+            Text {
+                objectName: stepper.objectName + "Value"
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: stepper.value
+                color: Style.text
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 14
+                height: 26
+                verticalAlignment: Text.AlignVCenter
+                font { family: Style.numberFont; pixelSize: 22 }
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: stepper.unit
+                color: Style.dimText
+                font { family: Style.textFont; pixelSize: 13 }
+            }
+        }
+        FrameButton {
+            objectName: stepper.objectName + "More"
+            anchors.right: parent.right
+            text: "+"
+            Accessible.name: stepper.label + " erhöhen, jetzt " + stepper.value
+            enabled: stepper.canMore
+            opacity: enabled ? 1 : 0.4
+            fill: Style.card; ink: Style.text
+            autoRepeat: stepper.repeats
+            onClicked: stepper.stepped(1)
+        }
+    }
+
+    MouseArea { // also while a regulation is active
+        anchors.fill: parent
+        onClicked: bar.settingsRequested()
+    }
+
+    Row {
+        id: modes
+        x: bar.insetLeft + 12
+        y: bar.wide ? Math.max(12, bar.insetTop) : 6
+        width: bar.wide ? 140 : Math.min(168, 56 * repeater.count)
+        height: 48
+        Repeater {
+            id: repeater
+            model: bar.control ? bar.control.modes : []
+            Choice {
+                objectName: "resistanceMode_" + modelData.id
+                width: modes.width / repeater.count
+                text: bar.wide && repeater.count === 1 && bar.control.mode === "plan" ? "Vorgabe" : modelData.name
+                Accessible.name: "Widerstand: " + modelData.name
+                selected: bar.control.mode === modelData.id || (bar.control.mode === "plan" && repeater.count === 1)
+                onClicked: bar.control.choose(modelData.id)
+            }
+        }
+    }
+    Stepper {
+        id: level
+        objectName: "resistanceLevel"
+        x: bar.wide ? modes.x : modes.x + modes.width + Math.max(4, (button.x - modes.x - modes.width - width) / 2)
+        y: bar.wide ? modes.y + modes.height + 10 : 6
+        value: bar.control && bar.control.level > 0 ? bar.control.level : "–"
+        unit: "Stufe"
+        label: "Stufe"
+        canLess: bar.control !== null && bar.control.canLower
+        canMore: bar.control !== null && bar.control.canRaise
+        onStepped: bar.control.step(direction)
+    }
+    Stepper {
+        id: target
+        objectName: "resistanceTarget"
+        visible: bar.regulation
+        x: bar.wide ? modes.x : bar.width - bar.insetRight - 12 - width
+        y: bar.wide ? level.y + level.height + 10 : 58
+        value: bar.control ? bar.control.target : ""
+        unit: bar.control ? bar.control.unit : ""
+        label: "Ziel"
+        repeats: true
+        onStepped: bar.control.changeTarget(direction)
+    }
+    Text {
+        id: status
+        objectName: "resistanceStatus"
+        x: modes.x
+        y: !bar.wide ? 58 : (target.visible ? target.y + target.height : level.y + level.height) + 10
+        width: bar.wide ? 140 : (target.visible ? target.x - 12 : bar.width - bar.insetRight - 12) - x
+        height: bar.wide ? button.y - 8 - y : 48
+        verticalAlignment: bar.wide ? Text.AlignTop : Text.AlignVCenter
+        text: bar.control ? bar.control.status : ""
+        color: bar.control && bar.control.warning ? Style.accent : Style.text
+        wrapMode: Text.WordWrap
+        elide: Text.ElideRight
+        fontSizeMode: Text.Fit
+        minimumPixelSize: 12
+        font { family: Style.textFont; pixelSize: 16 }
+    }
+    FrameButton {
+        id: button
+        objectName: "resistanceButton"
+        x: bar.wide ? modes.x : bar.width - bar.insetRight - width - 12
+        y: bar.wide ? bar.height - Math.max(12, bar.insetBottom) - height : 6
+        width: bar.wide ? 140 : 88
+        height: 48
+        text: bar.control ? bar.control.action : ""
+        Accessible.name: bar.regulation || text === "Weiter" ? text : "Höchststufe einstellen, jetzt " + text
+        enabled: bar.control !== null && bar.control.canAct
+        opacity: enabled ? 1 : 0.4
+        readonly property bool strong: text === "Weiter" || text === "Stopp"
+        fill: strong ? Style.accent : Style.card
+        ink: strong ? Style.ink : Style.text
+        onClicked: if (!bar.control.act()) bar.settingsRequested()
+    }
+}

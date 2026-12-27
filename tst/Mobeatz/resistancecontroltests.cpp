@@ -258,4 +258,125 @@ TEST_F(MobeatzResistanceControlTest, LetsProgramsOfQzThroughOnlyWithPermission) 
     EXPECT_EQ(15, control.level());
 }
 
+// Minus and plus of the app
+TEST_F(MobeatzResistanceControlTest, TheHandNeedsNoPermissionAndTakesItFromAnother) {
+    EXPECT_TRUE(control.setByHand(7));
+    EXPECT_EQ(Control::Hand, control.owner());
+    EXPECT_EQ(QList<int>{7}, trainer.asked);
+
+    control.allow(Control::HeartRate);
+    control.request(Control::HeartRate, 9);
+    EXPECT_TRUE(control.setByHand(5));
+    EXPECT_EQ(Control::Hand, control.owner());
+    EXPECT_EQ(Control::HeartRate, control.interrupted());
+    EXPECT_FALSE(control.request(Control::HeartRate, 9));
+    control.resume(Control::HeartRate);
+    EXPECT_EQ(Control::Hand, control.owner()) << "a regulation comes back only with allow()";
+    EXPECT_EQ((QList<int>{7, 9, 5}), trainer.asked);
+}
+
+TEST_F(MobeatzResistanceControlTest, TheHandHasTheLastWordAlsoAfterAnIntervention) {
+    control.allow(Control::Plan);
+    control.request(Control::Plan, 14);
+    report(14, 15);
+    report(12, 3);
+    ASSERT_EQ(Control::Intervened, control.state());
+    EXPECT_TRUE(control.setByHand(13));
+    report(13, 12);
+    EXPECT_EQ(Control::Following, control.state());
+    report(10, 3); // at the trainer again
+    EXPECT_TRUE(control.setByHand(11));
+    EXPECT_EQ((QList<int>{14, 13, 11}), trainer.asked);
+}
+
+// As after an intervention at the trainer
+TEST_F(MobeatzResistanceControlTest, APlanGoesOnWithItsNextSectionAfterTheHand) {
+    control.allow(Control::Plan);
+    control.request(Control::Plan, 14);
+    control.setByHand(10);
+    EXPECT_TRUE(control.returns());
+    control.programSection();
+    EXPECT_EQ(Control::Plan, control.owner());
+    EXPECT_FALSE(control.returns());
+    EXPECT_TRUE(control.request(Control::Plan, 16));
+}
+
+TEST_F(MobeatzResistanceControlTest, AfterALostConnectionThePlanDoesNotComeBackByItself) {
+    control.allow(Control::Plan);
+    control.request(Control::Plan, 14);
+    control.setByHand(10);
+    trainer.online = false;
+    report(10, 1);
+    EXPECT_EQ(Control::Plan, control.interrupted());
+    EXPECT_FALSE(control.setByHand(9));
+    trainer.online = true;
+    report(10, 1);
+    EXPECT_TRUE(control.setByHand(9));
+    EXPECT_FALSE(control.returns());
+    control.programSection();
+    EXPECT_EQ(Control::Hand, control.owner());
+}
+
+TEST_F(MobeatzResistanceControlTest, OnlyTheOneWhoHasOrHadThePermissionGivesItUp) {
+    control.allow(Control::Plan);
+    control.setByHand(10);
+    control.release(Control::Plan);
+    EXPECT_EQ(Control::Hand, control.owner());
+    EXPECT_EQ(Control::Nobody, control.interrupted());
+    EXPECT_EQ(10, control.level());
+    control.release(Control::Plan);
+    EXPECT_EQ(Control::Hand, control.owner());
+    control.release(Control::Hand);
+    EXPECT_EQ(Control::Nobody, control.owner());
+}
+
+TEST_F(MobeatzResistanceControlTest, NobodyGoesAboveTheHighestLevelOfThePerson) {
+    EXPECT_EQ(30, control.highest());
+    control.setMaximumLevel(12);
+    EXPECT_EQ(12, control.highest());
+    control.setByHand(20);
+    for (Control::Owner owner : {Control::Plan, Control::HeartRate}) {
+        control.allow(owner);
+        control.request(owner, 13);
+    }
+    control.allow(Control::Plan);
+    control.programResistance(25);
+    EXPECT_EQ((QList<int>{12, 12, 12, 12}), trainer.asked);
+    control.programPower(200); // 20 in the driver, which sends the last level it was asked for
+    EXPECT_EQ(12, trainer.asked.constLast());
+    EXPECT_EQ(12, control.level());
+    EXPECT_EQ(12, Control().maximumLevel()) << "stored";
+    control.setMaximumLevel(99);
+    EXPECT_EQ(30, control.highest());
+    control.setMaximumLevel(0);
+    EXPECT_EQ(1, control.highest());
+}
+
+// For the next step of the hand: several taps come before the trainer has reported anything
+TEST_F(MobeatzResistanceControlTest, ExpectsTheLevelThatIsOnItsWay) {
+    EXPECT_EQ(6, control.expected());
+    control.setByHand(control.expected() + 1);
+    control.setByHand(control.expected() + 1);
+    EXPECT_EQ(8, control.expected());
+    report(6, 13);
+    ASSERT_EQ(Control::NoAnswer, control.state());
+    EXPECT_EQ(6, control.expected()) << "the trainer did not take it";
+}
+
+// A driver sends no level that the trainer still reports. Plus and at once minus: the trainer would stay on the higher one
+TEST_F(MobeatzResistanceControlTest, TakesALevelBackBeforeTheTrainerHasReportedIt) {
+    control.setByHand(7);
+    report(6, 1);
+    control.setByHand(6);
+    trainer.asked.clear();
+    report(6, 1);
+    EXPECT_TRUE(trainer.asked.isEmpty());
+    report(7, 2);
+    EXPECT_EQ(QList<int>{6}, trainer.asked) << "once";
+    report(6, 15);
+    EXPECT_EQ(QList<int>{6}, trainer.asked);
+    EXPECT_EQ(Control::Following, control.state());
+    EXPECT_EQ(0, interventions.count());
+}
+
 } // namespace

@@ -35,6 +35,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_replay, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_standardTests, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_recovery, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_resistanceBar, QQmlEngine::CppOwnership);
 
     m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
         homeform *home = homeform::singleton();
@@ -63,6 +64,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_gap.update(device);
         m_live.update(device, m_manager->heartRateDevice());
         m_live.pulseControl()->update(m_live, device, now);
+        m_resistanceBar.update(device);
         const Qt::ApplicationState state = qGuiApp->applicationState(); // inactive is still visible
         m_live.musicBeat()->update(m_live, device, state == Qt::ApplicationActive || state == Qt::ApplicationInactive);
         m_announcements.update();
@@ -249,9 +251,8 @@ void MobeatzApp::followProgram() {
     homeform *home = homeform::singleton();
     trainprogram *program = home ? home->trainingProgram() : nullptr;
     const bool loaded = program && !program->rows.isEmpty();
-    if ((!loaded || program != m_program) &&
-        (resistance()->owner() == ResistanceControl::Plan || resistance()->interrupted() == ResistanceControl::Plan))
-        resistance()->allow(ResistanceControl::Nobody);
+    if (!loaded || program != m_program)
+        resistance()->release(ResistanceControl::Plan);
     m_program = program;
     if (loaded != m_programLoaded) {
         m_programLoaded = loaded;
