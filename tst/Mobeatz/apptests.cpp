@@ -748,7 +748,7 @@ TEST(MobeatzAppTest, AnotherDriverInTheTrainingMakesNoSecondTraining) {
     int missing = 0;
     for (const double watt : training.power)
         missing += std::isnan(watt);
-    EXPECT_NEAR(4 + 2.5, missing, 2);
+    EXPECT_NEAR(4 + 2.5 + 1.5, missing, 2); // also until the first packet
 
     std::cout.flush();
     std::_Exit(HasFailure() ? 1 : 0);

@@ -44,6 +44,7 @@ class MobeatzGapNoticeTest : public testing::Test {
             if (manager->device() != trainer || !trainer->connected())
                 return;
             MatrixPackets::Second second;
+            second.level = 11; // this model sends whole ones
             second.heart = 120;
             Access::feed(*trainer, MatrixPackets::crossTrainerData(second));
         });
@@ -93,6 +94,7 @@ TEST_F(MobeatzGapNoticeTest, OffersAnotherTrainerInALongGap) {
     picture(upright, "luecke-hochkant");
     trainer->setPaused(true); // after five minutes
     ASSERT_TRUE(QTest::qWaitFor([&] { return shell.text("gapText").contains("angehalten"); }, 2000));
+    QTest::qWait(300);
     picture(shell, "luecke-pause-quer");
     picture(upright, "luecke-pause-hochkant");
     trainer->setPaused(false);

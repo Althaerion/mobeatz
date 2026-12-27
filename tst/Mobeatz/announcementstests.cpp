@@ -250,8 +250,8 @@ TEST_F(MobeatzAnnouncementsTest, TheEndOfTheTrainingInThePlanIsNoEndOfThePlan) {
     EXPECT_EQ("zone-2+dauer-60s+letzter-1", speaker->said.value(speaker->said.size() - 1));
 }
 
-// The driver counts on while the connection is lost, and so does the program of QZ
-TEST_F(MobeatzAnnouncementsTest, AfterAGapNothingIsSaidThatIsNoLongerTrue) {
+// The plan goes on while the connection is lost, and when the app sleeps it catches up afterwards
+TEST_F(MobeatzAnnouncementsTest, InAGapThePlanIsHeardAndAfterASleepNothingThatIsNoLongerTrue) {
     StaticTrainer lost(150, 120, 60, 7);
     int seconds = 0;
     const auto pass = [&](int count, bool online) {
@@ -267,10 +267,14 @@ TEST_F(MobeatzAnnouncementsTest, AfterAGapNothingIsSaidThatIsNoLongerTrue) {
             announcements.update();
         }
     };
+    const auto sleep = [&](int count) {
+        seconds += count;
+        program->increaseElapsedTime(count);
+    };
     load({{1, {section(60, Zone, 1), section(120, Zone, 2), section(60, Zone, 3)}}});
     begin();
     pass(45, true);
-    pass(45, false);
+    sleep(45);
     pass(5, true);
     EXPECT_EQ(lines({"zone-1+dauer-60s", "zone-2"}), lines(speaker->said)) << "not two minutes any more";
     speaker->said.clear();
@@ -282,7 +286,7 @@ TEST_F(MobeatzAnnouncementsTest, AfterAGapNothingIsSaidThatIsNoLongerTrue) {
     pass(80, false);
     EXPECT_TRUE(plan.finished());
     pass(10, true);
-    EXPECT_EQ("", lines(speaker->said)) << "the end was long ago";
+    EXPECT_EQ(lines({"geschafft-1"}), lines(speaker->said));
 }
 
 TEST_F(MobeatzAnnouncementsTest, EachPlanBeginsAnew) {
