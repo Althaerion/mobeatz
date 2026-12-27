@@ -419,6 +419,23 @@ TEST_F(MobeatzAnnouncementsPageTest, SettingsLeadToTheSwitchAndTheSample) {
     EXPECT_TRUE(AppFunctions::isOn("history"));
 }
 
+// In the first test on the trainer nobody heard anything and nobody knew why
+TEST_F(MobeatzAnnouncementsPageTest, SaysClearlyThatWithoutPlanAndTargetTimeNothingIsSaid) {
+    open();
+    for (const QSize &size : {QSize(952, 427), QSize(427, 952)}) {
+        Shell shell(*app, size);
+        shell.click("menuButton");
+        shell.click("menu_settings");
+        shell.click("announcementsButton");
+        QTest::qWait(50);
+        QQuickItem *note = shell["silentNote"];
+        ASSERT_TRUE(note && note->isVisible());
+        for (const char *word : {"Vorgabe", "Zielzeit", "stumm"})
+            EXPECT_TRUE(shell.text("silentNote").contains(QLatin1String(word))) << word;
+        EXPECT_LE(note->mapToScene(QPointF(0, note->height())).y(), size.height()) << "seen without scrolling " << size.width();
+    }
+}
+
 TEST_F(MobeatzAnnouncementsTest, AQuieterVoiceMakesTheMusicQuieterToo) {
     EXPECT_EQ(70, Announcements::volume()) << "quieter than the recordings are";
     double before = 0;

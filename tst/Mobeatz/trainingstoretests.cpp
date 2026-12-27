@@ -1,4 +1,5 @@
 #include "Tools/testsettings.h"
+#include "bodydata.h"
 #include "fitdatabaseprocessor.h"
 #include "livestate.h"
 #include "rawrecorder.h"
@@ -377,6 +378,24 @@ TEST_F(MobeatzTrainingStoreTest, NotesThePauses) {
     EXPECT_TRUE(store.info(storeTraining(store, evening.addDays(1))).pauses.isEmpty());
 }
 
+TEST_F(MobeatzTrainingStoreTest, KeepsTheFtpEachTrainingWasDoneWith) {
+    TrainingStore store(folder.path());
+    LiveState live;
+    trainWith(store, live);
+    const QString without = storeTraining(store, evening);
+    ASSERT_EQ(QString(), BodyData().saveFtp("210"));
+    live.clear();
+    trainWith(store, live);
+    const QString first = storeTraining(store, evening.addDays(1));
+    ASSERT_EQ(QString(), BodyData().saveFtp("230"));
+    live.clear();
+    trainWith(store, live);
+    const QString second = storeTraining(store, evening.addDays(2));
+    EXPECT_EQ(0, store.info(without).ftp); // not the 200 W of QZ
+    EXPECT_EQ(210, store.info(first).ftp);
+    EXPECT_EQ(230, store.info(second).ftp);
+}
+
 TEST_F(MobeatzTrainingStoreTest, KeepsPausesPlanAndVorlageInACrash) {
     QString templateId;
     {
@@ -385,6 +404,7 @@ TEST_F(MobeatzTrainingStoreTest, KeepsPausesPlanAndVorlageInACrash) {
         StaticTrainer trainer(100, 120, 60, 6);
         LiveState live;
         ASSERT_TRUE(live.templateTraining()->load(store.load(templateId)));
+        ASSERT_EQ(QString(), BodyData().saveFtp("210"));
         qint64 now = QDateTime::currentMSecsSinceEpoch() - 60000;
         const auto track = [&](int second) {
             trainer.setSeconds(second);
@@ -409,6 +429,7 @@ TEST_F(MobeatzTrainingStoreTest, KeepsPausesPlanAndVorlageInACrash) {
     const TrainingInfo info = store.info(recovered.at(0).at(0).toString());
     EXPECT_EQ("intervall-30", info.plan.toStdString());
     EXPECT_EQ(templateId, info.templateId);
+    EXPECT_EQ(210, info.ftp);
     ASSERT_EQ(1, info.pauses.size());
     EXPECT_EQ(9, info.pauses.at(0).second);
     EXPECT_EQ(20, info.pauses.at(0).duration);
@@ -627,6 +648,7 @@ TEST_F(MobeatzTrainingStoreTest, TakesOverWhatBuild41HasStored) {
     ASSERT_EQ(1, store.all().size());
     const TrainingInfo info = store.info(id);
     EXPECT_TRUE(std::isnan(info.heartRecovery)); // not 0, nobody has measured it
+    EXPECT_EQ(0, info.ftp);
     EXPECT_EQ(before.name, info.name);
     EXPECT_EQ(before.kind, info.kind);
     EXPECT_EQ(before.tags, info.tags);

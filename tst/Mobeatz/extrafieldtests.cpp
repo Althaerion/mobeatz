@@ -17,7 +17,8 @@ const QVector<View> views{
     {"core", {"fieldTime", "field0", "field1", "field2", "field3"}, {"pulse", "zoneName"}},
     {"mountains", {"fieldTime", "field0", "field1", "field2", "field3", "field4"}, {"mark", "caption"}},
     {"ladder", {"fieldTime", "field0", "field1", "field2", "field3"}, {"mark"}},
-    {"map", {"fieldTime", "field0", "field1", "field2", "field3", "field4"}, {"plot"}}};
+    {"map", {"fieldTime", "field0", "field1", "field2", "field3", "field4"}, {"plot"}},
+    {"cycling", {"fieldTime", "field0", "field1", "field2"}, {"ftpMissing", "pulse"}}};
 const QVector<const char *> extras{"extraField1", "extraField2"};
 
 // The two more display fields that every view can have

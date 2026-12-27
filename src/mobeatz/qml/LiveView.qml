@@ -12,6 +12,7 @@ Item {
     readonly property bool reducedMotion: frame ? frame.reducedMotion : false
     readonly property bool landscape: frame ? frame.landscape : width > height // of the screen, also with the extra fields below
     property color topColor: Style.ground // behind the status bar
+    readonly property bool pulseEffect: frame === null || frame.fieldEditor.effect(viewId) // PulseGlow of the view reads it
 
     // Keep texts inside these margins (screen edges, camera, system bars), backgrounds fill the whole view
     readonly property real marginLeft: Math.max(landscape ? 40 : 20, frame ? frame.insetLeft + 12 : 0)

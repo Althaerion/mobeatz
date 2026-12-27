@@ -70,6 +70,11 @@ TEST_F(MobeatzBodyPageTest, TheWeightIsEnteredBesideAgeAndRestingHeartRate) {
 
     shell.type("weightField", "82,5");
     shell.type("heightField", "183");
+    EXPECT_EQ("fehlt, in Watt, für die Farben am Rad", shell["ftpField"]->property("hint").toString());
+    shell.type("ftpField", "20");
+    shell.click("doneButton");
+    EXPECT_EQ("Bitte gib deinen FTP zwischen 50 und 600 Watt ein.", shell.text("bodyError"));
+    shell.type("ftpField", "215");
     tap(shell, "sexFemale");
     tap(shell, "interval14");
     if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
@@ -78,6 +83,7 @@ TEST_F(MobeatzBodyPageTest, TheWeightIsEnteredBesideAgeAndRestingHeartRate) {
     EXPECT_TRUE(gone(shell, "heartZonesPage"));
     EXPECT_DOUBLE_EQ(82.5, QSettings().value(QZSettings::weight).toDouble());
     EXPECT_EQ(183, QSettings().value(QZSettings::height).toInt());
+    EXPECT_EQ(215, QSettings().value(QZSettings::ftp).toInt());
     EXPECT_EQ("Female", QSettings().value(QZSettings::sex).toString());
     EXPECT_EQ(14, app->body()->reminderDays());
 

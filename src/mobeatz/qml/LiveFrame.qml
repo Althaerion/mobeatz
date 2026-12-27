@@ -17,18 +17,27 @@ Item {
     property bool templates: false // earlier trainings can be chosen to run along
     property int simulatedLevel: -1 // at the knob of the simulated bike, -1 without one
     signal simulatedLevelTurned(int change)
+    property bool cyclingFirst: false // begins with the view Cycling instead of the last one
     signal pauseClicked()
     signal templateClicked()
     signal comparisonClicked()
     signal devicesClicked()
+    signal pageRequested(string source) // a page of the menu, over the training
     signal musicBeatClicked()
     signal timeClicked() // a field with the time of the training
+    signal ftpClicked() // it is missing
+    signal viewChosen(string id)
 
     // The back button of Android closes a page over the view, see MobeatzShell.goBack()
     readonly property bool canGoBack: evaluationPage.active || moreOpen
     function goBack() {
         evaluationPage.active = false
         moreOpen = false
+    }
+    // The view of a bike comes by itself, unless the user has hidden it
+    function showCycling() {
+        var place = views.map(function (view) { return view.id }).indexOf("cycling")
+        if (place >= 0) pages.currentIndex = place
     }
     property bool moreOpen: false // the menu "Mehr"
     readonly property bool gains: evaluation !== null && evaluation.gains.length > 0 // old factors of QZ change the values
@@ -70,10 +79,17 @@ Item {
         interactive: count > 1 && !fieldEditor.active && !finger.fromEdge
         model: frame.views.length
         property bool ready: false
-        onCurrentIndexChanged: if (ready) stored.last_view = frame.views[currentIndex].id
+        onCurrentIndexChanged: {
+            if (!ready) return
+            var id = frame.views[currentIndex].id
+            if (id !== "cycling" || !frame.live || !frame.live.cycling.bike) // else the next elliptical would begin with it
+                stored.last_view = id
+            frame.viewChosen(id)
+        }
         Component.onCompleted: {
+            var first = frame.cyclingFirst && ViewOrder.isShown("cycling") ? "cycling" : stored.last_view
             for (var i = 0; i < frame.views.length; i++) {
-                if (frame.views[i].id === stored.last_view) {
+                if (frame.views[i].id === first) {
                     currentIndex = i
                     positionViewAtIndex(i, ListView.Beginning)
                 }
@@ -221,6 +237,8 @@ Item {
             onComparisonRequested: { frame.comparisonClicked(); frame.moreOpen = false }
             onEvaluationRequested: { evaluationPage.active = true; frame.moreOpen = false }
             onDevicesRequested: { frame.devicesClicked(); frame.moreOpen = false }
+            onPageRequested: { frame.pageRequested(source); frame.moreOpen = false }
+            onFieldsRequested: { frame.moreOpen = false; fieldEditor.show(pages.currentItem.view, null) }
             onMusicBeatRequested: { frame.musicBeatClicked(); frame.moreOpen = false }
         }
     }

@@ -1,11 +1,12 @@
 #include "appfunctions.h"
+#include "bodydata.h"
 #include "evaluationstate.h"
 #include "plantraining.h"
 #include "viewchecks.h"
 
 namespace {
 
-const QVector<const char *> allViews{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map"};
+const QVector<const char *> allViews{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling"};
 
 /** What the frame shows over every view during a training, and what lies under "Mehr". */
 class MobeatzMoreMenuTest : public PlanTraining {
@@ -15,6 +16,7 @@ class MobeatzMoreMenuTest : public PlanTraining {
     LiveState state;
 
     MobeatzMoreMenuTest() {
+        BodyData().saveFtp(QStringLiteral("200")); // else Cycling has a button for it
         steady.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(QStringLiteral("11:22:33:44:55:66")), QStringLiteral("MX-AS 1234"), 0);
         steady.setSeconds(100);
         state.update(&steady);
@@ -119,6 +121,28 @@ TEST_F(MobeatzMoreMenuTest, NoHintForAPulseNobodyWants) {
     EXPECT_FALSE(shown(page, "badge"));
 }
 
+// The long press is not the only way to the fields and the effect
+TEST_F(MobeatzMoreMenuTest, MoreLeadsToTheFieldsOfTheViewAndAllItsButtonsFit) {
+    for (const QSize &size : {landscape, portrait, QSize(736, 427), QSize(427, 815)}) {
+        QVariantMap properties = with(state);
+        properties[QStringLiteral("insetTop")] = 52;
+        properties[QStringLiteral("insetBottom")] = 24;
+        Page page("LiveFrame.qml", properties, size);
+        openMore(page);
+        page.click("fieldsButton");
+        QTest::qWait(50);
+        EXPECT_FALSE(shown(page, "moreMenu"));
+        EXPECT_EQ(QStringLiteral("Anzeigefelder"), page.text("panelTitle")); // none chosen yet
+        for (const char *button : {"pickButton", "resetButton", "extraButton", "effectButton", "doneButton"}) {
+            ASSERT_TRUE(shown(page, button)) << button;
+            EXPECT_TRUE(QRectF(QPointF(0, 0), size).contains(boxOf(page[button]))) << button << " " << size.width() << "x" << size.height();
+            EXPECT_GE(page[button]->height(), 48) << button;
+        }
+        QTest::keyClick(&page.window, Qt::Key_Back);
+        EXPECT_FALSE(shown(page, "effectButton")) << size.width();
+    }
+}
+
 TEST_F(MobeatzMoreMenuTest, MoreLeadsToEverythingElse) {
     for (const QSize &size : {landscape, portrait}) {
         Page page("LiveFrame.qml", with(state), size);
@@ -133,6 +157,15 @@ TEST_F(MobeatzMoreMenuTest, MoreLeadsToEverythingElse) {
             page.click(button);
             EXPECT_EQ(1, clicked.count()) << button;
             EXPECT_FALSE(shown(page, "moreMenu")) << button; // the training is there again
+        }
+        for (const auto &[button, source] : QVector<std::pair<const char *, const char *>>{
+                 {"viewsButton", "ViewsPage.qml"}, {"announcementsButton", "AnnouncementsPage.qml"}}) {
+            QSignalSpy requested(page.item.data(), SIGNAL(pageRequested(QString)));
+            openMore(page);
+            page.click(button);
+            ASSERT_EQ(1, requested.count()) << button;
+            EXPECT_EQ(QLatin1String(source), requested.first().first().toString());
+            EXPECT_FALSE(shown(page, "moreMenu")) << button;
         }
         openMore(page);
         page.click("evaluationButton");
@@ -168,17 +201,24 @@ TEST_F(MobeatzMoreMenuTest, ClosesWithTheBackButtonAndATapBeside) {
     }
 }
 
-// Below the status bar, beside the camera, and on the narrow page beside the bar of the resistance
+// Below the status bar, beside the camera, and on the narrow page beside the bar of the resistance. With everything
+// the list can hold
 TEST_F(MobeatzMoreMenuTest, StaysOnTheScreen) {
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/musicBeat"), true);
+    settings.qsettings.sync();
+    LiveState everything; // knows the functions that are on now
+    everything.update(&steady);
     for (const QSize &size : {landscape, portrait, QSize(736, 427), QSize(427, 815)}) {
-        QVariantMap properties = with(state);
+        QVariantMap properties = with(everything);
         properties[QStringLiteral("insetTop")] = 52;
         properties[QStringLiteral("insetRight")] = size.width() > size.height() ? 52 : 0;
         properties[QStringLiteral("insetBottom")] = 24;
+        properties[QStringLiteral("simulatedLevel")] = 7;
         Page page("LiveFrame.qml", properties, size);
         openMore(page);
         const QRectF free = QRectF(QPointF(0, 0), size).adjusted(0, 52, -properties[QStringLiteral("insetRight")].toInt(), -24);
-        for (const char *entry : {"timeWindow60", "timeWindow0", "templateButton", "comparisonButton", "evaluationButton", "devicesButton"}) {
+        for (const char *entry : {"timeWindow60", "timeWindow0", "templateButton", "comparisonButton", "evaluationButton", "devicesButton",
+                                  "fieldsButton", "viewsButton", "announcementsButton", "musicBeatButton", "simulatedLevel"}) {
             EXPECT_TRUE(shown(page, entry)) << entry;
             EXPECT_TRUE(free.contains(boxOf(page[entry]))) << entry << " " << size.width();
             EXPECT_GE(page[entry]->height(), 48) << entry;

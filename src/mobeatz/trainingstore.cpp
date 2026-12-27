@@ -180,6 +180,9 @@ QVector<QStringList> TrainingStore::schema() {
     }, {
         // 1: TrainingInfo::levelsAsShown
         QStringLiteral("ALTER TABLE trainings ADD COLUMN levels_as_shown INTEGER NOT NULL DEFAULT 0"),
+    }, {
+        QStringLiteral("ALTER TABLE trainings ADD COLUMN ftp INTEGER NOT NULL DEFAULT 0"), // in W, 0 is not known
+        QStringLiteral("ALTER TABLE running ADD COLUMN ftp INTEGER NOT NULL DEFAULT 0"),
     }};
 }
 
@@ -281,6 +284,7 @@ QList<TrainingInfo> TrainingStore::read(QSqlQuery query) const {
         info.note = value("note").toString();
         info.effort = value("effort").toInt();
         info.zoneLimits = numbers(value("zone_limits"));
+        info.ftp = value("ftp").toInt();
         info.excluded = value("excluded").toBool();
         info.simulated = value("simulated").toBool();
         info.levelsAsShown = value("levels_as_shown").toBool();
@@ -534,6 +538,7 @@ void TrainingStore::track(const LiveState &live, const QString &recording,
     m_context.zoneLimits.clear();
     for (const QVariant &limit : live.zoneLimits().mid(0, 5))
         m_context.zoneLimits.append(limit.toInt());
+    m_context.ftp = live.cycling().ftp();
     const QString file = QFileInfo(recording).fileName();
     if (!file.isEmpty() && file != m_oldRecording && !m_context.recordings.contains(file))
         m_context.recordings.append(file);
@@ -584,10 +589,10 @@ void TrainingStore::trackPulseControl(const LiveState &live) {
 void TrainingStore::writeContext() {
     m_stored = m_context;
     QSqlQuery query = prepared(m_database, QStringLiteral("INSERT OR REPLACE INTO running (begin, simulated, zone_limits, recordings, "
-                                              "modes, pulse_control, pauses, plan, template) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                                              "modes, pulse_control, pauses, plan, template, ftp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
                                {m_begin, m_context.simulated, text(m_context.zoneLimits), text(m_context.recordings),
                                 text(m_context.modes), text(m_context.pulseControl), text(m_context.pauses),
-                                QStringLiteral("") + m_context.plan, QStringLiteral("") + m_context.templateId});
+                                QStringLiteral("") + m_context.plan, QStringLiteral("") + m_context.templateId, m_context.ftp});
     run(query);
 }
 
@@ -657,7 +662,7 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
             m_database,
             QStringLiteral("INSERT INTO trainings (id, file, exports, start, seconds, average_power, average_heart, "
                            "zone_limits, simulated, recordings, modes, device, imported, pulse_control, pauses, plan, "
-                           "template, levels_as_shown) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                           "template, levels_as_shown, ftp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
             {id, file, lines(allExports), training.info.start.toSecsSinceEpoch(), training.info.seconds,
              orNull(training.info.averagePower), orNull(training.info.averageHeart),
              text(context.zoneLimits.isEmpty() ? HeartZones::current().limits() : context.zoneLimits), context.simulated,
@@ -665,7 +670,8 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
              importedDevice.isEmpty() ? devices.constFirst() : importedDevice, int(!importedDevice.isEmpty()),
              text(context.pulseControl), text(context.pauses), QStringLiteral("") + context.plan,
              QStringLiteral("") + context.templateId,
-             int(importedDevice.isEmpty() && !interrupted)}); // the app before an update may have written an interrupted one
+             int(importedDevice.isEmpty() && !interrupted), // the app before an update may have written an interrupted one
+             context.ftp});
         if (!run(query))
             return QString();
         emit changed();
@@ -746,6 +752,7 @@ void TrainingStore::findInterrupted() {
         one.context.pauses = list(query.value(6));
         one.context.plan = query.value(7).toString();
         one.context.templateId = query.value(8).toString();
+        one.context.ftp = query.value(9).toInt();
         all.append(one);
     }
     query.finish();

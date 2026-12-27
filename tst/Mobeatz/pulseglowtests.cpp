@@ -7,7 +7,7 @@
 class MobeatzPulseGlowTest : public testing::Test {
   protected:
     TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzPulseGlow")};
-    const QStringList views{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map"};
+    const QStringList views{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling"};
     MobeatzPulseGlowTest() {
         settings.qsettings.clear();
         // Limits 120, 132, 145, 157, 170
@@ -166,6 +166,46 @@ TEST_F(MobeatzPulseGlowTest, IsACalmColorWithReducedMotion) {
                 QTest::qWait(90);
                 EXPECT_TRUE(first == page.window.grabWindow()) << qPrintable(view) << " " << heart;
             }
+        }
+    }
+}
+
+// The switch of the FieldEditor. A new view belongs into the list above, then it is checked here too
+TEST_F(MobeatzPulseGlowTest, CanBeSwitchedOffForEachViewWithTheHeartStillBeating) {
+    for (const QString &view : views) {
+        for (const double heart : {163, 180}) {
+            settings.qsettings.remove(QStringLiteral("mobeatz/fields"));
+            open(view);
+            LiveState live;
+            StaticTrainer trainer(150, heart, 60, 7);
+            live.update(&trainer);
+            {
+                Page page("LiveFrame.qml", properties(live), landscape);
+                page.clickMore("fieldsButton");
+                ASSERT_TRUE(page["effectButton"] && page["effectButton"]->isVisible()) << qPrintable(view);
+                EXPECT_EQ(QStringLiteral("Puls-Effekt: an"), page.text("effectButton"));
+                page.click("effectButton");
+                EXPECT_EQ(QStringLiteral("Puls-Effekt: aus"), page.text("effectButton"));
+                EXPECT_TRUE(QTest::qWaitFor([&] { return !page["pulseGlow"]->isVisible(); }, 2000)) << qPrintable(view);
+                EXPECT_TRUE(beats(page)) << qPrintable(view);
+            }
+            for (const QSize &size : {landscape, portrait}) { // stored, for both orientations
+                Page page("LiveFrame.qml", properties(live), size);
+                QTest::qWait(50);
+                EXPECT_FALSE(page["pulseGlow"]->isVisible()) << qPrintable(view) << " " << size.width();
+                EXPECT_TRUE(beats(page)) << qPrintable(view);
+            }
+            open(view == views.first() ? views.last() : views.first()); // another view still has it
+            {
+                Page page("LiveFrame.qml", properties(live), landscape);
+                EXPECT_TRUE(page["pulseGlow"]->isVisible()) << qPrintable(view);
+            }
+            open(view);
+            Page page("LiveFrame.qml", properties(live), portrait);
+            page.clickMore("fieldsButton");
+            QTest::qWait(300);
+            page.click("effectButton");
+            EXPECT_TRUE(QTest::qWaitFor([&] { return page["pulseGlow"]->isVisible(); }, 2000)) << qPrintable(view);
         }
     }
 }
