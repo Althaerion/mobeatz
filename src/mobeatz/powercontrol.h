@@ -1,6 +1,7 @@
 #ifndef MOBEATZ_POWERCONTROL_H
 #define MOBEATZ_POWERCONTROL_H
 
+#include "powermodel.h"
 #include "resistancecontrol.h"
 #include "resistancemode.h"
 
@@ -14,9 +15,9 @@ class LiveState;
  * Holds the power at a target by the resistance of the trainer (Watt halten), part of the live state. Not tried on a
  * real trainer yet.
  *
- * It knows nothing about the trainer: every change is one level, and it looks at the effect before the next one. Only
- * when the person suddenly pedals faster it lowers without waiting, up to largestRelief levels at once. In doubt it
- * does not raise. It never goes above the highest level the person allows, and leaves the level as it is when it ends
+ * It learns which level gives which power (PowerModel), also while it is off. As long as it does not know that, every
+ * change is one level. It looks at the effect before the next one. Only when the person suddenly pedals faster it lowers
+ * without waiting, see largestRelief. In doubt it does not raise. It never goes above the highest level the person allows, and leaves the level as it is when it ends
  * or pauses. Only start() makes it active: nothing resumes it by itself, and nothing of that is stored.
  */
 class PowerControl : public ResistanceMode {
@@ -24,6 +25,8 @@ class PowerControl : public ResistanceMode {
     /** W, stored. */
     Q_PROPERTY(int target READ target WRITE setTarget NOTIFY changed)
     Q_PROPERTY(int targetStep READ targetStep CONSTANT)
+    /** Percent the power may be off the target, at least 8 W. Stored. */
+    Q_PROPERTY(int window READ window WRITE setWindow NOTIFY changed)
     Q_PROPERTY(int maximumLevel READ maximumLevel WRITE setMaximumLevel NOTIFY changed)
     /** The last thing it did in this training and why, empty without one, and its second. */
     Q_PROPERTY(QString lastText READ lastText NOTIFY changed)
@@ -35,6 +38,7 @@ class PowerControl : public ResistanceMode {
 
   public:
     static constexpr int lowestTarget = 30, highestTarget = 500; // W
+    static constexpr int smallestWindow = 3, largestWindow = 10;  // %
 
     // All in ms
     static constexpr qint64 interval = 10000;   ///< Between two changes, except to relieve
@@ -42,9 +46,12 @@ class PowerControl : public ResistanceMode {
     static constexpr qint64 silentTime = 3000;  ///< Without values for this long it changes nothing
     static constexpr qint64 lostTime = 30000;   ///< and after this it pauses
     static constexpr qint64 answerTime = 20000; ///< The trainer has to report the commanded level by then
-    /** Levels. A relief is guessed from two seconds. With 3 one that was too much is raised again within half a minute,
-        and the next one follows as soon as the trainer shows the effect of the one before. */
-    static constexpr int largestRelief = 3;
+    static constexpr int largestChange = 3;     ///< Levels, when it knows the trainer
+    /** Levels of a relief. In the simulation (55 to 85 rpm) 4 means up to 4 s more with too many watts, 8 is no better
+        than 6. When it is not enough, the next one follows as soon as the trainer shows the effect of the one before. */
+    static constexpr int largestRelief = 6;
+    /** As long as it does not know the trainer a relief is only guessed: too much is raised again within half a minute. */
+    static constexpr int largestGuess = 3;
 
     explicit PowerControl(QObject *parent = nullptr);
     void connectTo(ResistanceControl *control);
@@ -58,7 +65,9 @@ class PowerControl : public ResistanceMode {
     void setTarget(int target) override;
     int targetStep() const override { return 5; }
     /** The power may be this far from the target, W. */
-    double tolerance() const { return qMax(8.0, target() * 0.05); }
+    double tolerance() const { return qMax(8.0, target() * window() / 100.0); }
+    int window() const;
+    void setWindow(int percent);
     /** Of this control, never above ResistanceControl::maximumLevel(). */
     int maximumLevel() const;
     void setMaximumLevel(int level);
@@ -94,7 +103,7 @@ class PowerControl : public ResistanceMode {
         double power = qQNaN(), cadence = qQNaN();
         int count = 0;
     };
-    static constexpr qint64 keptTime = 22000; // ms
+    static constexpr qint64 keptTime = 42000; // ms
 
     void end(State state, const QString &why);
     void disconnected();
@@ -103,6 +112,9 @@ class PowerControl : public ResistanceMode {
     void regulate(qint64 now);
     /** The person suddenly pedals faster and that is too much: lowers without waiting. False if not. */
     bool relieve(qint64 now, int level);
+    /** The level that comes nearest to the target at this cadence, going from the present one up (1) or down (-1), at
+        most so many levels. The present one when none is better, 0 when the model does not know enough. */
+    int fitting(int level, const Values &values, double cadence, int direction, int most) const;
     /** what: with the places level before, after, power and target. */
     void lower(int level, int levels, const Values &values, const QString &what);
     /** Of the samples younger than from and at least to ms old. level: only of those on it. */
@@ -128,6 +140,8 @@ class PowerControl : public ResistanceMode {
     quint64 m_sequence = 0;  // of the power of the device
     qint64 m_valuesAt = -1;  // the last usable ones, -1 without
     QVector<Sample> m_samples; // as long as keptTime
+    PowerModel m_model;
+    qint64 m_storedAt = 0; // the model
 
     qint64 m_changedAt = 0; // the last change, or start()
     int m_direction = 0;    // of the last change: 1 up, -1 down, 0 not since start()

@@ -64,6 +64,16 @@ MobeatzPage {
                     }
                 }
                 NumberRow {
+                    label: "Fenster um das Ziel"
+                    PlanStepper {
+                        objectName: "powerWindow"
+                        anchors.fill: parent
+                        label: "Fenster um das Ziel"
+                        text: "± " + page.control.window + " %"
+                        onStepped: page.control.window += direction
+                    }
+                }
+                NumberRow {
                     label: "Höchststufe"
                     PlanStepper {
                         objectName: "powerMaximumLevel"
@@ -107,7 +117,7 @@ MobeatzPage {
                     color: Style.text
                 }
                 Note {
-                    text: "Die App ändert den Widerstand um eine Stufe und wartet dann mindestens 10 Sekunden. Trittst du plötzlich schneller, senkt sie sofort, um höchstens drei Stufen auf einmal. Stellst du die Stufe selbst, pausiert sie. Das tut sie auch ohne Watt vom Trainer und in einer Pause. Weiter geht es nur, wenn du sie wieder einschaltest. Die Stufe bleibt dabei stehen. Hör bei Schwindel, Schmerzen oder Atemnot sofort auf."
+                    text: "Die App lernt beim Training, welche Stufe an diesem Trainer wie viel Watt gibt. Bis dahin ändert sie immer nur eine Stufe, danach bis zu drei, und wartet dann mindestens 10 Sekunden. Trittst du plötzlich schneller, senkt sie sofort, um höchstens sechs Stufen auf einmal. Sie ändert nichts, solange die Watt im Fenster liegen. Das Fenster ist nie kleiner als ± 8 W. Stellst du die Stufe selbst, pausiert sie. Das tut sie auch ohne Watt vom Trainer und in einer Pause. Weiter geht es nur, wenn du sie wieder einschaltest. Die Stufe bleibt dabei stehen. Hör bei Schwindel, Schmerzen oder Atemnot sofort auf."
                 }
             }
         }

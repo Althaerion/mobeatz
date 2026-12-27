@@ -157,8 +157,11 @@ TEST_F(MobeatzResistanceBarViewTest, WattHaltenIsChosenStartedAndStoppedByTouch)
         ASSERT_TRUE(shown(shell, "powerControlPage"));
         shell.click("powerTargetMore");
         shell.click("powerMaximumLevelLess");
+        shell.click("powerWindowMore");
         EXPECT_EQ(110, power->target());
         EXPECT_EQ(19, power->maximumLevel());
+        EXPECT_EQ(6, power->window());
+        power->setWindow(5);
         ASSERT_TRUE(QTest::qWaitFor([&] { return power->refusal().isEmpty(); }, 3000)) << qPrintable(power->refusal());
         shell.click("powerControlSwitch");
         EXPECT_FALSE(shown(shell, "powerControlPage"));
