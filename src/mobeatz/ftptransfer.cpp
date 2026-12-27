@@ -132,7 +132,11 @@ void FtpTransfer::judge() {
     const QVector<IcgBike::Live> last = m_telling.mid(qMax(0, m_telling.size() - needed));
     if (last.size() == needed &&
         std::all_of(last.begin(), last.end(), [this](const IcgBike::Live &live) { return fits(live, m_sentFtp); })) {
-        finish(QStringLiteral("taken"), QStringLiteral("Übernommen: Das Rad rechnet jetzt mit etwa %1 W.").arg(m_sentFtp));
+        if (std::isnan(m_ftpBefore)) // it may have been this one all along
+            finish(QStringLiteral("unclear"), QStringLiteral("Nicht prüfbar: Das Rad rechnet mit etwa %1 W, aber vor dem "
+                                                             "Senden kamen keine Werte zum Vergleich.").arg(m_sentFtp));
+        else
+            finish(QStringLiteral("taken"), QStringLiteral("Übernommen: Das Rad rechnet jetzt mit etwa %1 W.").arg(m_sentFtp));
         return;
     }
     if (m_now - m_sentAt < checkTime)

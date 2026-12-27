@@ -116,7 +116,12 @@ TEST_F(MobeatzFtpViewTest, ATapSendsTheNewFtpToTheSimulatedBike) {
         EXPECT_TRUE(shows(shell, "ftpCard")) << "the way to the bike is still here";
         EXPECT_TRUE(shell.text("ftpTransferContents").contains(QStringLiteral("FTP %1 W").arg(ftp)));
         EXPECT_EQ(QString(), app->ftpTransfer()->state()) << "not sent by entering it";
-        static_cast<SimulatedBike *>(manager->device())->pressResistance(45);
+        auto *bike = static_cast<SimulatedBike *>(manager->device());
+        bike->pressResistance(45);
+        // Some values with the FTP the bike has now, to compare with
+        ASSERT_TRUE(QTest::qWaitFor([&] { return bike->live().power >= 100; }, 10000));
+        const int before = bike->liveCount();
+        ASSERT_TRUE(QTest::qWaitFor([&] { return bike->liveCount() >= before + 4; }, 10000));
         scrollTo(shell, "ftpTransferButton");
         shell.click("ftpTransferButton");
         EXPECT_EQ("checking", app->ftpTransfer()->state());
