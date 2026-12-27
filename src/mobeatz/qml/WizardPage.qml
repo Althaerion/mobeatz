@@ -1,18 +1,21 @@
 import QtQuick 2.15
 import "."
 
-// Chooses the functions of the app in five steps (the last of them the untried ones), then asks for weight and height. Nothing changes before the end
+// Chooses the functions of the app in five steps (the last of them the untried ones), then asks for weight and height. Nothing changes before the end.
+// The first start leaves the untried ones out
 MobeatzPage {
     id: page
     objectName: "wizardPage"
     property bool firstStart: app !== null && app.functions.firstStart
+    property string only: "" // the group of the one step to show, see BetaPage.qml
+    property bool withBeta: true
     property int step: 0
     property var chosen: ({}) // id: true
     property var restart: []  // names of functions that wait for the next start of the app
     readonly property bool done: restart.length > 0
-    readonly property bool atBody: step === steps.length - 1
+    readonly property bool atBody: steps[step].group === ""
 
-    readonly property var steps: [
+    readonly property var allSteps: [
         { group: "devices", title: "Geräte", text: "Worauf trainierst du?" },
         { group: "sensors", title: "Sensoren", text: "Was trägst oder nutzt du dazu?" },
         { group: "services", title: "Dienste", text: "Wohin sollen deine Trainings und Werte?" },
@@ -20,6 +23,9 @@ MobeatzPage {
         { group: "beta", title: "Beta", text: "Noch unerprobt. Schalte ein, was du testen willst." },
         { group: "", title: "Körper", text: "Damit deine Kalorien stimmen. Du kannst es auch später unter „Pulszonen“ eintragen." }
     ]
+    readonly property var steps: allSteps.filter(function (entry) {
+        return only !== "" ? entry.group === only : withBeta || entry.group !== "beta"
+    })
 
     title: done ? "Gespeichert" : steps[step].title
     closeText: firstStart ? "Überspringen" : "Abbrechen"
@@ -53,11 +59,13 @@ MobeatzPage {
         } else if (step < steps.length - 1) {
             step++
         } else {
-            Qt.inputMethod.commit() // what is still being typed
-            bodyError.text = bodyFields.save()
-            if (bodyError.text !== "")
-                return
-            Qt.inputMethod.hide()
+            if (atBody) {
+                Qt.inputMethod.commit() // what is still being typed
+                bodyError.text = bodyFields.save()
+                if (bodyError.text !== "")
+                    return
+                Qt.inputMethod.hide()
+            }
             restart = app.functions.select(Object.keys(chosen).filter(function (id) { return chosen[id] }))
             if (!done)
                 closeRequested()
@@ -66,6 +74,7 @@ MobeatzPage {
     onStepChanged: list.contentY = 0
 
     Component.onCompleted: {
+        withBeta = !firstStart // once: the end of the wizard ends the first start
         var now = {}
         var functions = app ? app.functions.list : []
         for (var i = 0; i < functions.length; i++)
@@ -178,7 +187,7 @@ MobeatzPage {
         }
         Text {
             anchors.centerIn: parent
-            visible: !page.done
+            visible: !page.done && page.steps.length > 1
             text: (page.step + 1) + " von " + page.steps.length
             color: Style.dimText
             font { family: Style.textFont; pixelSize: 15 }
@@ -186,7 +195,7 @@ MobeatzPage {
         FrameButton {
             objectName: "nextButton"
             anchors.right: parent.right
-            text: page.done || page.atBody ? "Fertig" : "Weiter"
+            text: page.done || page.step === page.steps.length - 1 ? "Fertig" : "Weiter"
             fill: Style.accent; ink: Style.ink
             onClicked: page.next()
         }

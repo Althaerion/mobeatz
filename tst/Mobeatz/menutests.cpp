@@ -143,8 +143,7 @@ TEST_F(MobeatzMenuTest, WizardAppliesTheChoiceAtTheEnd) {
     shell.click("nextButton");
     shell.click("function_strava");
     shell.click("nextButton");
-    shell.click("nextButton"); // extras
-    shell.click("nextButton"); // beta
+    shell.click("nextButton"); // extras, the first start has no beta step
     EXPECT_FALSE(AppFunctions::isOn("bike")); // nothing before the end
     shell.click("nextButton");
     EXPECT_TRUE(gone(shell, "wizardPage"));
@@ -185,6 +184,32 @@ TEST_F(MobeatzMenuTest, TheBetaStepSwitchesAllOnAndOffAtOnce) {
         finish();
         EXPECT_FALSE(AppFunctions::isOn("pulseControl"));
         EXPECT_TRUE(AppFunctions::isOn("elliptical"));
+    }
+}
+
+TEST_F(MobeatzMenuTest, TheSettingsLeadStraightToTheBetaFunctions) {
+    app->functions()->skip();
+    for (const QSize &size : {QSize(952, 427), QSize(427, 952)}) {
+        Shell shell(*app, size);
+        shell.click("menuButton");
+        shell.click("menu_settings");
+        shell.click("betaButton");
+        ASSERT_TRUE(shell["betaPage"]);
+        EXPECT_EQ("Fertig", shell.text("nextButton"));
+        EXPECT_FALSE(shell["previousButton"]->isVisible());
+        const bool on = shell["function_pulseControl"]->property("checked").toBool();
+        shell.click("function_pulseControl");
+        shell.click("nextButton");
+        EXPECT_TRUE(gone(shell, "betaPage"));
+        EXPECT_TRUE(shell["mobeatzSettingsPage"]);
+        EXPECT_EQ(!on, AppFunctions::isOn("pulseControl"));
+        EXPECT_TRUE(AppFunctions::isOn("elliptical")) << "the other functions stay";
+
+        shell.click("betaButton");
+        shell.click("allOnButton");
+        EXPECT_TRUE(back(shell)); // leaves without saving
+        EXPECT_TRUE(gone(shell, "betaPage"));
+        EXPECT_EQ(!on, AppFunctions::isOn("pulseControl"));
     }
 }
 
@@ -272,9 +297,10 @@ TEST_F(MobeatzMenuTest, IsPictured) {
         properties["app"] = QVariant::fromValue(app.data());
         EXPECT_TRUE(screenshot.save(QUrl(QStringLiteral("qrc:/mobeatz/qml/") + page), name, properties));
     };
-    for (int step = 0; step < 5; step++)
+    for (int step = 0; step < 4; step++)
         picture("WizardPage.qml", qPrintable(QStringLiteral("wizard-%1").arg(step + 1)),
                 {{"step", step}, {"firstStart", true}});
+    picture("BetaPage.qml", "beta", {});
     picture("WizardPage.qml", "wizard-neustart", {{"restart", QStringList{"Peloton", "Zwift und andere Apps"}}});
     picture("MainMenu.qml", "menue", {});
     picture("SettingsPage.qml", "einstellungen", {});
