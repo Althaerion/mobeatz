@@ -17,7 +17,7 @@ struct AppFunction {
     };
 
     QString id;    ///< Fixed name, stored: never change it
-    QString group; ///< Step of the wizard: devices, sensors, services, extras. Empty: retired
+    QString group; ///< Step of the wizard: devices, sensors, services, extras, beta. Empty: retired
     QString name;
     QString text; ///< What it is for, one line
     bool onAtFirst;

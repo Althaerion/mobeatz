@@ -62,6 +62,19 @@ QVector<QPointF> LiveHistory::series(const QString &metric, double from, double 
     return points;
 }
 
+bool LiveHistory::interrupted(int from, int to) const {
+    const QVector<float> power = m_values.value(QStringLiteral("power"));
+    const QVector<float> heart = m_values.value(QStringLiteral("heart"));
+    int missingInARow = 0;
+    for (int i = qMax(0, from); i <= to; i++) {
+        const bool there = i < power.size() && i < heart.size() && power.at(i) > 0 && heart.at(i) > 0;
+        missingInARow = there ? 0 : missingInARow + 1;
+        if (missingInARow > maximumDelay)
+            return true;
+    }
+    return false;
+}
+
 double LiveHistory::highest(const QString &metric) const { return m_highest.value(metric); }
 
 double LiveHistory::average(const QString &metric, int lastSeconds, int until) const {
