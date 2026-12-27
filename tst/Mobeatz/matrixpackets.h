@@ -16,6 +16,7 @@ struct Second {
     int stepsPerMinute = 120;
     int watt = 100;
     int heart = 0; // no belt
+    int speed = 800; // 8 km/h
 };
 
 /** Cross Trainer Data (0x2ACE) with every field the trainer sends. */
@@ -25,12 +26,12 @@ inline QByteArray crossTrainerData(const Second &second, int elapsed = 0) {
         for (int i = 0; i < bytes; i++)
             packet.append(char(value >> (8 * i) & 0xFF));
     };
-    append(800, 2); // speed, 8 km/h
-    append(800, 2); // average
+    append(second.speed, 2);
+    append(second.speed, 2); // average
     append(elapsed * 8000 / 3600, 3); // distance
     append(second.stepsPerMinute, 2);
     append(second.stepsPerMinute, 2); // average
-    append(elapsed * second.stepsPerMinute / 60, 2); // strides
+    append(elapsed * second.stepsPerMinute / 6, 2); // strides, in tenths too
     append(0, 4); // elevation gain and loss
     append(second.level, 2);
     append(second.watt, 2);

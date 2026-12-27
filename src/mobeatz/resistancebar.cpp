@@ -79,7 +79,7 @@ QString ResistanceBar::action() const {
     if (planWaits())
         return QStringLiteral("Weiter");
     if (!current())
-        return QStringLiteral("max. %1").arg(m_control->controllable() ? m_control->highest() : ResistanceControl::maximumLevel());
+        return QStringLiteral("max. ") + (m_control->controllable() ? QString::number(m_control->highest()) : QStringLiteral("–"));
     switch (current()->state()) {
     case ResistanceMode::Active:
         return QStringLiteral("Stopp");
