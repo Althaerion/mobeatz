@@ -32,6 +32,10 @@ Rectangle {
         choosing = false
         return true
     }
+    function remove(id) { // here and not in the row, which is gone in between
+        var last = ViewOrder.remove(id)
+        if (last) removed = [last].concat(removed)
+    }
     function add(design) {
         choosing = false
         removed = [] // one may have had the id of the new one
@@ -179,7 +183,7 @@ Rectangle {
                                 fill: "transparent"
                                 ink: enabled ? Style.text : "#6f6076"
                                 Accessible.name: row.entry.name + " entfernen"
-                                onClicked: page.removed = [ViewOrder.remove(row.entry.id)].concat(page.removed)
+                                onClicked: page.remove(row.entry.id)
                                 Rectangle { anchors.centerIn: parent; width: 20; height: 3; radius: 1; color: removeButton.ink; rotation: 45 }
                                 Rectangle { anchors.centerIn: parent; width: 20; height: 3; radius: 1; color: removeButton.ink; rotation: -45 }
                             }
