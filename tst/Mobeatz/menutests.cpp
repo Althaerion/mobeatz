@@ -5,6 +5,7 @@
 #include "screenshot.h"
 #include "shell.h"
 
+#include <QDir>
 #include <QQmlContext>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -121,6 +122,45 @@ TEST_F(MobeatzMenuTest, TheTrainersOpenOverAPauseAndCloseWithTheBackKey) {
     EXPECT_TRUE(back(shell));
     EXPECT_FALSE(shell["devicesPage"]);
     EXPECT_FALSE(back(shell));
+}
+
+// "Ansichten" and "Ansagen" open over the running training, which goes on, and close back into it
+TEST_F(MobeatzMenuTest, ViewsAndAnnouncementsOpenOverTheRunningTraining) {
+    app->functions()->skip();
+    for (const QSize &size : {QSize(952, 427), QSize(427, 952)}) {
+        Shell shell(*app, size);
+        if (!app->live()->running())
+            shell.click("simulationButton");
+        ASSERT_TRUE(QTest::qWaitFor([&] { return app->live()->running() && app->live()->seconds() >= 1; }, 5000));
+        const QVector<std::tuple<const char *, const char *, const char *>> pages{
+            {"viewsButton", "viewsPage", "doneButton"}, {"announcementsButton", "announcementsPage", "closeButton"}};
+        for (const auto &[entry, name, close] : pages) {
+            for (const bool backKey : {false, true}) {
+                shell.click("moreButton");
+                shell.click(entry);
+                ASSERT_TRUE(QTest::qWaitFor([&] { return shell[name] != nullptr; }, 1000)) << name;
+                const int before = app->live()->seconds();
+                EXPECT_TRUE(QTest::qWaitFor([&] { return app->live()->seconds() > before; }, 3000)) << name;
+                EXPECT_TRUE(app->live()->running()) << name;
+                if (backKey)
+                    EXPECT_TRUE(back(shell));
+                else
+                    shell.click(close);
+                EXPECT_TRUE(QTest::qWaitFor([&] { return !shell[name] && shell["moreButton"]; }, 1000)) << name;
+                EXPECT_FALSE(shell["moreMenu"]) << name;
+            }
+        }
+        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS")) {
+            const QString side = size.width() > size.height() ? QStringLiteral("quer") : QStringLiteral("hochkant");
+            const QDir shots(qEnvironmentVariable("MOBEATZ_SHOTS"));
+            shell.click("moreButton");
+            QTest::qWait(100);
+            EXPECT_TRUE(shell.window.grabWindow().save(shots.filePath(QStringLiteral("mehr-training-%1.png").arg(side))));
+            shell.click("fieldsButton");
+            QTest::qWait(400);
+            EXPECT_TRUE(shell.window.grabWindow().save(shots.filePath(QStringLiteral("felder-effekt-%1.png").arg(side))));
+        }
+    }
 }
 
 TEST_F(MobeatzMenuTest, WithoutTheFunctionThereIsNoChoiceOfABelt) {

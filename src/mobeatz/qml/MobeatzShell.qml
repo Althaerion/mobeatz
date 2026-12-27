@@ -197,6 +197,7 @@ Item {
                 insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
                 onDevicesClicked: shell.devicesOpen = true
+                onPageRequested: shell.openPage(source)
                 onMusicBeatClicked: shell.openPage("MusicBeatPage.qml")
                 onTimeClicked: if (shell.live.targetTime.offered) shell.targetTimeOpen = true
                 templates: shell.templates

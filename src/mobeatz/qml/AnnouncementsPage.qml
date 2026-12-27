@@ -67,6 +67,13 @@ MobeatzPage {
             }
 
             Note {
+                objectName: "silentNote"
+                text: "Ohne Vorgabe und ohne Zielzeit bleiben die Ansagen stumm: Im freien Training gibt es nichts anzusagen."
+                color: Style.text
+                font { family: Style.boldFont; bold: true; pixelSize: 16 }
+            }
+
+            Note {
                 objectName: "serviceNote"
                 visible: page.app !== null && !page.app.announcements.hasService()
                 color: Style.accent
