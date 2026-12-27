@@ -228,6 +228,28 @@ TEST_F(MobeatzPulseControlTest, OverTheMaximumPulseItLowersWithoutWaiting) {
     EXPECT_EQ(PulseEvent::Lowered, last());
 }
 
+// The window of the highest target must not reach over it
+TEST_F(MobeatzPulseControlTest, LowersOverTheMaximumPulseAlsoWithinTheWindow) {
+    settings.qsettings.setValue(HeartZones::limitsKey, QStringList{"100", "120", "140", "160", "178"});
+    ASSERT_EQ(177, control.highestTarget());
+    control.setTarget(177);
+    control.setWindow(10);
+    begin(182);
+    run(35, 182);
+    EXPECT_EQ(QList<int>{5}, sent());
+}
+
+TEST_F(MobeatzPulseControlTest, AWiderWindowIsNoMorePatientWithAStillPulse) {
+    control.setWindow(10);
+    begin(122);
+    for (int i = 0; i < 125; i++) {
+        trainer.setHeart(122);
+        run(1, 0);
+    }
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_EQ(PulseEvent::Frozen, last());
+}
+
 TEST_F(MobeatzPulseControlTest, PausesAtOnceWhenThePersonSetsALevelAtTheTrainer) {
     begin(100);
     trainer.press(4); // before the first change of the app

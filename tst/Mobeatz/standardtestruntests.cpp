@@ -295,7 +295,7 @@ TEST_F(MobeatzStandardTestRunTest, ThePulseControlStaysOffDuringTheTest) {
     tick();
     EXPECT_EQ(PulseControl::Off, pulse.state());
     EXPECT_EQ(ResistanceControl::Nobody, control.owner());
-    EXPECT_EQ("Während des Standardtests bleibt die Pulsregelung aus.", pulse.refusal().toStdString());
+    EXPECT_EQ("Während des Standardtests bleibt „Puls halten“ aus.", pulse.refusal().toStdString());
     EXPECT_FALSE(pulse.start());
 
     plan.abort();

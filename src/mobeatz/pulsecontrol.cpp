@@ -106,7 +106,7 @@ void PulseControl::setDelay(int seconds) {
 
 QString PulseControl::refusal() const {
     if (m_testing)
-        return QStringLiteral("Während des Standardtests bleibt die Pulsregelung aus.");
+        return QStringLiteral("Während des Standardtests bleibt „Puls halten“ aus.");
     if (!m_running)
         return QStringLiteral("Starte zuerst das Training.");
     if (!m_control)
@@ -304,7 +304,7 @@ void PulseControl::regulate(qint64 now) {
         return end(Paused, PulseEvent::TrainingPaused);
     if (now - m_heartAt >= lostTime)
         return end(Paused, m_odd ? PulseEvent::Implausible : PulseEvent::NoPulse);
-    const bool atTarget = qAbs(m_heart - target()) <= window();
+    const bool atTarget = qAbs(m_heart - target()) <= qMin(window(), firstWindow);
     if (now - m_sameSince >= (atTarget ? brokenTimeAtTarget : brokenTime) && now - m_heartAt < silentTime)
         return end(Paused, PulseEvent::Frozen);
     const bool answered = m_control->state() == ResistanceControl::Following;
@@ -386,8 +386,8 @@ QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) c
     const qint64 waited = now - m_changedAt;
     const bool mayChange = waited >= interval() * 1000;
 
-    if (heart > goal + tolerance) {
-        const bool overMaximum = heart >= m_maximumPulse;
+    const bool overMaximum = heart >= m_maximumPulse;
+    if (overMaximum || heart > goal + tolerance) {
         const bool lower = overMaximum || (coming > goal + tolerance && (!m_lastLowered || now - m_steppedAt >= secondLowering ||
                                                                          heart > goal + muchTooHigh));
         if (level > 1 && mayChange && lower)
