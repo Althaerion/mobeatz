@@ -9,6 +9,9 @@ class HorizonTreadmillHeartRateTestAccess {
     static void feed(horizontreadmill &device, const QByteArray &packet) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2ACE), packet);
     }
+    static void feedStatus(horizontreadmill &device, const QByteArray &packet) {
+        device.processCharacteristic(QBluetoothUuid((quint16)0x2ADA), packet);
+    }
     static void feedTreadmillData(horizontreadmill &device, const QByteArray &packet) {
         device.processCharacteristic(QBluetoothUuid((quint16)0x2ACD), packet);
     }

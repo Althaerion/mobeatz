@@ -39,6 +39,8 @@ BackgroundDisplay::BackgroundDisplay(BackgroundPlatform *platform, QObject *pare
 void BackgroundDisplay::update(const LiveState &live, qint64 now) {
     if (live.connected()) {
         m_lastConnected = now;
+    }
+    if (live.connected() || (live.seconds() > 0 && !live.paused())) { // the search for a lost trainer needs it too
         if (m_awakeSince == 0 || now - m_awakeSince >= minute) {
             m_awakeSince = now;
             m_platform->keepAwake();

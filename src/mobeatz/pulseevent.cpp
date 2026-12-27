@@ -61,7 +61,7 @@ QString PulseEvent::text() const {
     case Stopped:
         return QStringLiteral("Von dir gestoppt");
     case Disconnected:
-        return QStringLiteral("Beendet: Verbindung zum Trainer verloren");
+        return QStringLiteral("Pausiert: Verbindung zum Trainer verloren");
     case Replaced:
         return QStringLiteral("Beendet: Die Vorgabe stellt den Widerstand");
     case SwitchedOff:

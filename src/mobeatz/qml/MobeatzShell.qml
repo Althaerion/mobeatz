@@ -252,6 +252,15 @@ Item {
             onSettingsRequested: shell.pulseControlOpen = true
         }
 
+        GapNotice {
+            app: shell.app
+            visible: shown && frameLoader.active && !shell.choosing && !shell.menuOpen
+            anchors { bottom: frameLoader.bottom; bottomMargin: (pulseBar.roomBottom > 0 ? 0 : shell.insetBottom) + 12
+                      horizontalCenter: frameLoader.horizontalCenter }
+            width: Math.min(frameLoader.width - 32, 480)
+            onDevicesRequested: shell.devicesOpen = true
+        }
+
         // Before the training, in a pause and in a break of the connection
         Rectangle {
             anchors.fill: parent

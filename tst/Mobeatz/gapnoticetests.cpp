@@ -1,0 +1,134 @@
+#include "Tools/testsettings.h"
+#include "devices/bluetooth.h"
+#include "driveraccess.h"
+#include "founddevices.h"
+#include "matrixpackets.h"
+#include "mobeatzapp.h"
+#include "screenshot.h"
+#include "shell.h"
+
+#include <QDir>
+#include <gtest/gtest.h>
+
+namespace {
+
+using Access = TreadmillHeartRateTestAccess;
+const QSize landscape(952, 427), portrait(427, 952);
+
+/** The start page in a training with a trainer whose connection breaks. */
+class MobeatzGapNoticeTest : public testing::Test {
+  protected:
+    TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzGapNotice")};
+    QScopedPointer<bluetooth> manager;
+    QScopedPointer<MobeatzApp> app;
+    ypooelliptical *trainer = nullptr;
+    QTimer sender, later;
+    int pulse = 120;
+
+    void train() {
+        activateForDevices(settings);
+        settings.qsettings.setValue(QStringLiteral("mobeatz/functions/pulseControl"), true);
+        settings.qsettings.setValue(QStringLiteral("mobeatz/wizard_done"), true);
+        settings.qsettings.setValue(QStringLiteral("mobeatz/pulse_maximum_level"), 20);
+        settings.qsettings.sync();
+        manager.reset(new bluetooth(false, QString(), true, true, 200, true, false, 4, 1.0, false));
+        manager->homeformLoaded = true;
+        app.reset(new MobeatzApp(manager.data()));
+        app->devices()->problemOfPhone = [] { return QString(); };
+        const QBluetoothDeviceInfo found = foundTrainer("AA:00:00:00:00:01");
+        manager->deviceDiscovered(found);
+        app->devices()->chooseTrainer(found.address().toString());
+        trainer = dynamic_cast<ypooelliptical *>(manager->device());
+        ASSERT_TRUE(trainer);
+        Access::replaceBluetooth(*trainer);
+        QObject::connect(&sender, &QTimer::timeout, [this] {
+            if (manager->device() != trainer)
+                return;
+            MatrixPackets::Second second;
+            second.level = 11; // this model sends whole ones
+            if (trainer->connected())
+                Access::feed(*trainer, MatrixPackets::crossTrainerData(second));
+            trainer->heartRate(uint8_t(pulse = pulse == 120 ? 121 : 120)); // from a belt
+        });
+        sender.start(200);
+        ASSERT_TRUE(QTest::qWaitFor([this] { return app->live()->seconds() >= 2; }, 8000));
+    }
+    /** The connection is broken for so long, without waiting for it. */
+    void loseLong() {
+        Access::breakConnection(*trainer);
+        QObject::connect(&later, &QTimer::timeout, [this] {
+            app->devices()->update(manager->device(), QDateTime::currentMSecsSinceEpoch() + 40000);
+        });
+        later.start(20);
+    }
+    void findAgain() {
+        later.stop();
+        Access::restoreConnection(*trainer);
+        ASSERT_TRUE(QTest::qWaitFor([this] { return app->live()->running(); }, 3000));
+        QTest::qWait(500);
+    }
+    static bool shown(const Shell &shell, const char *name) { return shell[name] && shell[name]->isVisible(); }
+    static QRectF box(const Shell &shell, const char *name) {
+        QQuickItem *item = shell[name];
+        return item ? item->mapRectToScene(QRectF(0, 0, item->width(), item->height())) : QRectF();
+    }
+    static void picture(Shell &shell, const QString &name) {
+        const QRectF window(0, 0, shell.window.width(), shell.window.height()), notice = box(shell, "gapNotice");
+        EXPECT_TRUE(window.contains(notice)) << qPrintable(name);
+        for (const char *part : {"gapTitle", "gapText", "gapDevicesButton", "gapOffButton", "gapContinueButton"}) {
+            if (shown(shell, part))
+                EXPECT_TRUE(notice.contains(box(shell, part))) << qPrintable(name) << " " << part;
+        }
+        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+            shell.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS")).filePath(name + ".png"));
+    }
+};
+
+TEST_F(MobeatzGapNoticeTest, OffersAnotherTrainerInALongGap) {
+    ASSERT_NO_FATAL_FAILURE(train());
+    Shell shell(*app, landscape), upright(*app, portrait);
+    EXPECT_FALSE(shown(shell, "gapNotice"));
+    loseLong();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "gapNotice") && shown(upright, "gapNotice"); }, 3000));
+    EXPECT_FALSE(app->live()->paused());
+    QTest::qWait(300);
+    picture(shell, "luecke-quer");
+    picture(upright, "luecke-hochkant");
+    trainer->setPaused(true); // after five minutes
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shell.text("gapText").contains("angehalten"); }, 2000));
+    QTest::qWait(300);
+    picture(shell, "luecke-pause-quer");
+    picture(upright, "luecke-pause-hochkant");
+    trainer->setPaused(false);
+
+    upright.item->setProperty("classic", true); // two pages would both tell whether the list is open
+    shell.click("gapDevicesButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "devicesPage"); }, 2000));
+    EXPECT_FALSE(shown(shell, "gapNotice"));
+    ASSERT_NO_FATAL_FAILURE(findAgain());
+    EXPECT_FALSE(shown(shell, "gapNotice"));
+    EXPECT_FALSE(shown(shell, "devicesPage"));
+}
+
+// The same for a plan needs homeform, see AGapInTheTrainingWithAPlan in apptests.cpp
+TEST_F(MobeatzGapNoticeTest, ThePulseControlGoesOnWithOneTapAfterAGap) {
+    ASSERT_NO_FATAL_FAILURE(train());
+    Shell shell(*app, landscape);
+    PulseControl &control = *app->live()->pulseControl();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return control.refusal().isEmpty(); }, 5000)) << qPrintable(control.refusal());
+    ASSERT_TRUE(control.start());
+    Access::breakConnection(*trainer);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return control.interrupted(); }, 2000));
+    EXPECT_EQ("Einschalten", shell.text("pulseControlButton"));
+    ASSERT_NO_FATAL_FAILURE(findAgain());
+    EXPECT_EQ(PulseControl::Paused, control.state());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shell.text("pulseControlButton") == "Weiter"; }, 3000));
+    EXPECT_FALSE(shown(shell, "gapNotice"));
+    if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+        shell.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS")).filePath("pulsregelung-weiter-quer.png"));
+    shell.click("pulseControlButton");
+    EXPECT_EQ(PulseControl::Active, control.state());
+    control.stop();
+}
+
+} // namespace

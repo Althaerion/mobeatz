@@ -35,6 +35,8 @@ QString PlanState::resistanceText() const {
     const PlanSection *now = section();
     if (!now || now->kind != PlanSection::Resistance || !m_control)
         return QString();
+    if (m_control->interrupted() == ResistanceControl::Plan)
+        return QStringLiteral("Aus seit der Unterbrechung");
     if (!m_control->controllable() || !m_allowed)
         return QStringLiteral("Bitte selbst einstellen");
     switch (m_control->state()) {
@@ -47,7 +49,7 @@ QString PlanState::resistanceText() const {
     case ResistanceControl::Following:
         return QStringLiteral("Automatisch eingestellt");
     case ResistanceControl::Idle:
-        break; // before the training, or the connection was lost in this section
+        break; // before the training
     }
     return started() ? QStringLiteral("Bitte selbst einstellen") : QStringLiteral("Stellt die App");
 }
@@ -95,7 +97,7 @@ bool PlanState::load(const TrainingPlan &plan) {
     trainprogram *program = m_loader(rows, plan.name);
     if (!program)
         return false;
-    if (m_control && m_control->owner() == ResistanceControl::Plan)
+    if (m_control && (m_control->owner() == ResistanceControl::Plan || m_control->interrupted() == ResistanceControl::Plan))
         m_control->allow(ResistanceControl::Nobody);
     m_program = program;
     m_plan = plan;
@@ -130,7 +132,7 @@ void PlanState::skip() {
 void PlanState::over() {
     m_active = m_started = false;
     m_program = nullptr;
-    if (m_control && m_control->owner() == ResistanceControl::Plan)
+    if (m_control && (m_control->owner() == ResistanceControl::Plan || m_control->interrupted() == ResistanceControl::Plan))
         m_control->allow(ResistanceControl::Nobody);
     emit changed();
 }
@@ -158,7 +160,7 @@ void PlanState::ask() {
 }
 
 void PlanState::update(const LiveState &live) {
-    m_running = live.running();
+    m_running = !live.paused(); // without a connection the plan goes on, as the time
     if (!m_active)
         return;
     if (limitLevels()) {
@@ -202,6 +204,15 @@ void PlanState::update(const LiveState &live) {
             m_control->resume(ResistanceControl::Plan);
         ask();
     }
+    emit changed();
+}
+
+void PlanState::goBack(int seconds) {
+    if (!started() || !m_program || !m_program->isStarted())
+        return;
+    m_program->goBack(seconds);
+    m_index = qMin(m_program->currentRowIndex(), m_sections.size() - 1);
+    m_remaining = QTime(0, 0).secsTo(m_program->currentRowRemainingTime());
     emit changed();
 }
 

@@ -277,24 +277,30 @@ TEST_F(MobeatzPulseControlTest, PausesWhenTheTrainerDoesNotReportTheLevel) {
     EXPECT_TRUE(sent().isEmpty());
 }
 
-TEST_F(MobeatzPulseControlTest, ABrokenConnectionEndsItForGood) {
+TEST_F(MobeatzPulseControlTest, ABrokenConnectionPausesItUntilThePersonGoesOn) {
     begin(100);
     trainer.online = false;
     run(1, 100);
-    EXPECT_EQ(Control::Off, control.state());
+    EXPECT_EQ(Control::Paused, control.state());
     EXPECT_EQ(PulseEvent::Disconnected, last());
+    EXPECT_TRUE(control.interrupted());
+    EXPECT_FALSE(control.start());
     trainer.online = true;
     run(300, 100);
-    EXPECT_EQ(Control::Off, control.state());
-    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(sent().isEmpty()) << "nothing goes on by itself";
+    EXPECT_TRUE(control.start());
+    EXPECT_FALSE(control.interrupted());
+    EXPECT_EQ(Control::Active, control.state());
 }
 
-TEST_F(MobeatzPulseControlTest, AnotherTrainerEndsItToo) {
+TEST_F(MobeatzPulseControlTest, AnotherTrainerPausesItToo) {
     begin(100);
     PulseTrainer other;
     other.setSeconds(5);
     tick(&other);
-    EXPECT_EQ(Control::Off, control.state());
+    EXPECT_EQ(Control::Paused, control.state());
+    EXPECT_TRUE(control.interrupted());
     EXPECT_TRUE(other.asked.isEmpty());
 }
 

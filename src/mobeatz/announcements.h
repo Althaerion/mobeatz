@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QScopedPointer>
 #include <QStringList>
+#include <QVariantList>
 
 class LiveState;
 
@@ -40,13 +41,15 @@ class AnnouncementOutput {
 
 /**
  * What is said in the training and when (Ansagen). With a plan: ten seconds before a section ends, the next one with
- * target and duration, the half and the end. With a Zielzeit its marks. Only what is true now is said, nothing is made
- * up for later.
+ * target and duration, the half and the end. Without one what TargetTime tells about the time. Only what is true now is
+ * said, nothing is made up for later. Each kind of announcement can be switched off by itself.
  */
 class Announcements : public QObject {
     Q_OBJECT
     /** Of the voice against the music, in % from 10 to 100. The music is quieter with a quiet voice. */
     Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY volumeChanged)
+    /** The kinds in the order of the page, each with id, title, sentence (of its example) and on. */
+    Q_PROPERTY(QVariantList kinds READ kinds NOTIFY kindsChanged)
 
   public:
     explicit Announcements(LiveState &live, QObject *parent = nullptr);
@@ -56,6 +59,11 @@ class Announcements : public QObject {
 
     static int volume();
     void setVolume(int percent);
+
+    QVariantList kinds() const;
+    Q_INVOKABLE void setKind(const QString &id, bool on);
+    /** Says the sentence of this kind, also when it or all announcements are off. */
+    Q_INVOKABLE void playExample(const QString &id);
 
     /** After each update of the live state. */
     void update();
@@ -69,10 +77,13 @@ class Announcements : public QObject {
 
   signals:
     void volumeChanged();
+    void kindsChanged();
 
   private:
     void begin();
     void say(const Announcement &announcement);
+    /** The next variant of this sentence, unless its kind is switched off. */
+    void sayNext(const QString &kind, const QString &name);
     /** The next variant of this sentence, never the same twice in a row. */
     static Announcement next(const QString &name);
 

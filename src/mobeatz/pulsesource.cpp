@@ -1,6 +1,7 @@
 #include "pulsesource.h"
 
 #include "devices/heartratebelt/heartratebelt.h"
+#include "driverdatetime.h"
 #include "livestate.h"
 #include "qzsettings.h"
 #ifdef Q_OS_ANDROID
@@ -14,6 +15,13 @@ constexpr int silentAfterSeconds = 10; // as heartratebelt
 
 bool isOn(const QString &setting) { return QSettings().value(setting, false).toBool(); }
 } // namespace
+
+double currentPulse(bluetoothdevice &device) {
+    // Belt, trainer and ANT+ report every second, a silent source is noticed by the time
+    metric pulse = device.currentHeart();
+    const bool recent = pulse.lastChanged().secsTo(DriverDateTime::currentDateTimeUtc()) <= silentAfterSeconds;
+    return recent && pulse.value() > 0 ? pulse.value() : qQNaN();
+}
 
 int antHeartRate() {
 #ifdef Q_OS_ANDROID

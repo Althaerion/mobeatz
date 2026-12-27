@@ -24,7 +24,25 @@ constexpr int lowMusicUpTo = 60;  // %
 const QString volumeKey = QStringLiteral("mobeatz/announcement_volume");
 const QString warningName = QStringLiteral("vorwarnung"), lastName = QStringLiteral("letzter"),
               halfName = QStringLiteral("haelfte"), fiveMinutesName = QStringLiteral("fuenf-minuten"),
-              doneName = QStringLiteral("geschafft");
+              doneName = QStringLiteral("geschafft"), changeName = QStringLiteral("wechsel"),
+              praiseName = QStringLiteral("zeit"), leftName = QStringLiteral("rest");
+
+// The kinds: id, on the page, the recordings of the example
+const struct {
+    const QString &id;
+    QString title, example;
+} allKinds[] = {{praiseName, QStringLiteral("Geschaffte Zeit"), QStringLiteral("zeit-10-1")},
+                {leftName, QStringLiteral("Restzeit"), QStringLiteral("rest-10-1")},
+                {halfName, QStringLiteral("Hälfte"), QStringLiteral("haelfte-2")},
+                {fiveMinutesName, QStringLiteral("Letzte fünf Minuten"), QStringLiteral("fuenf-minuten-1")},
+                {doneName, QStringLiteral("Geschafft"), QStringLiteral("geschafft-1")},
+                {changeName, QStringLiteral("Wechsel der Vorgabe"), QStringLiteral("stufe-12+dauer-180s")},
+                {warningName, QStringLiteral("Zehn Sekunden vorher"), QStringLiteral("vorwarnung-1")},
+                {lastName, QStringLiteral("Letzter Abschnitt"), QStringLiteral("letzter-1")}};
+
+QString kindKey(const QString &id) { return QStringLiteral("mobeatz/announce/") + id; }
+
+bool wanted(const QString &kind) { return QSettings().value(kindKey(kind), true).toBool(); }
 
 /** Name and sentence of all recordings. */
 const QHash<QString, QString> &recordings() {
@@ -41,6 +59,15 @@ const QHash<QString, QString> &recordings() {
         return all;
     }();
     return all;
+}
+
+/** Of recordings "a+b". */
+Announcement recorded(const QString &names) {
+    const QStringList files = names.split(QLatin1Char('+'));
+    QStringList sentences;
+    for (const QString &file : files)
+        sentences.append(recordings().value(file));
+    return {files, sentences.join(QLatin1Char(' '))};
 }
 
 QString durationText(int seconds) {
@@ -107,9 +134,13 @@ Announcements::Announcements(LiveState &live, QObject *parent)
     : QObject(parent), m_live(live), m_output(AndroidAnnouncer::create()) {
     connect(live.plan(), &PlanState::loaded, this, &Announcements::begin);
     connect(live.plan(), &PlanState::aborted, this, [this] { m_output->stop(); });
-    connect(live.targetTime(), &TargetTime::half, this, [this] { say(next(halfName)); });
-    connect(live.targetTime(), &TargetTime::fiveMinutesLeft, this, [this] { say(next(fiveMinutesName)); });
-    connect(live.targetTime(), &TargetTime::reached, this, [this] { say(next(doneName)); });
+    connect(live.targetTime(), &TargetTime::half, this, [this] { sayNext(halfName, halfName); });
+    connect(live.targetTime(), &TargetTime::fiveMinutesLeft, this, [this] { sayNext(fiveMinutesName, fiveMinutesName); });
+    connect(live.targetTime(), &TargetTime::reached, this, [this] { sayNext(doneName, doneName); });
+    connect(live.targetTime(), &TargetTime::praise, this,
+            [this](int minutes) { sayNext(praiseName, QStringLiteral("zeit-%1").arg(minutes)); });
+    connect(live.targetTime(), &TargetTime::remainingTime, this,
+            [this](int minutes) { sayNext(leftName, QStringLiteral("rest-%1").arg(minutes)); });
 }
 
 int Announcements::halfOf(const QVector<PlanSection> &sections) {
@@ -156,8 +187,8 @@ void Announcements::update() {
     const PlanState &plan = *m_live.plan();
     if (plan.finished() != m_finished) {
         m_finished = plan.finished();
-        if (m_finished && running)
-            say(next(doneName));
+        if (m_finished && !m_live.paused()) // also in a gap of the connection
+            sayNext(doneName, doneName);
         return;
     }
     if (!plan.started())
@@ -175,14 +206,18 @@ void Announcements::update() {
         m_half = 0;
 
     if (entered) {
-        // Older after a gap in the connection, the program runs on in it
+        // Older after the app has slept, the program catches up then
         const Announcement now = Announcement::of(section, section.seconds - remaining <= entering);
-        say(last && m_index > 0 ? now + next(lastName) : now);
+        const bool sayLast = last && m_index > 0 && wanted(lastName);
+        if (wanted(changeName))
+            say(sayLast ? now + next(lastName) : now);
+        else if (sayLast)
+            say(next(lastName));
     } else if (!last && section.seconds >= shortestWarned && before > warning && remaining <= warning &&
              remaining >= warning - late)
-        say(next(warningName));
+        sayNext(warningName, warningName);
     else if (halfIsNow)
-        say(next(halfName));
+        sayNext(halfName, halfName);
 }
 
 void Announcements::say(const Announcement &announcement) {
@@ -190,6 +225,35 @@ void Announcements::say(const Announcement &announcement) {
         return;
     qDebug() << "Mobeatz says" << announcement.sentence << announcement.files;
     m_output->play(announcement, Loudness::of(volume()));
+}
+
+void Announcements::sayNext(const QString &kind, const QString &name) {
+    if (wanted(kind))
+        say(next(name));
+}
+
+QVariantList Announcements::kinds() const {
+    QVariantList all;
+    for (const auto &kind : allKinds) {
+        all.append(QVariantMap{{QStringLiteral("id"), kind.id},
+                               {QStringLiteral("title"), kind.title},
+                               {QStringLiteral("sentence"), recorded(kind.example).sentence},
+                               {QStringLiteral("on"), wanted(kind.id)}});
+    }
+    return all;
+}
+
+void Announcements::setKind(const QString &id, bool on) {
+    if (on == wanted(id))
+        return;
+    QSettings().setValue(kindKey(id), on);
+    emit kindsChanged();
+}
+
+void Announcements::playExample(const QString &id) {
+    for (const auto &kind : allKinds)
+        if (kind.id == id)
+            m_output->play(recorded(kind.example), Loudness::of(volume()));
 }
 
 Announcement Announcements::next(const QString &name) {

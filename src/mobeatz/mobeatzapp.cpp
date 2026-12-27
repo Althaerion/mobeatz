@@ -62,6 +62,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         const qint64 now = m_clock.elapsed();
         resistance()->update(device, now);
         followProgram();
+        m_gap.update(device);
         m_live.update(device, m_manager->heartRateDevice());
         m_live.pulseControl()->update(m_live, device, now);
         m_ftpTransfer.update(device, now);
@@ -82,6 +83,20 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         HeartZones::current().applyToQz(); // the settings of QZ may change them
         m_body.update();
         m_functions.enforce();
+    });
+    connect(&m_gap, &ConnectionGap::becamePause, this, [this](int clock) {
+        if (homeform *home = homeform::singleton())
+            home->pauseSince(clock);
+        m_live.goBackTo(clock);
+        if (m_trainings)
+            m_trainings->goBackTo(m_live.seconds());
+    });
+    connect(m_manager, &bluetooth::bluetoothDeviceConnected, &m_gap, [this](bluetoothdevice *device) {
+        connect(device, &bluetoothdevice::pausedAtTrainer, &m_gap, &ConnectionGap::setPausedAtTrainer, Qt::UniqueConnection);
+    });
+    connect(&m_gap, &ConnectionGap::movingAgain, this, [] {
+        if (homeform *home = homeform::singleton())
+            home->continueAfterGap();
     });
     connect(&m_functions, &AppFunctions::changed, this, [this] {
         for (QObject *metric : m_live.metrics())
@@ -140,6 +155,7 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
             m_trainings->set(id, {{QStringLiteral("template"), templateId}});
         }
         m_live.targetTime()->trainingFinished();
+        m_gap.trainingFinished();
         m_live.cycling()->trainingFinished();
         m_live.musicBeat()->trainingFinished();
     });
@@ -147,6 +163,7 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
     connect(trainings, &TrainingStore::extended, m_live.targetTime(), &TargetTime::trainingFinished);
     connect(trainings, &TrainingStore::extended, m_live.cycling(), &Cycling::trainingFinished);
     connect(trainings, &TrainingStore::extended, m_live.musicBeat(), &MusicBeat::trainingFinished);
+    connect(trainings, &TrainingStore::extended, &m_gap, &ConnectionGap::trainingFinished);
     m_standardTests.setStore(trainings); // after the plan was noted, it adds to that
     connect(trainings, &TrainingStore::changed, this, [this] {
         TemplateState *current = m_live.templateTraining();
@@ -236,7 +253,8 @@ void MobeatzApp::followProgram() {
     homeform *home = homeform::singleton();
     trainprogram *program = home ? home->trainingProgram() : nullptr;
     const bool loaded = program && !program->rows.isEmpty();
-    if ((!loaded || program != m_program) && resistance()->owner() == ResistanceControl::Plan)
+    if ((!loaded || program != m_program) &&
+        (resistance()->owner() == ResistanceControl::Plan || resistance()->interrupted() == ResistanceControl::Plan))
         resistance()->allow(ResistanceControl::Nobody);
     m_program = program;
     if (loaded != m_programLoaded) {
@@ -270,12 +288,12 @@ void MobeatzApp::readReducedMotion() {
 }
 
 // QZ keeps the screen on all the time, unless that is switched off (android_wakelock). Mobeatz then still does it
-// during a training and while the countdown of the Pulserholung runs.
+// during a training, also without a connection, and while the countdown of the Pulserholung runs.
 void MobeatzApp::keepScreenOn() {
 #ifdef Q_OS_ANDROID
     if (QSettings().value(QZSettings::android_wakelock, QZSettings::default_android_wakelock).toBool())
         return;
-    const bool on = m_live.running() || m_recovery.state() == QStringLiteral("measuring");
+    const bool on = m_live.running() || (!m_live.paused() && m_live.seconds() > 0) || m_recovery.state() == QStringLiteral("measuring");
     QtAndroid::runOnAndroidThread([on] {
         const QAndroidJniObject window =
             QtAndroid::androidActivity().callObjectMethod("getWindow", "()Landroid/view/Window;");

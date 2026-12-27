@@ -1,6 +1,7 @@
 #include "resistancecontrol.h"
 
 #include "devices/elliptical.h"
+#include "traininghandover.h"
 
 #include <QQmlEngine>
 
@@ -27,8 +28,9 @@ QString ResistanceControl::refusal() const {
 }
 
 void ResistanceControl::allow(Owner owner) {
-    if (owner == m_owner)
+    if (owner == m_owner && m_interrupted == Nobody)
         return;
+    m_interrupted = Nobody;
     m_owner = owner;
     m_level = 0;
     m_state = Idle;
@@ -89,7 +91,7 @@ void ResistanceControl::expect(int level) {
 }
 
 int ResistanceControl::reported() const {
-    if (!m_device)
+    if (!m_device || TrainingHandover::waitsForValues(*m_device))
         return 0;
     // Some drivers estimate a level from the power, or begin with a fixed one. That says nothing about the trainer
     if (m_device->evaluation.enabled() && m_device->evaluation.resistance().source != Evaluation::Sent)
@@ -102,6 +104,10 @@ void ResistanceControl::update(bluetoothdevice *device, qint64 now) {
     m_now = now;
     const bool connected = device && device->connected();
     if (device != m_device || connected != m_connected) {
+        if (m_connected && m_owner != Nobody) {
+            m_interrupted = m_owner;
+            m_owner = Nobody;
+        }
         m_device = device;
         m_connected = connected;
         m_sentAt = -1;
