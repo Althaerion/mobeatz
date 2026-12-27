@@ -108,6 +108,40 @@ TEST_F(MobeatzLadderTest, ThePulseStandsOnTheFloorOfItsZoneAndNeverLeavesTheLadd
     }
 }
 
+TEST_F(MobeatzLadderTest, ThePointerShowsTheExactHeightOfThePulse) {
+    for (const QSize &size : {landscape, portrait}) {
+        // The floor of the zone, and how far up in it from 0 to 1
+        for (const auto &[heart, zone, part1] : QVector<std::tuple<double, int, double>>{
+                 {90, 1, 0}, {132, 2, 0}, {138.5, 2, 0.5}, {145, 3, 0}, {151, 3, 0.5}, {157, 4, 0}, {163.5, 4, 0.5},
+                 {170, 5, 0}, {176, 5, 0.5}, {179, 5, 0.75}, {182, 5, 1}, {230, 5, 1}}) {
+            LiveState live;
+            StaticTrainer trainer(150, heart, 60, 7);
+            hold(live, trainer, heart, 0, 120);
+            Page page("LiveFrame.qml", properties(live), size);
+            QQuickItem *dot = page["pointerDot"], *line = page["pointerLine"];
+            ASSERT_TRUE(dot && line);
+            const QRectF floor = boxOf(page[part("floor", zone)]), mark = boxOf(page["mark"]);
+            const double top = zone == 5 ? page["ladderView"]->property("ladderTop").toDouble() : floor.top();
+            EXPECT_NEAR(floor.bottom() - part1 * (floor.bottom() - top), boxOf(dot).center().y(), 5) << heart << " of " << size.width();
+            EXPECT_NEAR(boxOf(dot).center().y(), boxOf(line).center().y(), 0.6) << heart;
+            EXPECT_LT(boxOf(dot).right(), mark.left()) << heart;
+            EXPECT_LE(boxOf(line).left(), boxOf(dot).center().x() + 0.1) << heart;
+            EXPECT_GE(boxOf(line).right(), mark.left()) << heart;
+            EXPECT_GT(boxOf(dot).left(), boxOf(page["ladderTexts"]).right()) << heart;
+        }
+    }
+}
+
+TEST_F(MobeatzLadderTest, ThereIsNoPointerWithoutAPulse) {
+    LiveState live;
+    StaticTrainer trainer(150, qQNaN(), 60, 7);
+    live.update(&trainer);
+    Page page("LiveFrame.qml", properties(live), landscape);
+    ASSERT_TRUE(page["pointerDot"] && page["pointerLine"]);
+    EXPECT_FALSE(page["pointerDot"]->isVisible());
+    EXPECT_FALSE(page["pointerLine"]->isVisible());
+}
+
 TEST_F(MobeatzLadderTest, TheCurveFollowsTheTimeWindow) {
     LiveState live;
     StaticTrainer trainer(150, 138, 60, 7);

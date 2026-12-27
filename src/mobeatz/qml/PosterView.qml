@@ -51,6 +51,15 @@ LiveView {
         heart: view.beating ? view.heart.value : 0
         active: !view.reducedMotion
     }
+    PulseGlow { // around the digits
+        x: pulse.x + (view.landscape ? 0 : (pulse.width - pulse.contentWidth) / 2)
+        y: pulse.y
+        width: pulse.contentWidth; height: pulse.height
+        radius: 24
+        inside: 12
+        outer: "#ffb01f"
+        live: view.live; beat: heartBeat.beat; still: view.reducedMotion
+    }
     // Drawn as an outline: letters of this size out of the glyph texture of Text have dents
     Shape {
         id: pulse

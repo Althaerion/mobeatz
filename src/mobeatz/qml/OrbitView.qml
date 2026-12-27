@@ -200,6 +200,12 @@ LiveView {
                 heart: view.beating ? view.heart.value : 0
                 active: !view.reducedMotion
             }
+            PulseGlow { // begins inside the ring and burns over its foot
+                anchors.centerIn: parent
+                width: 1.84 * view.coreRadius; height: width
+                reach: view.coreRadius * 0.36
+                live: view.live; beat: heartBeat.beat; still: view.reducedMotion
+            }
             HeartShape {
                 objectName: "heartShape"
                 visible: view.beating

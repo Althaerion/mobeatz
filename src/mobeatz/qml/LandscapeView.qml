@@ -337,6 +337,12 @@ LiveView {
             radius: width / 2
             color: "#30ffffff"
         }
+        PulseGlow {
+            anchors.centerIn: parent
+            width: 2 * view.sunRadius; height: width
+            reach: view.sunRadius * 0.42
+            live: view.live; beat: heartBeat.beat; still: view.reducedMotion
+        }
         Rectangle {
             anchors.centerIn: parent
             width: 2 * view.sunRadius; height: width; radius: width / 2
