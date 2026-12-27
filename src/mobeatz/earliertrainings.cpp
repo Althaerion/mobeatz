@@ -45,6 +45,11 @@ void EarlierTrainings::trainingStarted() {
     updateSoon();
 }
 
+void EarlierTrainings::trainingResumed(const QString &id) {
+    m_today = id;
+    updateSoon();
+}
+
 // An import changes the store many times in a row
 void EarlierTrainings::updateSoon() {
     if (m_waiting || !m_open)

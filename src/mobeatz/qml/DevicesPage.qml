@@ -9,6 +9,7 @@ Rectangle {
     property bool simulated: false
     property bool beltsOffered: true // the function is on, else QZ is kept from using one
     onBeltsOfferedChanged: if (!beltsOffered) belts = false
+    property string notice // below the title
     property bool canClose: false // there is a training to go back to
     property real insetLeft: 0
     property real insetRight: 0
@@ -62,6 +63,15 @@ Rectangle {
             text: page.belts ? "Pulsgurt wählen" : "Trainer wählen"
             color: Style.text
             font { family: Style.numberFont; pixelSize: 26 }
+        }
+        Text {
+            objectName: "devicesNotice"
+            width: parent.width
+            visible: page.notice !== ""
+            text: page.notice
+            color: Style.accent
+            wrapMode: Text.WordWrap
+            font { family: Style.textFont; pixelSize: 16 }
         }
         Row {
             visible: page.beltsOffered

@@ -18,6 +18,13 @@ function duration(seconds) {
     var h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = seconds % 60
     return h > 0 ? h + ":" + two(m) + ":" + two(s) : m + ":" + two(s)
 }
+// Of TrainingResume.offer
+function offer(training) {
+    function time(date) { return date.getHours() + ":" + (date.getMinutes() < 10 ? "0" : "") + date.getMinutes() }
+    if (training.id === undefined) return ""
+    return time(training.start) + " bis " + time(training.end) + " Uhr, " + duration(training.seconds) + " trainiert"
+           + (training.trainer ? "\n" + training.trainer : "")
+}
 function number(value, decimals) {
     return value === undefined || isNaN(value) ? "–" : value.toFixed(decimals || 0).replace(".", ",").replace("-", "−")
 }

@@ -3,6 +3,7 @@
 
 #include "evaluation.h"
 #include "pulseevent.h"
+#include "sessionline.h"
 
 #include <QDateTime>
 #include <QStringList>
@@ -51,6 +52,10 @@ struct TrainingInfo {
     QString plan;       // the Vorgabe it followed
     QString templateId; // id of the training that ran along (Vorlage)
     QStringList recordings; // file names in RawRecorder::folder(), more than one after a reconnection
+    QString resume; // ResumeState::toString()
+
+    /** When its last value was measured, about. */
+    QDateTime end() const;
 
     /** The own name, else one with the date. */
     QString title() const;
@@ -86,6 +91,9 @@ struct Training {
      * evaluates a training takes TrainingStore::load(), which applies the corrections.
      */
     static Training read(const QString &file);
+    /** The lines homeform had for this file, one per second with the gaps, to go on with them (Fortsetzen). Without
+        laps, targets and the single beats, a file does not give them back. Empty if read() finds no training. */
+    static QList<SessionLine> lines(const QString &file);
 };
 
 #endif // MOBEATZ_TRAINING_H

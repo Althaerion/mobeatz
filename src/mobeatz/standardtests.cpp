@@ -56,6 +56,18 @@ void StandardTests::store(const QString &id, bool isNew) {
     m_store->set(id, columns);
 }
 
+void StandardTests::resume(const QString &plan, const LiveState &live) {
+    m_run = Run::fromString(plan);
+    if (m_run.level > 0 && !m_run.complete())
+        m_run.interrupted = true;
+    m_storedId.clear();
+    m_started = live.plan().started() && StandardTest::levelOf(live.plan().id()) > 0;
+    m_lost = false;
+    m_seconds = live.seconds();
+    m_trainingBegun = true;
+    emit changed();
+}
+
 void StandardTests::update(const LiveState &live, bluetoothdevice *device, qint64 now) {
     const PlanState &plan = live.plan();
     const qint64 passed = now - m_now;

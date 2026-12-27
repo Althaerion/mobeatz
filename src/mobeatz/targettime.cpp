@@ -77,6 +77,13 @@ void TargetTime::trainingFinished() {
     emit changed();
 }
 
+void TargetTime::resume(int minutes, int second) {
+    m_minutes = offered() ? qBound(0, minutes, longest) : 0;
+    m_elapsed = m_seconds = second;
+    m_lost = false;
+    emit changed();
+}
+
 void TargetTime::announce(int before) {
     if (m_minutes == 0) {
         announceBetween(before);

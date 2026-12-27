@@ -2,6 +2,8 @@
 
 #include "livestate.h"
 
+#include <QJsonArray>
+
 QVariantList PlanState::sections() const {
     QVariantList list;
     for (const PlanSection &section : m_sections)
@@ -210,7 +212,17 @@ void PlanState::update(const LiveState &live) {
         m_trainingName = m_plan.name;
         ask();
     }
+    // Both count for themselves and are a second apart now and then
+    if (const int ahead = elapsed() - live.seconds(); qAbs(ahead - m_ahead) > 1)
+        m_ahead = ahead;
     emit changed();
+}
+
+int PlanState::elapsed() const {
+    int seconds = -m_remaining;
+    for (int i = 0; i <= m_index; i++)
+        seconds += m_sections.at(i).seconds;
+    return seconds;
 }
 
 void PlanState::goBack(int seconds) {
@@ -226,5 +238,54 @@ void PlanState::trainingStarted() {
     m_finished = false;
     m_trainingId.clear();
     m_trainingName.clear();
+    emit changed();
+}
+
+QJsonObject PlanState::toJson() const {
+    if (m_trainingId.isEmpty())
+        return {};
+    QJsonObject object{{QStringLiteral("id"), m_trainingId}, {QStringLiteral("name"), m_trainingName}};
+    if (started()) {
+        QJsonArray groups;
+        for (const PlanGroup &group : m_plan.groups) {
+            QJsonArray sections;
+            for (const PlanSection &section : group.sections)
+                sections.append(QJsonArray{section.seconds, PlanSection::id(section.kind), section.value});
+            groups.append(QJsonObject{{QStringLiteral("times"), group.times}, {QStringLiteral("sections"), sections}});
+        }
+        object[QStringLiteral("groups")] = groups;
+        object[QStringLiteral("ahead")] = m_ahead;
+    }
+    return object;
+}
+
+void PlanState::resume(const QJsonObject &noted, int second) {
+    trainingStarted();
+    TrainingPlan plan;
+    plan.id = noted[QStringLiteral("id")].toString();
+    plan.name = noted[QStringLiteral("name")].toString();
+    for (const QJsonValue &group : noted[QStringLiteral("groups")].toArray()) {
+        PlanGroup one;
+        one.times = group[QStringLiteral("times")].toInt();
+        for (const QJsonValue &value : group[QStringLiteral("sections")].toArray()) {
+            PlanSection section;
+            section.seconds = value[0].toInt();
+            section.value = value[2].toInt();
+            if (PlanSection::fromId(value[1].toString(), &section.kind))
+                one.sections.append(section);
+        }
+        plan.groups.append(one);
+    }
+    const int ahead = noted[QStringLiteral("ahead")].toInt(), passed = second + ahead;
+    if (!plan.groups.isEmpty() && passed < plan.seconds() && load(plan)) {
+        m_program->restart();
+        m_program->goTo(passed);
+        m_index = qMin(m_program->currentRowIndex(), m_sections.size() - 1);
+        m_remaining = QTime(0, 0).secsTo(m_program->currentRowRemainingTime());
+        m_ahead = ahead;
+        m_started = true;
+    }
+    m_trainingId = plan.id;
+    m_trainingName = plan.name;
     emit changed();
 }

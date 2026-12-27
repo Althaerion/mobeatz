@@ -22,6 +22,7 @@
 #include "resistancecontrol.h"
 #include "settingsdirectory.h"
 #include "standardtests.h"
+#include "trainingresume.h"
 #include "trainingstore.h"
 
 #include <QElapsedTimer>
@@ -62,6 +63,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(PulseRecovery *recovery READ recovery CONSTANT)
     /** Null in tests without stored trainings. */
     Q_PROPERTY(TrainingStore *trainings READ trainings CONSTANT)
+    /** Fortsetzen: the question whether the last training goes on. */
+    Q_PROPERTY(TrainingResume *resume READ resume CONSTANT)
     /** The Datensicherung. Null without stored trainings. */
     Q_PROPERTY(Backup *backup READ backup CONSTANT)
     /** Null in tests without it. */
@@ -96,6 +99,7 @@ class MobeatzApp : public QObject {
     AppFunctions *functions() { return &m_functions; }
     SettingsDirectory *settings() { return &m_settings; }
     TrainingStore *trainings() { return m_trainings; }
+    TrainingResume *resume() { return &m_resume; }
     /** Before the pages are loaded. */
     void setTrainings(TrainingStore *trainings);
     Backup *backup() { return m_backup; }
@@ -118,6 +122,10 @@ class MobeatzApp : public QObject {
     /** The stored training with this id runs along with the next or current training, none with an empty id. False if
         it has no values or is excluded from comparisons, then the one before stays. */
     Q_INVOKABLE bool chooseTemplate(const QString &id);
+    /** The stored training with this id goes on with the connected trainer, paused until somebody moves. Each control of
+        the resistance is off. What has been trained since then is dropped, that was the time until the answer. False if
+        its file cannot give it back, then nothing has changed. */
+    bool resumeTraining(const QString &id);
 
   signals:
     /** The app was in the background and is in front again. */
@@ -152,6 +160,7 @@ class MobeatzApp : public QObject {
     Replay m_replay{this};
     StandardTests m_standardTests;
     PulseRecovery m_recovery;
+    TrainingResume m_resume{this};
     QPointer<trainprogram> m_program;
     bool m_programLoaded = false;
     AppFunctions m_functions;

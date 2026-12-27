@@ -1207,6 +1207,8 @@ public:
     /** Mobeatz: see ConnectionGap::becamePause() and movingAgain(). */
     void pauseSince(int clock);
     void continueAfterGap();
+    /** Mobeatz: a stored training goes on with these lines, paused. What was trained since then is dropped. */
+    void resumeTraining(const QList<SessionLine> &lines);
     /** Mobeatz: replaces the program by these rows, without rows by none. Starts with the training. */
     trainprogram *setTrainingProgram(const QList<trainrow> &rows, const QString &name);
     void updateGearsValue();

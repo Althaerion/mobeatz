@@ -41,6 +41,8 @@ class Replay : public QObject {
     Q_INVOKABLE bool start(const QString &id, bool allowed);
     /** Takes away the Vorgabe and the Vorlage. The training goes on. */
     Q_INVOKABLE void stop();
+    /** The training goes on (Fortsetzen), with the Vorgabe and the Vorlage it had. */
+    void resume();
     /** The new training is stored. */
     void finish() { setId(QString()); }
 
