@@ -33,8 +33,7 @@ LiveView {
     property real flare: {
         if (!pulseEffect || zone < 4) return 0
         if (zone === 4) return 0.08
-        var from = live.zoneLimits[4], to = live.zoneLimits[5]
-        return 0.14 + 0.14 * Math.max(0, Math.min(1, (heart.value - from) / Math.max(1, to - from)))
+        return 0.14 + 0.14 * Style.withinZone5(heart.value, live.zoneLimits)
     }
     Behavior on flare { enabled: view.animated; NumberAnimation { duration: 400 } }
 

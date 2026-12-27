@@ -61,8 +61,7 @@ LiveView {
         property real heat: {
             if (!view.pulseEffect || view.zone < 4) return 0
             if (view.zone === 4) return 0.35
-            var from = view.live.zoneLimits[4], to = view.live.zoneLimits[5]
-            return 0.55 + 0.45 * Math.max(0, Math.min(1, (view.heart.value - from) / Math.max(1, to - from)))
+            return 0.55 + 0.45 * Style.withinZone5(view.heart.value, view.live.zoneLimits)
         }
         Behavior on heat { enabled: view.animated; NumberAnimation { duration: 800 } }
         readonly property real radius: view.sunRadius

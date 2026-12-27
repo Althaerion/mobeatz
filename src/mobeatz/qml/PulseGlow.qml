@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import "."
 
 // Glow around the part of a view that shows the pulse. In zone 4 a band that beats with the heart, in zone 5 it breaks
 // into flames, the longer the farther the pulse is above the limit. The zone is always that of the pulse.
@@ -22,8 +23,7 @@ Item {
     // 0 up to zone 4, in zone 5 from 0.15 at its limit to 1 at the maximum heart rate
     readonly property real heat: {
         if (zone < 5) return 0
-        var from = live.zoneLimits[4], to = live.zoneLimits[5]
-        return 0.15 + 0.85 * Math.max(0, Math.min(1, (heart.value - from) / Math.max(1, to - from)))
+        return 0.15 + 0.85 * Style.withinZone5(heart.value, live.zoneLimits)
     }
 
     readonly property bool wanted: { // by the nearest item around that says so (LiveView.pulseEffect)

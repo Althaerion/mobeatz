@@ -46,6 +46,11 @@ QtObject {
         return mix(palette[zone - 1], palette[zone], Math.max(0, Math.min(1, (heart - limits[zone - 1] + 1) / 4)))
     }
 
+    // How far the pulse is within zone 5: 0 at its limit, 1 at the maximum heart rate. limits: LiveState.zoneLimits
+    function withinZone5(heart, limits) {
+        return Math.max(0, Math.min(1, (heart - limits[4]) / Math.max(1, limits[5] - limits[4])))
+    }
+
     function luminance(c) {
         function part(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
         c = Qt.lighter(c, 1)
