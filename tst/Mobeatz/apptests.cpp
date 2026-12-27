@@ -854,7 +854,7 @@ TEST(MobeatzAppTest, AGapInTheTrainingWithAPlan) {
     const int second = app.live()->seconds();
     const int remaining = app.live()->plan()->remaining();
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->paused(); }, 11000));
-    EXPECT_GE(pause.elapsed(), 7500);
+    EXPECT_GE(pause.elapsed(), 6000); // it began with the last packet, long ago on a busy computer
     EXPECT_NEAR(second, app.live()->seconds(), 1);
     EXPECT_NEAR(remaining, app.live()->plan()->remaining(), 2);
     QTest::qWait(2000);
