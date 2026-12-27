@@ -60,6 +60,10 @@ _Avoid_: Backup, Export
 Eine vollständige Live-Darstellung des laufenden **Trainings** mit eigenem Aufbau, etwa Landschaft oder Orbit.
 _Avoid_: Theme, Skin, Screen
 
+**Design**:
+Das Muster, aus dem eine **Ansicht** entsteht. Aus einem Design können mehrere Ansichten mit eigenen **Anzeigefeldern** entstehen („Plakat“, „Plakat 2“).
+_Avoid_: Vorlage, Theme
+
 **Anzeigefeld**:
 Eine Stelle in einer **Ansicht**, der ein beliebiger Messwert zugewiesen werden kann.
 _Avoid_: Kachel, Tile, Widget

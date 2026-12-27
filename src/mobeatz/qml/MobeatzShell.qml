@@ -26,19 +26,25 @@ Item {
     property bool targetTimeOpen: false // the choice of the Zielzeit
     property bool ftpOpen: false // the question for the FTP
 
-    // The view Cycling comes once by itself when a bike connects. Whoever wipes away from it keeps the other view, also
-    // after a lost connection
+    // The view Cycling comes once by itself when a bike connects, the first one of several. Whoever wipes away from it
+    // keeps the other view, also after a lost connection. Hidden it stays away. Removed it comes, too, and stands behind
+    // the others as long as this bike is there, but not on the list of the user
     readonly property bool onBike: connected && live.cycling.bike
     property bool cyclingOffered: false
-    property bool cyclingView: false // it is shown, for the next frame
+    property bool cyclingGuest: false // the user has removed it
+    property string cyclingView // id of the one that is shown, for the next frame
+    readonly property var views: cyclingGuest && !ViewOrder.has("cycling") ? ViewOrder.shown.concat(ViewOrder.view("cycling")) : ViewOrder.shown
     function offerCycling() {
         if (!training || (connected && !live.cycling.bike)) {
             cyclingOffered = false
-            cyclingView = false
+            cyclingView = ""
+            if (cyclingGuest && frameLoader.item) frameLoader.item.showLast()
+            cyclingGuest = false
         } else if (onBike && !cyclingOffered) {
             cyclingOffered = true
-            cyclingView = true
-            if (frameLoader.item) frameLoader.item.showCycling()
+            cyclingGuest = !ViewOrder.has("cycling")
+            cyclingView = cyclingGuest ? "cycling" : ViewOrder.firstShown("cycling")
+            if (frameLoader.item) frameLoader.item.show(cyclingView)
         }
     }
     onOnBikeChanged: offerCycling()
@@ -218,8 +224,9 @@ Item {
                 onSimulatedLevelTurned: shell.app.turnSimulatedLevel(change)
                 insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
-                cyclingFirst: shell.cyclingView
-                onViewChosen: shell.cyclingView = shell.onBike && id === "cycling"
+                views: shell.views
+                firstView: shell.cyclingView
+                onViewChosen: shell.cyclingView = shell.onBike && view.design === "cycling" ? view.id : ""
                 onDevicesClicked: shell.devicesOpen = true
                 onFtpClicked: shell.ftpOpen = true
                 onPageRequested: shell.openPage(source)

@@ -91,6 +91,8 @@ Item {
         target: view.live
         function onSecondsChanged() { view.follow() }
     }
+    property bool alive: true // see Later
+    Component.onDestruction: alive = false
     Component.onCompleted: { shownSeconds = live ? live.seconds : 0; lastTick = Date.now(); ready = true }
     // For animations of values: without one a view appears with the current values instead of moving there
     property bool ready: false

@@ -81,7 +81,7 @@ LiveView {
     }
     Connections {
         target: view.templateTraining
-        function onChanged() { Qt.callLater(view.draw) }
+        function onChanged() { Later.run(view, "draw") }
     }
     Connections {
         target: view.live
@@ -89,9 +89,9 @@ LiveView {
         function onZoneLimitsChanged() { view.draw() }
     }
     onTimeWindowChanged: draw()
-    onNowXChanged: Qt.callLater(draw)
-    onPastXChanged: Qt.callLater(draw)
-    onFloorHeightChanged: Qt.callLater(draw)
+    onNowXChanged: Later.run(view, "draw")
+    onPastXChanged: Later.run(view, "draw")
+    onFloorHeightChanged: Later.run(view, "draw")
 
     // ---- Picture
     Rectangle { anchors.fill: parent; color: "#ffffff" }
