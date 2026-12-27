@@ -98,6 +98,7 @@ Item {
             }
             Loader {
                 id: extraFields
+                z: -1 // the shade of the poster goes over it
                 active: page.extended && page.wanted
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 sourceComponent: ExtraFields {

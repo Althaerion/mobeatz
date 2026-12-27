@@ -123,7 +123,9 @@ TEST_F(MobeatzPlanViewTest, ThePosterDarkensWithTheSection) {
         switchExtraFields(settings.qsettings, true);
         Page more("LiveFrame.qml", properties(), size);
         QTest::qWait(50);
-        EXPECT_GE(boxOf(more["sectionProgress"]).bottom(), size.height()) << "down to the edge, also behind the extra fields";
+        const QImage image = more.window.grabWindow(); // down to the edge, also behind the extra fields
+        const int bottom = image.height() - 4;
+        EXPECT_LT(qGray(image.pixel(4, bottom)), qGray(image.pixel(image.width() - 4, bottom)) - 3) << size.width();
         switchExtraFields(settings.qsettings, false);
     }
     plan.abort();
