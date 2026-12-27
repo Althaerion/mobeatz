@@ -25,6 +25,8 @@
         <file>qml/FieldEditor.qml</file>
         <file>qml/FrameButton.qml</file>
         <file>qml/FtpCard.qml</file>
+        <file>qml/FtpSuggestionPanel.qml</file>
+        <file>qml/FtpTransferPanel.qml</file>
         <file>qml/FunctionRow.qml</file>
         <file>qml/HealthConnectPage.qml</file>
         <file>qml/HeartBeat.qml</file>

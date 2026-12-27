@@ -454,6 +454,8 @@ Item {
         active: shell.ftpOpen && possible
         sourceComponent: FtpCard {
             body: shell.app.body
+            suggestion: shell.app.ftpSuggestion
+            transfer: shell.app.ftpTransfer
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
             onCloseRequested: shell.ftpOpen = false

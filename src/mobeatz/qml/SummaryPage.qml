@@ -64,6 +64,11 @@ MobeatzPage {
                 landscape: page.landscape
             }
 
+            FtpSuggestionPanel {
+                width: page.landscape ? columns.columnWidth : parent.width
+                suggestion: page.app && page.summary.simulated === false ? page.app.ftpSuggestion : null
+            }
+
             Grid {
                 id: columns
                 width: parent.width
