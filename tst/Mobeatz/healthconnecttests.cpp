@@ -191,6 +191,24 @@ TEST_F(MobeatzHealthConnectTest, ASecondExportOfTheSameTrainingGoesOnlyIfItIsLon
     EXPECT_EQ("waiting", state(id));
 }
 
+// Android writes under the id: the same one replaces what is there
+TEST_F(MobeatzHealthConnectTest, AResumedTrainingGoesAgainWithTheSameIdAndThePause) {
+    const QString id = storeTraining(*store, start, 60);
+    health->onResult(id, "sent", "");
+    ASSERT_TRUE(store->resume(id, start.addSecs(300).toMSecsSinceEpoch()));
+    StaticTrainer trainer(100, 120, 60, 6);
+    trainer.setSeconds(60);
+    LiveState live;
+    live.update(&trainer);
+    store->track(live, QString(), {}, QString(), start.addSecs(300).toMSecsSinceEpoch());
+    EXPECT_EQ(1, health->sent.size()) << "not before it is over";
+    EXPECT_EQ(id, storeTraining(*store, start, 90));
+    ASSERT_EQ(2, health->sent.size());
+    EXPECT_EQ(id, health->sent.at(1)["id"].toString());
+    EXPECT_EQ(90, health->sent.at(1)["power"].toArray().size());
+    EXPECT_EQ((QJsonArray{59, 240}), health->sent.at(1)["pauses"].toArray());
+}
+
 TEST_F(MobeatzHealthConnectTest, AFailureKeepsItsReasonUntilItIsSentAgain) {
     const QString id = storeTraining(*store, start, 60);
     health->onResult(id, "failed", "Health Connect antwortet nicht.");
