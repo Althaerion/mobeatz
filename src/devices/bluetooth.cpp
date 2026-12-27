@@ -1354,6 +1354,8 @@ void bluetooth::deviceDiscovered(const QBluetoothDeviceInfo &device) {
                     };
                     if (forcedDriver == TrainerDriver::treadmill) {
                         start(horizonTreadmill = new horizontreadmill(noWriteResistance, noHeartService));
+                    } else if (forcedDriver == TrainerDriver::cycling && TrainerDriver::bikeWithoutFtms(b)) {
+                        start(npeCableBike = new npecablebike(noWriteResistance, noHeartService));
                     } else if (forcedDriver == TrainerDriver::cycling) {
                         start(ftmsBike = new ftmsbike(noWriteResistance, noHeartService, bikeResistanceOffset,
                                                       bikeResistanceGain));

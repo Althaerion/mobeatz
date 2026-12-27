@@ -13,7 +13,7 @@ namespace IcgPackets {
 
 const QBluetoothUuid ownService(QStringLiteral("6e400003-b5a3-f393-e0a9-e50e24dcca9e")); // what the bike sends there
 const QBluetoothUuid cadenceMeasurement(quint16(0x2A5B)), powerMeasurement(quint16(0x2A63)),
-    heartMeasurement(quint16(0x2A37));
+    heartMeasurement(quint16(0x2A37)), indoorBikeData(quint16(0x2AD2));
 
 struct Second {
     int level = 31;
@@ -85,6 +85,16 @@ inline QByteArray powerPacket(int watt) {
 }
 
 inline QByteArray heartPacket(int heart) { return QByteArray(1, 0) + char(heart); }
+
+/** Indoor Bike Data of a bike with FTMS: speed, cadence, level, power and heart rate. */
+inline QByteArray fitnessMachinePacket(const Second &second) {
+    QByteArray packet;
+    for (const int value : {0x0264, second.cadence * 28, second.cadence * 2, second.level, second.watt}) {
+        packet.append(char(value & 0xFF));
+        packet.append(char(value >> 8));
+    }
+    return packet + char(second.heart);
+}
 
 } // namespace IcgPackets
 
