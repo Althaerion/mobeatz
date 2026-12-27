@@ -15,8 +15,8 @@ class LiveState;
 class bluetoothdevice;
 
 /**
- * The beat of the music (Takt), part of the live state: heard by the microphone or tapped by the person, and the
- * cadence that fits it. Only the person starts the microphone, nothing resumes it by itself.
+ * The beat of the music (Takt), part of the live state: heard in what the phone plays or by the microphone, or tapped
+ * by the person, and the cadence that fits it. Only the person starts to listen, nothing resumes it by itself.
  */
 class MusicBeat : public QObject {
     Q_OBJECT
@@ -35,23 +35,25 @@ class MusicBeat : public QObject {
 
     /** Why the microphone is not offered, empty if it is. */
     Q_PROPERTY(QString microphoneObstacle READ microphoneObstacle NOTIFY changed)
+    /** What the phone plays itself can be heard on this system. */
+    Q_PROPERTY(bool phoneSoundOffered READ phoneSoundOffered CONSTANT)
     /** The person is being asked for the permission. */
     Q_PROPERTY(bool asking READ asking NOTIFY changed)
-    /** Why the microphone has ended by itself. */
+    /** Why listening has ended by itself, or why nothing is heard. */
     Q_PROPERTY(QString notice READ notice NOTIFY changed)
     /** Taps of the current row, the beat comes with the fourth. */
     Q_PROPERTY(int taps READ taps NOTIFY changed)
-    /** The page of it is open. Without a training the microphone runs only there. */
+    /** The page of it is open. Without a training it listens only there. */
     Q_PROPERTY(bool pageOpen READ pageOpen WRITE setPageOpen NOTIFY changed)
 
   public:
-    enum Source { Taps, Microphone };
+    enum Source { Taps, Microphone, PhoneSound };
     Q_ENUM(Source)
 
     static constexpr int lowestCadence = 50, highestCadence = 110;
     static constexpr double keepTime = 8;          ///< s, a break in a song
     static constexpr double timeTrue = 10;         ///< s, for so long the next beats are known from the last one
-    static constexpr double longestBreak = 5 * 60; ///< s without pedalling, then the microphone ends
+    static constexpr double longestBreak = 5 * 60; ///< s without pedalling, then listening ends
 
     /** s, the clock of all times here: steady_clock, on Android the same as System.nanoTime(). */
     static double clock();
@@ -60,6 +62,7 @@ class MusicBeat : public QObject {
     ~MusicBeat() override;
     /** Takes it over. */
     void setMicrophone(SoundInput *input);
+    void setPhoneSound(SoundInput *input);
     /** For tests: another clock than clock(). */
     void setClock(std::function<double()> clock) { m_clock = clock; }
 
@@ -71,6 +74,7 @@ class MusicBeat : public QObject {
     QVariantList cadences() const;
     double cadence() const;
     QString microphoneObstacle() const { return m_obstacle; }
+    bool phoneSoundOffered() const { return m_phoneSound->obstacle().isEmpty(); }
     bool asking() const { return m_asking; }
     QString notice() const { return m_notice; }
     int taps() const { return m_taps.count(); }
@@ -80,6 +84,8 @@ class MusicBeat : public QObject {
     Q_INVOKABLE void tap();
     /** Asks for the permission if needed. */
     Q_INVOKABLE void useMicrophone();
+    /** The same, on each device and with a headset. */
+    Q_INVOKABLE void usePhoneSound();
     Q_INVOKABLE void useTaps();
     /** One of cadences(). Counts until the beat clearly changes. */
     Q_INVOKABLE void chooseCadence(bool fast);
@@ -98,8 +104,10 @@ class MusicBeat : public QObject {
 
   private:
     void readObstacle();
-    void readMicrophone(bool appVisible);
-    void endMicrophone(const QString &notice);
+    void listen(Source source);
+    void readSound(bool appVisible);
+    void endListening(const QString &notice);
+    bool listening() const { return m_source != Taps; }
     void take(const MusicalBeat &found);
     void forget();
     void planBeat();
@@ -107,6 +115,7 @@ class MusicBeat : public QObject {
 
     std::function<double()> m_clock = &MusicBeat::clock;
     QScopedPointer<SoundInput> m_microphone;
+    QScopedPointer<SoundInput> m_phoneSound;
     BeatTracker m_tracker;
     TappedBeat m_taps;
     Source m_source = Taps;
