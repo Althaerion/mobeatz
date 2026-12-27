@@ -13,7 +13,7 @@ class bluetoothdevice;
  *
  * Events are collected and every few seconds appended to the file as one block, on a thread of its own. Without a
  * folder nothing is recorded (tests, other programs that use the library). A file begins with the first packet and
- * with every training started afterwards.
+ * with every further training of the same connection.
  *
  * bluetoothdevice.h includes this header: what is private belongs into the .cpp, a change here rebuilds all drivers.
  */
