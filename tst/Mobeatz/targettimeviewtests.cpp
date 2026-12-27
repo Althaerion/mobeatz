@@ -128,7 +128,9 @@ TEST_F(MobeatzTargetTimeViewTest, EveryViewShowsTheProgressAndKeepsItsPartsApart
     EvaluationState evaluation;
     for (const char *id : views) {
         showView(id);
-        for (const QSize &size : {landscape, portrait}) {
+        for (const auto &[size, extra] : {std::pair(landscape, false), {portrait, false}, {landscape, true}, {portrait, true},
+                                          {QSize(788, 427), true}, {QSize(427, 840), true}}) {
+            switchExtraFields(settings.qsettings, extra);
             LiveState state;
             StaticTrainer trainer(150, 140, 60, 7);
             trainer.setProperty(LiveState::simulatedProperty, true); // the badge, as in the other checks of the views
