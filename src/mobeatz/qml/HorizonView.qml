@@ -56,7 +56,7 @@ LiveView {
     }
     ShaderEffect { // the sun with its lower part in stripes, and its glow. Ends at the horizon
         id: sun
-        objectName: "sun"
+        objectName: "sunGlow"
         // Of the effect: 0 up to zone 3, a step in zone 4, in zone 5 more the farther the pulse is above its limit
         property real heat: {
             if (!view.pulseEffect || view.zone < 4) return 0

@@ -50,7 +50,13 @@ TEST_F(MobeatzHorizonViewTest, ShowsThePulseInTheSunTheZoneNameAndTheValues) {
         EXPECT_EQ(QStringLiteral("78"), page.text("field1"));
         EXPECT_EQ(QStringLiteral("12"), page.text("field2"));
         EXPECT_EQ(QStringLiteral("efficiency"), page["field3"]->property("metricId").toString());
-        EXPECT_TRUE(boxOf(page["sun"]).contains(boxOf(page["pulse"]).center())) << size.width();
+        EXPECT_TRUE(boxOf(page["sunGlow"]).contains(boxOf(page["pulse"]).center())) << size.width();
+        // The disc itself stays clear of the buttons, only its glow goes behind them
+        const QPointF middle = boxOf(page["pulse"]).center();
+        const double radius = number(page, "sunGlow", "radius") * 1.035;
+        for (const char *button : {"pauseButton", "moreButton", "fieldTime"})
+            EXPECT_FALSE(QRectF(boxOf(page["sunGlow"]).center().x() - radius, middle.y() - radius * 0.87, 2 * radius,
+                                2 * radius).intersects(boxOf(page[button]))) << button << " " << size.width();
     }
 }
 
@@ -119,7 +125,7 @@ TEST_F(MobeatzHorizonViewTest, TheSunGlowsStrongerFromZone4AndTheSwitchTakesThat
     for (const double heart : {150.0, 163.0, 171.0, 182.0}) {
         ride(heart);
         Page page("LiveFrame.qml", properties(true), landscape);
-        const double heat = number(page, "sun", "heat");
+        const double heat = number(page, "sunGlow", "heat");
         EXPECT_EQ(heart < 157, heat == 0) << heart;
         if (heart >= 157) {
             EXPECT_GT(heat, before) << heart;
@@ -136,16 +142,16 @@ TEST_F(MobeatzHorizonViewTest, TheSunGlowsStrongerFromZone4AndTheSwitchTakesThat
         page.clickMore("fieldsButton");
         QTest::qWait(300);
         page.click("effectButton");
-        EXPECT_TRUE(QTest::qWaitFor([&] { return number(page, "sun", "heat") == 0; }, 2000)) << size.width();
+        EXPECT_TRUE(QTest::qWaitFor([&] { return number(page, "sunGlow", "heat") == 0; }, 2000)) << size.width();
         page["heartBeat"]->setProperty("active", true);
         EXPECT_TRUE(beats(page));
 
         Page without("LiveFrame.qml", properties(true), size);
         QTest::qWait(300);
-        const QRectF box = boxOf(without["sun"]);
+        const QRectF box = boxOf(without["sunGlow"]);
         const double ratio = double(glowing.width()) / size.width();
-        // Beside the sun, where only the glow is: the sun is as large as the box of its item is high at the left edge
-        const QPoint beside = (QPointF(box.center().x() - number(without, "sun", "radius") * 1.15, box.center().y()) * ratio).toPoint();
+        // Beside the sun, where only the glow is
+        const QPoint beside = (QPointF(box.center().x() - number(without, "sunGlow", "radius") * 1.15, box.center().y()) * ratio).toPoint();
         settings.qsettings.remove(QStringLiteral("mobeatz/fields"));
         settings.qsettings.sync();
         Page with("LiveFrame.qml", properties(true), size);

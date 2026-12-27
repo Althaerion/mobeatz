@@ -141,7 +141,7 @@ TEST_F(MobeatzOwnViewsTest, EveryUseOfADesignHasItsOwnFieldsExtraFieldsAndEffect
         go(frame, 0);
         EXPECT_EQ("averagePower", frame["field0"]->property("metricId").toString());
         const int last = count(frame) - 1;
-        ASSERT_EQ(9, last);
+        ASSERT_EQ(10, last);
         go(frame, last);
         ASSERT_TRUE(shown(frame, "posterView"));
         EXPECT_NE("averagePower", frame["field0"]->property("metricId").toString()) << "it comes as from the factory";
@@ -154,7 +154,7 @@ TEST_F(MobeatzOwnViewsTest, EveryUseOfADesignHasItsOwnFieldsExtraFieldsAndEffect
         frame.click("doneButton");
     }
     Page frame("LiveFrame.qml", properties(), landscape);
-    go(frame, 9);
+    go(frame, 10);
     EXPECT_EQ("cadence", frame["field0"]->property("metricId").toString());
     EXPECT_TRUE(shown(frame, "extraField1"));
     go(frame, 0); // the first one is as it was

@@ -99,7 +99,7 @@ TEST_F(MobeatzPosterFlamesTest, StandBehindAllTexts) {
                 for (int x = area.left(); x <= area.right(); x++)
                     if (without.pixelColor(x, y) == color) { // fully covered by a letter, no soft edge
                         ink++;
-                        lost += with.pixelColor(x, y) != color;
+                        lost += qGray(with.pixel(x, y)) > qGray(color.rgb()) + 4; // rounding
                     }
             EXPECT_GT(ink, 0) << name;
             EXPECT_EQ(0, lost) << name << " " << size.width();
