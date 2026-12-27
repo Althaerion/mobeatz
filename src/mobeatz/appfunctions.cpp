@@ -193,6 +193,8 @@ const QVector<AppFunction> &AppFunctions::table() {
         // MusicBeat asks isOn()
         {"musicBeat", beta, "Musiktakt", "Erkennt den Takt deiner Musik aus dem Ton des Handys, mit dem Mikrofon oder durch Mittippen", false,
          false, {}, {"musicBeat"}, {}, {}, {}},
+        // LevelSuggestion asks isOn()
+        {"levelSuggestion", beta, "Stufenvorschlag", "Sagt dir am Rad, welche Stufe zu deiner Farbe passt", false, false, {}, {}, {}, {}, {}},
         // FtpTransfer asks isOn()
         {"ftpTransfer", beta, "FTP ans Rad senden", "Schickt deinen FTP auf Knopfdruck an ein Rad von ICG", false, false, {}, {}, {}, {}, {}},
     };

@@ -24,6 +24,7 @@ LiveState::LiveState(QObject *parent) : QObject(parent) {
     QQmlEngine::setObjectOwnership(&m_powerControl, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_cycling, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_musicBeat, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_levelSuggestion, QQmlEngine::CppOwnership);
     const char *group = nullptr;
     for (LiveMetricDefinition definition : liveMetricDefinitions()) {
         if (!definition.group)

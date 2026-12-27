@@ -86,4 +86,10 @@ void KnownTrainers::forget(const QString &address) {
         settings.remove(Evaluation::settingsFolder(QBluetoothAddress(one)));
         settings.remove(PowerModel::folder(name, QBluetoothAddress(one)));
     }
+    // What the bikes of one model share goes with the last of them
+    const QString model = PowerModel::modelFolder(name);
+    for (const KnownTrainer &trainer : stored())
+        if (PowerModel::modelFolder(trainer.name) == model)
+            return;
+    settings.remove(model);
 }

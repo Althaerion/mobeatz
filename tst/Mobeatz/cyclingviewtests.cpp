@@ -1,4 +1,5 @@
 #include "Tools/testsettings.h"
+#include "bikeride.h"
 #include "bodydata.h"
 #include "devices/bluetooth.h"
 #include "mobeatzapp.h"
@@ -112,6 +113,118 @@ TEST_F(MobeatzCyclingViewTest, ATapOnAColorSetsItsTarget) {
     }
 }
 
+class MobeatzCyclingSuggestionTest : public BikeRide {
+  protected:
+    MobeatzCyclingSuggestionTest() {
+        settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QStringLiteral("cycling"));
+        settings.qsettings.setValue(HeartZones::restingKey, 58);
+        settings.qsettings.setValue(HeartZones::maximumKey, 182);
+        switchOn("musicBeat", true);
+        ride(1);
+    }
+    void tapMusic(double bpm) {
+        double clock = 1000;
+        live.musicBeat()->setClock([&clock] { return clock; });
+        live.musicBeat()->update(live, &bike);
+        for (int i = 0; i < 6; i++, clock += 60 / bpm)
+            live.musicBeat()->tap();
+        live.musicBeat()->setClock(&MusicBeat::clock);
+    }
+    void assignLevelField(const char *metric) {
+        for (const char *orientation : {"landscape", "portrait"})
+            settings.qsettings.setValue(QStringLiteral("mobeatz/fields/cycling/") + QLatin1String(orientation),
+                                        QStringLiteral("{\"resistance\":\"%1\"}").arg(QLatin1String(metric)));
+        settings.qsettings.sync();
+    }
+    static QString label(const Page &page, const char *field) {
+        QQuickItem *text = findItem(page[field], QStringLiteral("label"));
+        return text->isVisible() ? text->property("text").toString() : QStringLiteral("hidden");
+    }
+    QVariantMap properties() {
+        return {{QStringLiteral("live"), QVariant::fromValue(&live)}, {QStringLiteral("reducedMotion"), true}};
+    }
+};
+
+TEST_F(MobeatzCyclingSuggestionTest, StandsWithTheLevel) {
+    for (const QSize &size : {landscape, portrait}) {
+        tick(live, nullptr); // stores
+        settings.qsettings.remove(QStringLiteral("mobeatz/bike_model"));
+        settings.qsettings.sync();
+        live.cycling()->trainingFinished();
+        ride(5, 30, 85);
+        Page page("LiveFrame.qml", properties(), size);
+        EXPECT_EQ("Stufe", label(page, "field2"));
+        page.click("color4"); // 196 W
+        ride(1);
+        EXPECT_EQ("30", page.text("field2"));
+        EXPECT_EQ("Stufe, lernt noch", label(page, "field2")) << "no level beside it";
+        EXPECT_EQ("Ziel 196 W, Gelb Mitte", page.text("targetText"));
+        learn();
+        ride(6, 36, 85);
+        const int level = suggestion.targetLevel();
+        ASSERT_GT(level, 36);
+        EXPECT_EQ(QStringLiteral("Zielstufe %1, noch +%2").arg(level).arg(level - 36), label(page, "field2"));
+        EXPECT_EQ("UPM", label(page, "field1"));
+        assignLevelField("averagePower");
+        Page other("LiveFrame.qml", properties(), size);
+        EXPECT_EQ("Ø Watt", label(other, "field2"));
+        EXPECT_EQ(QStringLiteral("Ziel 196 W, Gelb Mitte, Zielstufe %1, noch +%2").arg(level).arg(level - 36), other.text("targetText"));
+        assignLevelField("");
+    }
+}
+
+TEST_F(MobeatzCyclingSuggestionTest, SaysWhichCadenceOfTheMusicItIsFor) {
+    learn();
+    live.cycling()->choose(3);
+    ride(6, 28, 80);
+    Page page("LiveFrame.qml", properties(), landscape);
+    EXPECT_EQ("UPM", label(page, "field1"));
+    tapMusic(170);
+    ride(1);
+    EXPECT_EQ("UPM, Takt 85", label(page, "field1"));
+}
+
+TEST_F(MobeatzCyclingSuggestionTest, IsReadable) {
+    live.cycling()->choose(4);
+    learn();
+    tapMusic(170);
+    ride(1);
+    for (const auto &[extra, size] : QVector<std::pair<bool, QSize>>{{false, landscape}, {false, portrait}, {true, landscape}, {true, portrait}}) {
+        switchExtraFields(settings.qsettings, extra);
+        Page page("LiveFrame.qml", properties(), size);
+        for (const char *field : {"field1", "field2"}) {
+            QQuickItem *text = findItem(page[field], QStringLiteral("label"));
+            text->setProperty("text", field == QLatin1String("field2") ? QStringLiteral("Zielstufe 100, noch +88") : QStringLiteral("UPM, Takt 110"));
+            QTest::qWait(50);
+            EXPECT_FALSE(text->property("truncated").toBool()) << field;
+            EXPECT_GE(text->property("fontInfo").value<QJSValue>().property(QStringLiteral("pixelSize")).toInt(), 16) << field;
+            for (const char *other : {"block", "pulse", "field1", "field2"})
+                if (qstrcmp(field, other) != 0)
+                    EXPECT_FALSE(boxOf(page[field]).intersects(boxOf(page[other]))) << field << " over " << other << ", width " << size.width();
+        }
+        if (extra)
+            EXPECT_GE(boxOf(page["extraField1"]).top(), boxOf(page["field2"]).bottom());
+    }
+}
+
+TEST_F(MobeatzCyclingSuggestionTest, Screenshots) {
+    live.cycling()->choose(4);
+    ride(5, 30, 85);
+    EXPECT_TRUE(shoot(live, "vorschlag-lernt"));
+    learn();
+    tapMusic(170);
+    ride(6, 36, 82);
+    EXPECT_TRUE(shoot(live, "vorschlag-noch"));
+    ride(3, suggestion.targetLevel(), 85);
+    EXPECT_TRUE(shoot(live, "vorschlag-passt"));
+    switchExtraFields(settings.qsettings, true);
+    ride(3, 36, 85);
+    EXPECT_TRUE(shoot(live, "vorschlag-zusatzfelder"));
+    switchExtraFields(settings.qsettings, false);
+    assignLevelField("averagePower");
+    EXPECT_TRUE(shoot(live, "vorschlag-anderes-feld"));
+}
+
 TEST_F(MobeatzCyclingViewTest, ShowsNoSpeedByItself) {
     enter("200");
     ride(150);
@@ -184,6 +297,18 @@ TEST_F(MobeatzCyclingViewTest, ComesOnceByItselfWithABike) {
     QTest::qWait(1000);
     settings.qsettings.sync();
     EXPECT_EQ("map", settings.qsettings.value(QStringLiteral("mobeatz/last_view")).toString());
+    app.stopSimulation();
+}
+
+TEST_F(MobeatzCyclingViewTest, TheAppKeepsTheSuggestionUpToDate) {
+    settings.qsettings.setValue(QStringLiteral("mobeatz/functions/levelSuggestion"), true);
+    settings.qsettings.sync();
+    enter("200");
+    MobeatzApp app(&manager);
+    app.startSimulation(true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->levelSuggestion()->level() > 0; }, 10000));
+    app.live()->cycling()->choose(3);
+    EXPECT_TRUE(QTest::qWaitFor([&] { return app.live()->levelSuggestion()->state() == LevelSuggestion::Learning; }, 10000));
     app.stopSimulation();
 }
 

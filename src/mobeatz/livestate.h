@@ -4,6 +4,7 @@
 #include "cycling.h"
 #include "earliertrainings.h"
 #include "heartzones.h"
+#include "levelsuggestion.h"
 #include "livehistory.h"
 #include "livemetric.h"
 #include "musicbeat.h"
@@ -57,6 +58,8 @@ class LiveState : public QObject {
     Q_PROPERTY(Cycling *cycling READ cycling CONSTANT)
     /** The beat of the music. Always there, look at musicBeat.offered. */
     Q_PROPERTY(MusicBeat *musicBeat READ musicBeat CONSTANT)
+    /** The level for the chosen color. Always there, look at levelSuggestion.state. */
+    Q_PROPERTY(LevelSuggestion *levelSuggestion READ levelSuggestion CONSTANT)
     /** All metrics (LiveMetric) in the order of the list. */
     Q_PROPERTY(QList<QObject *> metrics READ metrics CONSTANT)
 
@@ -100,6 +103,7 @@ class LiveState : public QObject {
     const Cycling &cycling() const { return m_cycling; }
     MusicBeat *musicBeat() { return &m_musicBeat; }
     const MusicBeat &musicBeat() const { return m_musicBeat; }
+    LevelSuggestion *levelSuggestion() { return &m_levelSuggestion; }
     const LiveHistory &history() const { return m_history; }
 
     /** The metric with this id, null for an unknown one. */
@@ -146,6 +150,7 @@ class LiveState : public QObject {
     PowerControl m_powerControl;
     Cycling m_cycling;
     MusicBeat m_musicBeat;
+    LevelSuggestion m_levelSuggestion;
     QList<QObject *> m_metrics;
     bool m_connected = false;
     bool m_running = false;

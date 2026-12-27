@@ -17,6 +17,8 @@ LiveView {
     readonly property bool colored: cycling !== null && cycling.ftp > 0
     readonly property int zone: colored ? cycling.zone : 0
     readonly property int targetZone: colored ? cycling.targetZone : 0
+    readonly property QtObject suggestion: live ? live.levelSuggestion : null // Stufenvorschlag
+    readonly property string suggestionText: suggestion ? suggestion.text : ""
     readonly property QtObject heart: live ? live.metric("heart") : null
     readonly property bool beating: heart !== null && heart.available
     readonly property bool configuring: frame !== null && frame.fieldEditor.active
@@ -202,6 +204,7 @@ LiveView {
         text: view.targetZone === 0 ? "Tippe eine Farbe an, sie wird dein Ziel."
               : "Ziel " + view.cycling.targetPower + " W, " + view.cycling.name(view.targetZone)
                 + (view.targetZone === 1 || view.targetZone === 5 ? "" : [" Mitte", " oben", " unten"][view.cycling.targetPart])
+                + (view.suggestionText !== "" && levelField.metricId !== "resistance" ? ", " + view.suggestionText : "")
         color: view.blockInk
         fontSizeMode: Text.HorizontalFit
         minimumPixelSize: 12
@@ -227,15 +230,18 @@ LiveView {
         width: view.landscape ? view.width - view.marginRight - view.pulseColumn - view.reach - view.gap - x : (view.innerWidth - view.gap) / 2
         size: view.fieldSize
         labelSize: 17
+        // The level of the suggestion is for this cadence
+        standardText: view.suggestion && view.suggestion.fromMusic ? "UPM, Takt " + Math.round(view.suggestion.cadence) : ""
     }
     MetricField {
+        id: levelField
         objectName: "field2"
-        host: view; name: "resistance"; standard: "resistance"
+        host: view; name: "resistance"; standard: "resistance"; standardText: view.suggestionText
         x: view.landscape ? view.sideX : view.width - view.marginRight - width
         y: view.landscape ? view.bodyTop + view.bodyHeight / 2 + 4 : block.y + block.height + 14
         width: view.landscape ? view.width - view.marginRight - view.pulseColumn - view.reach - view.gap - x : (view.innerWidth - view.gap) / 2
         size: view.fieldSize
-        labelSize: 17
+        labelSize: view.suggestionText !== "" && metricId === "resistance" ? 22 : 17 // to be read while riding
     }
 
     // ---- The pulse
