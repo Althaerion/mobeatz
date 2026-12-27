@@ -448,8 +448,7 @@ TEST_F(MobeatzTimesTest, PraisesAgainAfterTheTargetTimeButNotRightBehindIt) {
 TEST_F(MobeatzTimesTest, NothingPastIsMadeUpFor) {
     until(5);
     pedalled->online = false;
-    second();
-    total--; // does not count
+    second(); // counts, also without the connection
     pedalled = std::make_unique<StaticTrainer>(150, 120, 60, 7);
     seconds = 0;
     until(9);

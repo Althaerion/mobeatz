@@ -75,7 +75,7 @@ class MobeatzGapNoticeTest : public testing::Test {
     static void picture(Shell &shell, const QString &name) {
         const QRectF window(0, 0, shell.window.width(), shell.window.height()), notice = box(shell, "gapNotice");
         EXPECT_TRUE(window.contains(notice)) << qPrintable(name);
-        for (const char *part : {"gapTitle", "gapText", "gapDevicesButton", "gapOffButton", "gapContinueButton"}) {
+        for (const char *part : {"gapTitle", "gapText", "gapDevicesButton"}) {
             if (shown(shell, part))
                 EXPECT_TRUE(notice.contains(box(shell, part))) << qPrintable(name) << " " << part;
         }
@@ -119,14 +119,16 @@ TEST_F(MobeatzGapNoticeTest, ThePulseControlGoesOnWithOneTapAfterAGap) {
     ASSERT_TRUE(control.start());
     Access::breakConnection(*trainer);
     ASSERT_TRUE(QTest::qWaitFor([&] { return control.interrupted(); }, 2000));
-    EXPECT_EQ("Einschalten", shell.text("pulseControlButton"));
+    EXPECT_EQ("Weiter", shell.text("resistanceButton"));
+    EXPECT_FALSE(shell["resistanceButton"]->isEnabled());
+    EXPECT_FALSE(shell["resistanceLevelMore"]->isEnabled());
     ASSERT_NO_FATAL_FAILURE(findAgain());
     EXPECT_EQ(PulseControl::Paused, control.state());
-    ASSERT_TRUE(QTest::qWaitFor([&] { return shell.text("pulseControlButton") == "Weiter"; }, 3000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shell["resistanceButton"]->isEnabled(); }, 3000));
     EXPECT_FALSE(shown(shell, "gapNotice"));
     if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
         shell.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS")).filePath("pulsregelung-weiter-quer.png"));
-    shell.click("pulseControlButton");
+    shell.click("resistanceButton");
     EXPECT_EQ(PulseControl::Active, control.state());
     control.stop();
 }

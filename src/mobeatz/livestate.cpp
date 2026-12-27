@@ -21,6 +21,7 @@ LiveState::LiveState(QObject *parent) : QObject(parent) {
     QQmlEngine::setObjectOwnership(&m_template, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_earlier, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_pulseControl, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_powerControl, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_cycling, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_musicBeat, QQmlEngine::CppOwnership);
     const char *group = nullptr;
@@ -114,6 +115,7 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
     if (seconds < m_seconds) { // a new training
         m_plan.trainingStarted();
         m_pulseControl.trainingStarted();
+        m_powerControl.trainingStarted();
         m_earlier.trainingStarted();
         m_history.clear();
         m_pauses.clear();
@@ -174,6 +176,7 @@ void LiveState::goBackTo(int clock) {
 void LiveState::clear() {
     m_plan.trainingStarted();
     m_pulseControl.trainingStarted();
+    m_powerControl.trainingStarted();
     m_earlier.trainingStarted();
     m_history.clear();
     m_pauses.clear();

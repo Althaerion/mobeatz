@@ -18,6 +18,7 @@
 #include "planstore.h"
 #include "pulserecovery.h"
 #include "replay.h"
+#include "resistancebar.h"
 #include "resistancecontrol.h"
 #include "settingsdirectory.h"
 #include "standardtests.h"
@@ -50,6 +51,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(PlanStore *plans READ plans CONSTANT)
     Q_PROPERTY(Replay *replay READ replay CONSTANT)
     Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
+    /** The Widerstandsleiste beside the views. */
+    Q_PROPERTY(ResistanceBar *resistanceBar READ resistanceBar CONSTANT)
     Q_PROPERTY(StandardTests *standardTests READ standardTests CONSTANT)
     /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
     Q_PROPERTY(bool programLoaded READ programLoaded NOTIFY programLoadedChanged)
@@ -86,6 +89,7 @@ class MobeatzApp : public QObject {
     PlanStore *plans() { return &m_plans; }
     Replay *replay() { return &m_replay; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
+    ResistanceBar *resistanceBar() { return &m_resistanceBar; }
     StandardTests *standardTests() { return &m_standardTests; }
     PulseRecovery *recovery() { return &m_recovery; }
     bool programLoaded() const { return m_programLoaded; }
@@ -133,6 +137,7 @@ class MobeatzApp : public QObject {
 
     bluetooth *m_manager;
     LiveState m_live;
+    ResistanceBar m_resistanceBar{ResistanceControl::instance(), {m_live.powerControl(), m_live.pulseControl()}};
     ConnectionGap m_gap{this};
     DeviceSelection m_devices;
     EvaluationState m_evaluation;
