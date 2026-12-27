@@ -2,6 +2,7 @@
 #include "devices/bluetooth.h"
 #include "founddevices.h"
 #include "knowntrainers.h"
+#include "simulatedbike.h"
 #include "trainerdriver.h"
 
 #include <QSignalSpy>
@@ -82,19 +83,30 @@ TEST_F(MobeatzGateTest, ConnectsATrainerWithTheChosenDriverWhateverItsNameSays) 
     };
     EXPECT_EQ("horizontreadmill", driverOf(unclear));
 
-    TrainerDriver::choose(unclear.address(), TrainerDriver::crossTrainer);
+    TrainerDriver::choose(unclear.address(), unclear.name(), TrainerDriver::crossTrainer);
     EXPECT_EQ("ypooelliptical", driverOf(unclear));
     EXPECT_EQ(25, manager->device()->maxResistance()); // treated like the Matrix
     manager->deviceDiscovered(unclear);                // found again while it is connected
     EXPECT_EQ("ypooelliptical", std::string(manager->device()->metaObject()->className()));
+    TrainerDriver::choose(twin.address(), twin.name(), TrainerDriver::treadmill);
     EXPECT_EQ("horizontreadmill", driverOf(twin));
 
-    TrainerDriver::choose(unclear.address(), TrainerDriver::automatic);
+    TrainerDriver::choose(unclear.address(), unclear.name(), TrainerDriver::automatic);
     EXPECT_EQ("horizontreadmill", driverOf(unclear));
 
-    TrainerDriver::choose(unclear.address(), TrainerDriver::crossTrainer);
+    TrainerDriver::choose(unclear.address(), unclear.name(), TrainerDriver::cycling);
+    EXPECT_EQ("ftmsbike", driverOf(unclear));
     KnownTrainers::forget(unclear.address().toString());
     EXPECT_EQ("horizontreadmill", driverOf(unclear));
+}
+
+TEST_F(MobeatzGateTest, MakesAnythingATreadmillIfItIsChosen) {
+    manager->mobeatzGate.closed = true;
+    manager->mobeatzGate.trainer = mine.address();
+    TrainerDriver::choose(mine.address(), mine.name(), TrainerDriver::treadmill);
+    manager->deviceDiscovered(mine); // an elliptical by its name
+    ASSERT_TRUE(manager->device());
+    EXPECT_EQ("horizontreadmill", std::string(manager->device()->metaObject()->className()));
 }
 
 TEST_F(MobeatzGateTest, LetsTheSimulatorThrough) {
@@ -103,6 +115,20 @@ TEST_F(MobeatzGateTest, LetsTheSimulatorThrough) {
     manager->mobeatzGate.closed = true;
     manager->deviceDiscovered(QBluetoothDeviceInfo());
     EXPECT_TRUE(dynamic_cast<fakeelliptical *>(manager->device()));
+}
+
+TEST_F(MobeatzGateTest, TheSimulatorCanBeABike) {
+    settings.qsettings.setValue(QZSettings::fakedevice_elliptical, true);
+    settings.qsettings.setValue(SimulatedBike::key, true);
+    settings.qsettings.sync();
+    manager->mobeatzGate.closed = true;
+    manager->deviceDiscovered(QBluetoothDeviceInfo());
+    bluetoothdevice *bike = manager->device();
+    EXPECT_TRUE(dynamic_cast<SimulatedBike *>(bike));
+    manager->deviceDiscovered(QBluetoothDeviceInfo()); // the next search
+    EXPECT_EQ(bike, manager->device());
+    manager->restart();
+    EXPECT_FALSE(manager->device());
 }
 
 TEST_F(MobeatzGateTest, ReportsEveryAdvertisementWithItsSignal) {

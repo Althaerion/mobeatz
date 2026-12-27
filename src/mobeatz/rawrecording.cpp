@@ -42,8 +42,38 @@ bool isFitnessCharacteristic(const QBluetoothUuid &characteristic) {
     const quint16 id = characteristic.toUInt16(&ok);
     return ok && ((id >= 0x2ACC && id <= 0x2ADA) || // Fitness Machine Service
                   id == 0x2A37 ||                   // heart rate
-                  id == 0x2A53);                    // running speed and cadence
+                  id == 0x2A53 ||                   // running speed and cadence
+                  id == 0x2A5B ||                   // cycling speed and cadence
+                  id == 0x2A63);                    // cycling power
 }
+
+// The service of ICG bikes sends messages in packets of up to 20 bytes. Only the live values are test data, others
+// can hold names. Their watts per kg are left out, they tell the weight.
+class IcgLiveValues {
+  public:
+    /** Whether the packet belongs to a message with live values. */
+    bool take(RawEvent &event) {
+        static const QBluetoothUuid fromBike(QStringLiteral("6e400003-b5a3-f393-e0a9-e50e24dcca9e"));
+        if (event.type != RawEvent::Packet || event.characteristic != fromBike)
+            return false;
+        if (event.data.startsWith(QByteArray::fromHex("ff1f0c")) && event.data.size() > wattPerKg) {
+            m_missing = messageSize;
+            m_removed = event.data.at(wattPerKg);
+            event.data[wattPerKg] = 0;
+        }
+        const bool taken = event.data.size() <= m_missing;
+        m_missing = taken ? m_missing - event.data.size() : 0;
+        // The checksum, the last byte but one, would still tell it
+        if (taken && m_missing == 0 && event.data.size() > 1)
+            event.data[event.data.size() - 2] = char(event.data.at(event.data.size() - 2) ^ m_removed);
+        return taken;
+    }
+
+  private:
+    static constexpr int messageSize = 34, wattPerKg = 11;
+    int m_missing = 0; // bytes of the message that are still to come
+    char m_removed = 0;
+};
 
 bool openRecording(QFile &file) { return file.open(QIODevice::ReadOnly) && file.read(magic.size()) == magic; }
 
@@ -73,6 +103,8 @@ QJsonObject RawRecording::decodingSettings(const QString &trainer) {
     number(QZSettings::peloton_offset, QZSettings::default_peloton_offset);
     number(QZSettings::step_gain, QZSettings::default_step_gain);
     number(QZSettings::weight, QZSettings::default_weight);
+    number(QZSettings::cadence_sensor_speed_ratio, QZSettings::default_cadence_sensor_speed_ratio);
+    number(QZSettings::flywheel_filter, QZSettings::default_flywheel_filter);
     flag(QZSettings::continuous_moving, true); // the default the drivers use
     flag(QZSettings::heart_ignore_builtin, QZSettings::default_heart_ignore_builtin);
     flag(QZSettings::iconsole_elliptical, QZSettings::default_iconsole_elliptical);
@@ -140,15 +172,17 @@ RawRecording RawRecording::testData() const {
     RawRecording result;
     result.header = header;
     result.header.remove(QStringLiteral("start"));
+    result.header.remove(QStringLiteral("driverOrigin"));
     result.header[QStringLiteral("trainer")] = result.header.take(QStringLiteral("trainerWithoutAddress"));
     result.header[QStringLiteral("settings")] = withoutWeight(header[QStringLiteral("settings")].toObject());
+    IcgLiveValues icg;
     for (RawEvent event : events) {
         if (event.type == RawEvent::Settings) {
             const QJsonObject settings = withoutWeight(QJsonDocument::fromJson(event.data).object());
             event.data = QJsonDocument(settings).toJson(QJsonDocument::Compact);
         }
         if ((event.type == RawEvent::Packet || event.type == RawEvent::Command) &&
-            !isFitnessCharacteristic(event.characteristic))
+            !isFitnessCharacteristic(event.characteristic) && !icg.take(event))
             continue;
         result.events.append(event);
     }

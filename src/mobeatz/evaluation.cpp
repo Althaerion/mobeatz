@@ -59,6 +59,12 @@ void Evaluation::setMode(Mode mode) {
         settings.setValue(settingsKey(), id(mode));
 }
 
+void Evaluation::carryOn(const QVector<Change> &before, int second) {
+    m_changes = before;
+    if (m_changes.constLast().mode != m_mode)
+        m_changes.append({second, m_mode});
+}
+
 double Evaluation::sentPower(double raw, double decoded) {
     m_power = {raw, Sent};
     return rawValues() ? raw : halvesPower() ? decoded / 2 : decoded;

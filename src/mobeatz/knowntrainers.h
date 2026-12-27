@@ -20,11 +20,17 @@ struct KnownTrainer {
 namespace KnownTrainers {
 /** The last used one first. */
 QVector<KnownTrainer> all();
+/** Every address with something stored, also those that were never connected. */
+QVector<KnownTrainer> stored();
+/** The name ends with a serial number: it stands for one device, also with another address. Others are given to many
+    ("BIKE 1"). */
+bool namesOneDevice(const QString &name);
 bool contains(const QString &address);
 void remember(const QString &address, const QString &name, const QDateTime &lastUsed);
 QVariant value(const QString &address, const QString &item, const QVariant &fallback = QVariant());
 void setValue(const QString &address, const QString &item, const QVariant &value);
-/** Deletes everything stored for this trainer, also its evaluation modes (Evaluation::settingsFolder()). */
+/** Deletes everything stored for this trainer, also its evaluation modes (Evaluation::settingsFolder()) and what is
+    stored for its other addresses, see namesOneDevice(). */
 void forget(const QString &address);
 } // namespace KnownTrainers
 

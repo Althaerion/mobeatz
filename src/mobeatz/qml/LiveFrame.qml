@@ -15,6 +15,8 @@ Item {
     property real insetBottom: 0
     property bool storageFull: false // the training cannot be recorded completely
     property bool templates: false // earlier trainings can be chosen to run along
+    property int simulatedLevel: -1 // at the knob of the simulated bike, -1 without one
+    signal simulatedLevelTurned(int change)
     signal pauseClicked()
     signal templateClicked()
     signal comparisonClicked()
@@ -207,6 +209,8 @@ Item {
             templateChosen: frame.live !== null && frame.live.templateTraining.active
             evaluation: frame.evaluation !== null
             gains: frame.gains
+            simulatedLevel: frame.simulatedLevel
+            onSimulatedLevelTurned: frame.simulatedLevelTurned(change)
             insetLeft: frame.insetLeft; insetRight: frame.insetRight
             insetTop: frame.insetTop; insetBottom: frame.insetBottom
             onCloseRequested: frame.moreOpen = false

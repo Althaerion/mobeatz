@@ -407,7 +407,7 @@ TEST_F(MobeatzPulseControlTest, SaysWhyItCannotBeSwitchedOn) {
     treadmill.rawRecorder.setReplaying(); // counts as connected
     tick(&treadmill);
     refused("Laufband");
-    refused("Treiber");
+    refused("Geräteart");
 }
 
 TEST_F(MobeatzPulseControlTest, RefusesATrainerThatReportsNoLevel) {

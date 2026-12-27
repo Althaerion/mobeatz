@@ -44,6 +44,7 @@ void flywheelbike::writeCharacteristic(uint8_t *data, uint8_t data_len, const QS
         delete writeBuffer;
     }
     writeBuffer = new QByteArray((const char *)data, data_len);
+    rawRecorder.command(gattWriteCharacteristic.uuid(), *writeBuffer);
 
     gattCommunicationChannelService->writeCharacteristic(gattWriteCharacteristic, *writeBuffer);
 
@@ -53,6 +54,11 @@ void flywheelbike::writeCharacteristic(uint8_t *data, uint8_t data_len, const QS
     }
 
     loop.exec();
+}
+
+void flywheelbike::updateMetrics() {
+    rawRecorder.tick();
+    update_metrics(true, watts());
 }
 
 void flywheelbike::update() {
@@ -74,7 +80,7 @@ void flywheelbike::update() {
         btinit();
     } else if (bluetoothDevice.isValid() && m_control->state() == QLowEnergyController::DiscoveredState &&
                gattCommunicationChannelService && gattNotify1Characteristic.isValid() && initDone) {
-        update_metrics(true, watts());
+        updateMetrics();
 
         // updating the treadmill console every second
         /*if(sec1Update++ == (500 / refresh->interval()))
@@ -231,16 +237,19 @@ void flywheelbike::updateStats() {
     emit debug(QStringLiteral("Last CrankEventTime: ") + QString::number(LastCrankEventTime));
     emit debug(QStringLiteral("Current Watt: ") + QString::number(watts()));
 
-    if (m_control->error() != QLowEnergyController::NoError) {
+    if (m_control && m_control->error() != QLowEnergyController::NoError) {
         qDebug() << QStringLiteral("QLowEnergyController ERROR!!") << m_control->errorString();
     }
 }
 
 void flywheelbike::characteristicChanged(const QLowEnergyCharacteristic &characteristic, const QByteArray &newValue) {
+    processCharacteristic(characteristic.uuid(), newValue);
+}
+
+void flywheelbike::processCharacteristic(const QBluetoothUuid &uuid, const QByteArray &newValue) {
+    rawRecorder.packet(uuid, newValue);
     QDateTime now = QDateTime::currentDateTime();
-    static uint8_t zero_fix_filter = 0;
     // qDebug() << "characteristicChanged" << characteristic.uuid() << newValue << newValue.length();
-    Q_UNUSED(characteristic);
     QSettings settings;
     //    QString heartRateBeltName = settings.value(QZSettings::heart_rate_belt_name,
     //    QZSettings::default_heart_rate_belt_name)
@@ -451,6 +460,8 @@ void flywheelbike::deviceDiscovered(const QBluetoothDeviceInfo &device) {
     // if (device.name().startsWith(QStringLiteral("Flywheel")))
     {
         bluetoothDevice = device;
+        if (rawRecorder.replaying())
+            return;
 
         m_control = QLowEnergyController::createCentral(bluetoothDevice, this);
         connect(m_control, &QLowEnergyController::serviceDiscovered, this, &flywheelbike::serviceDiscovered);
@@ -487,7 +498,7 @@ void flywheelbike::deviceDiscovered(const QBluetoothDeviceInfo &device) {
 
 bool flywheelbike::connected() {
     if (!m_control) {
-        return false;
+        return rawRecorder.replaying();
     }
     return m_control->state() == QLowEnergyController::DiscoveredState;
 }

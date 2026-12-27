@@ -12,6 +12,7 @@
 #include <memory>
 #include <QMetaEnum>
 #include <QPointer>
+#include <type_traits>
 
 #include <QtXml>
 #ifdef Q_OS_ANDROID
@@ -1335,22 +1336,33 @@ void bluetooth::deviceDiscovered(const QBluetoothDeviceInfo &device) {
             if (!mobeatzGate.allowsTrainer(b))
                 continue;
 
-            // Mobeatz: the user has chosen the elliptical driver for this trainer, whatever its name says
-            if (mobeatzGate.closed && TrainerDriver::isCrossTrainer(b.address())) {
+            // Mobeatz: the user has chosen the kind of this trainer, whatever its name says
+            const QString forcedDriver = mobeatzGate.closed ? TrainerDriver::forced(b) : QString();
+            if (!forcedDriver.isEmpty()) {
                 if (!this->device()) {
                     this->setLastBluetoothDevice(b);
                     this->stopDiscovery();
-                    ypooElliptical =
-                        new ypooelliptical(noWriteResistance, noHeartService, bikeResistanceOffset, bikeResistanceGain);
-                    ypooElliptical->setProperty(TrainerDriver::chosenProperty, true);
-                    emit deviceConnected(b);
-                    connect(ypooElliptical, &bluetoothdevice::connectedAndDiscovered, this,
-                            &bluetooth::connectedAndDiscovered);
-                    connect(ypooElliptical, &ypooelliptical::debug, this, &bluetooth::debug);
-                    ypooElliptical->deviceDiscovered(b);
-                    if (this->discoveryAgent && !this->discoveryAgent->isActive())
-                        emit searchingStop();
-                    this->signalBluetoothDeviceConnected(ypooElliptical);
+                    const auto start = [&](auto *driver) {
+                        emit deviceConnected(b);
+                        connect(driver, &bluetoothdevice::connectedAndDiscovered, this,
+                                &bluetooth::connectedAndDiscovered);
+                        connect(driver, &std::remove_pointer_t<decltype(driver)>::debug, this, &bluetooth::debug);
+                        driver->deviceDiscovered(b);
+                        if (this->discoveryAgent && !this->discoveryAgent->isActive())
+                            emit searchingStop();
+                        this->signalBluetoothDeviceConnected(driver);
+                    };
+                    if (forcedDriver == TrainerDriver::treadmill) {
+                        start(horizonTreadmill = new horizontreadmill(noWriteResistance, noHeartService));
+                    } else if (forcedDriver == TrainerDriver::cycling) {
+                        start(ftmsBike = new ftmsbike(noWriteResistance, noHeartService, bikeResistanceOffset,
+                                                      bikeResistanceGain));
+                    } else {
+                        ypooElliptical = new ypooelliptical(noWriteResistance, noHeartService, bikeResistanceOffset,
+                                                            bikeResistanceGain);
+                        ypooElliptical->setProperty(TrainerDriver::chosenProperty, true);
+                        start(ypooElliptical);
+                    }
                 }
                 continue;
             }
@@ -1485,6 +1497,18 @@ void bluetooth::deviceDiscovered(const QBluetoothDeviceInfo &device) {
                     emit searchingStop();
                 }
                 this->signalBluetoothDeviceConnected(fakeBike);
+            } else if (fakedevice_elliptical && SimulatedBike::chosen()) { // Mobeatz
+                if (!simulatedBike) {
+                    this->stopDiscovery();
+                    simulatedBike = new SimulatedBike();
+                    emit deviceConnected(b);
+                    connect(simulatedBike, &bluetoothdevice::connectedAndDiscovered, this,
+                            &bluetooth::connectedAndDiscovered);
+                    if (this->discoveryAgent && !this->discoveryAgent->isActive()) {
+                        emit searchingStop();
+                    }
+                    this->signalBluetoothDeviceConnected(simulatedBike);
+                }
             } else if (fakedevice_elliptical && !fakeElliptical) {
                 this->stopDiscovery();
                 fakeElliptical = new fakeelliptical(noWriteResistance, noHeartService, false);
@@ -5498,6 +5522,11 @@ void bluetooth::restart() {
         delete fakeBike;
         fakeBike = nullptr;
     }
+    if (simulatedBike) {
+
+        delete simulatedBike;
+        simulatedBike = nullptr;
+    }
     if (fakeElliptical) {
 
         delete fakeElliptical;
@@ -6069,6 +6098,8 @@ bluetoothdevice *bluetooth::device() {
         return fakeBike;
     } else if (fakeElliptical) {
         return fakeElliptical;
+    } else if (simulatedBike) {
+        return simulatedBike;
     } else if (fakeRower) {
         return fakeRower;
     } else if (fakeTreadmill) {

@@ -10,6 +10,7 @@
 namespace {
 const QString group = QStringLiteral("mobeatz/trainers");
 const QString nameItem = QStringLiteral("name"), lastUsedItem = QStringLiteral("last_used");
+constexpr int serialDigits = 5; // at the end of the name. Fewer may be a model or the number on the wall
 
 // Without an item: the folder of the trainer
 QString key(const QString &address, const QString &item) {
@@ -18,7 +19,7 @@ QString key(const QString &address, const QString &item) {
 }
 } // namespace
 
-QVector<KnownTrainer> KnownTrainers::all() {
+QVector<KnownTrainer> KnownTrainers::stored() {
     QSettings settings;
     settings.beginGroup(group);
     const QStringList folders = settings.childGroups();
@@ -27,12 +28,27 @@ QVector<KnownTrainer> KnownTrainers::all() {
     QVector<KnownTrainer> trainers;
     for (const QString &folder : folders) {
         const QString address = QBluetoothAddress(folder.toULongLong(nullptr, 16)).toString();
-        if (contains(address))
-            trainers.append({address, value(address, nameItem).toString(), value(address, lastUsedItem).toDateTime()});
+        trainers.append({address, value(address, nameItem).toString(), value(address, lastUsedItem).toDateTime()});
+    }
+    return trainers;
+}
+
+QVector<KnownTrainer> KnownTrainers::all() {
+    QVector<KnownTrainer> trainers;
+    for (const KnownTrainer &trainer : stored()) {
+        if (contains(trainer.address))
+            trainers.append(trainer);
     }
     std::stable_sort(trainers.begin(), trainers.end(),
                      [](const KnownTrainer &a, const KnownTrainer &b) { return a.lastUsed > b.lastUsed; });
     return trainers;
+}
+
+bool KnownTrainers::namesOneDevice(const QString &name) {
+    int digits = 0;
+    while (digits < name.size() && name.at(name.size() - 1 - digits).isDigit())
+        digits++;
+    return digits >= serialDigits;
 }
 
 bool KnownTrainers::contains(const QString &address) {
@@ -55,7 +71,17 @@ void KnownTrainers::setValue(const QString &address, const QString &item, const 
 void KnownTrainers::forget(const QString &address) {
     if (address.isEmpty()) // else the whole group would go
         return;
+    QStringList addresses{address};
+    const QString name = value(address, nameItem).toString();
+    if (namesOneDevice(name)) {
+        for (const KnownTrainer &trainer : stored()) {
+            if (trainer.name == name && trainer.address != address)
+                addresses.append(trainer.address);
+        }
+    }
     QSettings settings;
-    settings.remove(key(address, QString()));
-    settings.remove(Evaluation::settingsFolder(QBluetoothAddress(address)));
+    for (const QString &one : qAsConst(addresses)) {
+        settings.remove(key(one, QString()));
+        settings.remove(Evaluation::settingsFolder(QBluetoothAddress(one)));
+    }
 }

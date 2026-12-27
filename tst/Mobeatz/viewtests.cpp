@@ -5,6 +5,7 @@
 #include "mobeatzapp.h"
 #include "page.h"
 #include "screenshot.h"
+#include "simulatedbike.h"
 #include "statictrainer.h"
 #include "treadmillaccess.h"
 
@@ -378,6 +379,34 @@ TEST_F(MobeatzShellTest, StartsASimulatedTrainingAndGoesBackToTheSearch) {
     EXPECT_FALSE(manager.device());
 }
 
+TEST_F(MobeatzShellTest, SimulatesABikeWhoseLevelOnlyTheHandChanges) {
+    MobeatzApp app(&manager);
+    Page page("MobeatzShell.qml", {{QStringLiteral("app"), QVariant::fromValue(&app)}}, portrait);
+    page.click("bikeSimulationButton");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 2; }, 5000));
+    EXPECT_TRUE(app.live()->simulated());
+    ASSERT_EQ(BIKE, manager.device()->deviceType());
+    EXPECT_FALSE(app.resistance()->controllable());
+
+    const double before = app.live()->metric(QStringLiteral("resistance"))->value();
+    page.clickMore("simulatedLevelMore");
+    page.click("simulatedLevelMore");
+    EXPECT_TRUE(page["moreMenu"]); // to turn on
+    EXPECT_TRUE(QTest::qWaitFor([&] { return app.live()->metric(QStringLiteral("resistance"))->value() == before + 2; }, 3000));
+    page.click("simulatedLevelLess");
+    EXPECT_TRUE(QTest::qWaitFor([&] { return app.live()->metric(QStringLiteral("resistance"))->value() == before + 1; }, 3000));
+
+    app.stopSimulation();
+    EXPECT_FALSE(manager.device());
+    app.startSimulation();
+    ASSERT_TRUE(manager.device());
+    EXPECT_EQ(ELLIPTICAL, manager.device()->deviceType());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return page["moreButton"] && page["moreButton"]->isVisible(); }, 5000));
+    page.click("moreButton");
+    QTest::qWait(50);
+    EXPECT_FALSE(page["simulatedLevelMore"]->isVisible());
+}
+
 TEST_F(MobeatzShellTest, SearchesForARealTrainerAfterTheAppWasClosedInASimulation) {
     {
         MobeatzApp app(&manager);
@@ -436,4 +465,15 @@ TEST_F(MobeatzShellTest, ScreenshotsOfTheStartPage) {
     static_cast<fakeelliptical *>(manager.device())->advance(500);
     manager.device()->setPaused(true);
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("start-pause"), properties));
+    app.stopSimulation();
+    app.startSimulation(true);
+    static_cast<SimulatedBike *>(manager.device())->advance(500);
+    app.live()->update(manager.device());
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("rad"), properties));
+    EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/LiveFrame.qml")), QStringLiteral("rad-mehr"),
+                                  {{QStringLiteral("live"), QVariant::fromValue(app.live())},
+                                   {QStringLiteral("evaluation"), QVariant::fromValue(app.evaluation())},
+                                   {QStringLiteral("templates"), true},
+                                   {QStringLiteral("simulatedLevel"), app.simulatedLevel()},
+                                   {QStringLiteral("moreOpen"), true}}));
 }

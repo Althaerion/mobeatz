@@ -510,6 +510,7 @@ BLUETOOTH_TYPE bike::deviceType() { return BIKE; }
 
 void bike::clearStats() {
 
+    rawRecorder.trainingStarted();
     moving.clear(true);
     elapsed.clear(true);
     Speed.clear(false);
@@ -539,6 +540,7 @@ void bike::clearStats() {
 
 void bike::setPaused(bool p) {
 
+    rawRecorder.paused(p);
     paused = p;
     moving.setPaused(p);
     elapsed.setPaused(p);

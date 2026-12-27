@@ -4,23 +4,49 @@
 #include <QString>
 
 class QBluetoothAddress;
+class QBluetoothDeviceInfo;
 
 /**
- * Which driver of QZ a trainer gets, chosen for its address. QZ decides by the name, and takes some ellipticals for
- * treadmills. The choice belongs to KnownTrainers and is forgotten with the trainer.
+ * The kind of a trainer (Geräteart) and with it the driver of QZ. QZ decides by the name, and takes some ellipticals for
+ * treadmills. The choice of the person is stored in KnownTrainers and forgotten with the trainer.
  */
 namespace TrainerDriver {
 // The values in the settings, never change them
-extern const QString automatic;    // as QZ decides
+extern const QString automatic;    // as QZ decides, and an elliptical as soon as the trainer sends the data of one
 extern const QString crossTrainer; // the elliptical driver with FTMS, as for a Matrix
+extern const QString treadmill;
+extern const QString cycling;
 
-/** Property of the device: its driver was chosen by the user. Set before deviceDiscovered(). */
+/** Property of the device: the elliptical driver was not taken because of the name. Set before deviceDiscovered(). */
 constexpr char chosenProperty[] = "mobeatzCrossTrainer";
+/** Property of the device: description(), for the raw recording. */
+constexpr char originProperty[] = "mobeatzDriverOrigin";
 
-/** Empty as long as the user has not chosen, that means automatic. */
-QString choice(const QBluetoothAddress &trainer);
-void choose(const QBluetoothAddress &trainer, const QString &driver);
-bool isCrossTrainer(const QBluetoothAddress &trainer);
+enum Origin {
+    NoChoice, // nobody has chosen, that means automatic
+    ByName,   // for this device, found by its name with the serial number
+    ByAddress,
+    SameModel // for another device of the same model: preselected, not stored for this one
+};
+
+struct Choice {
+    QString driver; // one of the values above
+    Origin origin = NoChoice;
+    bool sendsCrossTrainerData = false; // was seen before, this device
+};
+
+Choice choice(const QBluetoothAddress &trainer, const QString &name);
+/** Stores the choice of the person for this device. */
+void choose(const QBluetoothAddress &trainer, const QString &name, const QString &driver);
+/** Automatic makes it an elliptical from now on. */
+void crossTrainerDataSeen(const QBluetoothAddress &trainer, const QString &name);
+
+/** The driver that bluetooth has to create whatever the name says: crossTrainer, treadmill or cycling. Empty if QZ
+    decides, also where its driver for this name is one of the wanted kind. */
+QString forced(const QBluetoothDeviceInfo &trainer);
+
+/** One line for the log: the driver, where the choice came from, and only the end of the address. */
+QString description(const QBluetoothAddress &trainer, const QString &name);
 
 /** The trainer reports its levels in tenths in the Cross Trainer Data (0x2ACE): 110 is level 11. Only for trainers whose
     recordings show it, by the Bluetooth name. The FTMS standard is no help, others send whole levels. */
