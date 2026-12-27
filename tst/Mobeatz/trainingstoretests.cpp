@@ -3,6 +3,7 @@
 #include "fitdatabaseprocessor.h"
 #include "livestate.h"
 #include "rawrecorder.h"
+#include "resumestate.h"
 #include "statictrainer.h"
 #include "trainingfiles.h"
 #include "trainingstore.h"
@@ -397,6 +398,37 @@ TEST_F(MobeatzTrainingStoreTest, KeepsTheFtpEachTrainingWasDoneWith) {
     EXPECT_EQ(0, store.info(without).ftp); // not the 200 W of QZ
     EXPECT_EQ(210, store.info(first).ftp);
     EXPECT_EQ(230, store.info(second).ftp);
+}
+
+// Only the driver of a bike says it for sure: a crosstrainer can run as treadmill
+TEST_F(MobeatzTrainingStoreTest, ATrainingOnABikeIsStoredAsCycling) {
+    const auto train = [](TrainingStore &store, BLUETOOTH_TYPE machine) {
+        ResumeState state;
+        state.machine = machine;
+        StaticTrainer trainer(100, 120, 60, 6);
+        LiveState live;
+        for (int i = 0; i <= 3; i++) {
+            trainer.setSeconds(i);
+            live.update(&trainer);
+            store.track(live, QString(), {}, QString(), QDateTime::currentMSecsSinceEpoch(), state.toString());
+        }
+    };
+    {
+        TrainingStore store(folder.path(), qz.path());
+        train(store, BIKE);
+        const QString ride = store.finish(exported("fit/a.fit", trainingLines(evening, 600)));
+        EXPECT_EQ("cycling", store.info(ride).device.toStdString());
+        for (const BLUETOOTH_TYPE machine : {ELLIPTICAL, TREADMILL}) {
+            train(store, machine);
+            const QString other = store.finish(exported("fit/b.fit", trainingLines(evening.addDays(int(machine)), 600)));
+            EXPECT_EQ("crosstrainer", store.info(other).device.toStdString());
+            EXPECT_TRUE(store.edit(other, {{"device", "cycling"}}));
+        }
+        train(store, BIKE);
+        exported("0QZ-backup-x.fit", trainingLines(evening.addDays(9), 600));
+    }
+    TrainingStore afterCrash(folder.path(), qz.path());
+    EXPECT_EQ("cycling", afterCrash.info(afterCrash.recover()).device.toStdString());
 }
 
 TEST_F(MobeatzTrainingStoreTest, KeepsPausesPlanAndVorlageInACrash) {

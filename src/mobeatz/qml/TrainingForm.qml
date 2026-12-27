@@ -231,12 +231,12 @@ Rectangle {
                         spacing: 8
                         visible: !form.isNew
                         Repeater {
-                            model: ["crosstrainer", "laufband"]
+                            model: Texts.devices
                             Choice {
-                                objectName: "device-" + modelData
-                                text: Texts.deviceName(modelData)
-                                selected: form.device === modelData
-                                onClicked: form.device = modelData
+                                objectName: "device-" + modelData.id
+                                text: modelData.name
+                                selected: form.device === modelData.id
+                                onClicked: form.device = modelData.id
                             }
                         }
                     }

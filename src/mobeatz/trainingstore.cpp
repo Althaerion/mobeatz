@@ -19,7 +19,8 @@ namespace {
 
 const QStringList kinds{QString(), QStringLiteral("grundlage"), QStringLiteral("intervall"), QStringLiteral("test"),
                         QStringLiteral("locker")};
-const QStringList devices{QStringLiteral("crosstrainer"), QStringLiteral("laufband")};
+const QString crossTrainer = QStringLiteral("crosstrainer"), cycling = QStringLiteral("cycling");
+const QStringList devices{crossTrainer, QStringLiteral("laufband"), cycling};
 const QString backupFiles = QStringLiteral("*QZ-backup-*.fit");
 constexpr int coursePoints = 300; // of the page of a training
 constexpr qint64 longestBreak = 60 * 60 * 1000; // ms, until then a training can be resumed
@@ -42,13 +43,13 @@ QSqlQuery prepared(const QSqlDatabase &database, const QString &sql, const QVari
 // Lists are text with commas in the database. File names and tags have none.
 QStringList list(const QVariant &text) { return text.toString().split(QLatin1Char(','), Qt::SkipEmptyParts); }
 
-// Never null, the columns are NOT NULL
 /** Each begins with its second: without those after the end. */
 void cut(QStringList &noted, int seconds) {
     while (!noted.isEmpty() && noted.constLast().section(QLatin1Char(' '), 0, 0).toInt() >= seconds)
         noted.removeLast();
 }
 
+// Never null, the columns are NOT NULL
 QString text(const QStringList &list) { return QStringLiteral("") + list.join(QLatin1Char(',')); }
 
 QString lines(const QStringList &files) { return QStringLiteral("") + files.join(QLatin1Char('\n')); }
@@ -126,6 +127,11 @@ QVariantMap entry(const TrainingInfo &info) {
 void scale(QVector<double> &course, double factor) {
     for (double &value : course)
         value *= factor;
+}
+
+/** What the driver says counts only for a bike: a crosstrainer can run as treadmill. */
+QString deviceOf(const QString &resume) {
+    return ResumeState::fromString(resume).machine == BIKE ? cycling : crossTrainer;
 }
 
 } // namespace
@@ -614,7 +620,6 @@ bool TrainingStore::resume(const QString &id, qint64 now) {
     return true;
 }
 
-// The file counts the seconds of the training only, the time of day needs the pauses too
 void TrainingStore::goBackTo(int second, qint64 now) {
     if (m_begin == 0 || second >= m_lastSeconds)
         return;
@@ -622,6 +627,7 @@ void TrainingStore::goBackTo(int second, qint64 now) {
     m_lastSeconds = second;
 }
 
+// The file counts the seconds of the training only, the time of day needs the pauses too
 void TrainingStore::trackPause(const LiveState &live, qint64 now) {
     if (!live.paused()) {
         const int duration = int((now - m_pausedAt + 500) / 1000);
@@ -727,7 +733,7 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
              orNull(training.info.averagePower), orNull(training.info.averageHeart),
              text(context.zoneLimits.isEmpty() ? HeartZones::current().limits() : context.zoneLimits), context.simulated,
              text(context.recordings), text(context.modes),
-             importedDevice.isEmpty() ? devices.constFirst() : importedDevice, int(!importedDevice.isEmpty()),
+             importedDevice.isEmpty() ? deviceOf(context.resume) : importedDevice, int(!importedDevice.isEmpty()),
              text(context.pulseControl), text(context.pauses), QStringLiteral("") + context.plan,
              QStringLiteral("") + context.templateId,
              int(importedDevice.isEmpty() && !interrupted), // the app before an update may have written an interrupted one

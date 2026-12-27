@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import "."
+import "trainingtext.js" as Texts
 
 // Brings old trainings in: the way from QZ, the device, the dialog of Android, progress and what came of it
 Rectangle {
@@ -111,7 +112,7 @@ Rectangle {
                             width: parent.width
                             spacing: 8
                             Repeater {
-                                model: [{ id: "crosstrainer", name: "Crosstrainer" }, { id: "laufband", name: "Laufband" }]
+                                model: Texts.devices
                                 Choice {
                                     objectName: "importDevice-" + modelData.id
                                     text: modelData.name

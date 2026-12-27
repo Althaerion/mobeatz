@@ -37,7 +37,7 @@ struct TrainingInfo {
     /** The levels are stored as the trainer shows them. False is unknown: from files, a crash, or before the drivers
         converted those a trainer sends in tenths. */
     bool levelsAsShown = false;
-    QString device = QStringLiteral("crosstrainer"); // or "laufband", what was trained on
+    QString device = QStringLiteral("crosstrainer"); // or "laufband" or "cycling", what was trained on
     QVector<Evaluation::Change> modes; // what the values were corrected with while training, empty is unknown
     /** A break in the training: its second and how long it was. The time of a value is the start, its second and the
         pauses before it. Empty for trainings from files and from before this was noted. */

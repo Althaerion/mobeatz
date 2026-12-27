@@ -157,8 +157,12 @@ object HealthTransfer {
             recordingMethod = Metadata.RECORDING_METHOD_ACTIVELY_RECORDED
         )
 
-        // Only an import says so. What the driver of QZ says does not count, a crosstrainer can run as treadmill
-        val treadmill = training.optString("device") == "laufband"
+        // Only the person says "laufband". What the driver of QZ says does not count, a crosstrainer can run as treadmill
+        val (exercise, equipment) = when (training.optString("device")) {
+            "laufband" -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL to "Laufband"
+            "cycling" -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY to "Cycling"
+            else -> ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL to "Crosstrainer"
+        }
 
         // One value per second. Outside of the range the record throws, the value is an error of the sensor
         fun <T> samples(name: String, range: ClosedFloatingPointRange<Double>, sample: (Instant, Double) -> T): List<T> {
@@ -175,9 +179,8 @@ object HealthTransfer {
         return when (kind.type) {
             ExerciseSessionRecord::class -> ExerciseSessionRecord(
                 startTime = start, startZoneOffset = startOffset, endTime = end, endZoneOffset = endOffset,
-                exerciseType = if (treadmill) ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
-                    else ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL,
-                title = training.optString("title").ifBlank { if (treadmill) "Laufband" else "Crosstrainer" },
+                exerciseType = exercise,
+                title = training.optString("title").ifBlank { equipment },
                 metadata = metadata,
                 segments = if (!withPauses) emptyList() else pauses.mapNotNull { (second, duration) ->
                     val from = time(second)
