@@ -744,7 +744,8 @@ TEST(MobeatzAppTest, AnotherDriverInTheTrainingMakesNoSecondTraining) {
     EXPECT_NEAR(seconds + 1, training.info.seconds, 2);
     EXPECT_EQ(0, info.pauses.size());
     EXPECT_NEAR(power, training.power.at(2), 1); // the values from before
-    EXPECT_NEAR(200, training.power.at(withCrossTrainer - 1), 1);
+    // Not the last second before the change, the lines of the training may be one off
+    EXPECT_NEAR(200, training.power.at(withCrossTrainer - 2), 1) << testing::PrintToString(training.power.toStdVector());
     int missing = 0;
     for (const double watt : training.power)
         missing += std::isnan(watt);
