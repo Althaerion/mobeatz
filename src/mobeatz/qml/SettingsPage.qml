@@ -105,6 +105,13 @@ MobeatzPage {
             onClicked: page.pageRequested("WizardPage.qml")
         }
         FrameButton {
+            objectName: "betaButton"
+            width: top.cellWidth
+            text: "Beta-Funktionen"
+            fill: Style.card; ink: Style.text
+            onClicked: page.pageRequested("BetaPage.qml")
+        }
+        FrameButton {
             objectName: "backupButton"
             width: top.cellWidth
             text: "Datensicherung"
