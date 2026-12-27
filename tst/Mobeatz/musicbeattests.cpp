@@ -126,10 +126,10 @@ TEST_F(MobeatzMusicBeatTest, TheMicrophoneFindsTheBeatAndAFieldShowsIt) {
     EXPECT_EQ(QStringLiteral("–"), shown());
     hear(TestMusic().play(TestMusic::Rock, 128, 7));
     live->update(trainer);
-    EXPECT_NEAR(128, music->bpm(), 1);
+    EXPECT_NEAR(64, music->bpm(), 1) << "128, but nobody pedals that on a bike";
     EXPECT_GE(music->confidence(), BeatTracker::sure);
     EXPECT_EQ(QVector<int>{64}, cadences());
-    EXPECT_EQ(QStringLiteral("128"), shown());
+    EXPECT_EQ(QStringLiteral("64"), shown());
     EXPECT_TRUE(live->metric(QStringLiteral("musicBeat"))->offered());
 }
 
@@ -156,24 +156,82 @@ TEST_F(MobeatzMusicBeatTest, TappingGivesTheBeatWithoutAnyDevice) {
 
 // ---- The cadence
 
-TEST_F(MobeatzMusicBeatTest, FitsHalfSingleAndDoubleBetweenFiftyAndAHundredTen) {
+TEST_F(MobeatzMusicBeatTest, OnABikeFitsHalfSingleAndDoubleBetweenFiftyAndAHundredTen) {
+    train(bike);
     const QVector<QPair<double, QVector<int>>> examples{
         {40, {80}}, {49, {98}}, {50, {50, 100}}, {55, {55, 110}}, {56, {56}}, {72, {72}}, {99, {99}},
-        {100, {50, 100}}, {104, {52, 104}}, {110, {55, 110}}, {112, {56}}, {128, {64}}, {150, {75}}, {174, {87}}, {200, {100}}};
+        {100, {50, 100}}, {104, {52, 104}}, {110, {55, 110}}, {112, {56}}, {128, {64}}, {150, {75}}, {174, {87}}, {200, {50, 100}}};
     for (const auto &example : examples) {
         tap(example.first);
         EXPECT_EQ(example.second, cadences()) << example.first;
     }
 }
 
+TEST_F(MobeatzMusicBeatTest, OnACrosstrainerFitsUpToAHundredFifty) {
+    train(crosstrainer);
+    const QVector<QPair<double, QVector<int>>> examples{{26, {52, 104}}, {49, {98}},     {60, {60, 120}}, {72, {72, 144}}, {80, {80}},
+                                                        {99, {99}},      {128, {64, 128}}, {146, {73, 146}}, {170, {85}},   {288, {72, 144}}};
+    for (const auto &example : examples) {
+        tap(example.first);
+        EXPECT_EQ(example.second, cadences()) << example.first;
+    }
+}
+
+// The person pedals between 85 and 145 there, and goes with the music
+TEST_F(MobeatzMusicBeatTest, ShowsTheBeatAsItIsPedalled) {
+    train(crosstrainer);
+    struct Example {
+        double music, pedals, shown;
+    };
+    for (const Example &example : QVector<Example>{{128, 125, 128}, {176, 90, 88}, {140, 138, 140}, {88, 90, 88}, {70, 142, 140},
+                                                   {128, 66, 64}, {106, 104, 106}, {70, 72, 70}, {120, 85, 60}, {145, 145, 145}}) {
+        crosstrainer.setMotion(8, example.pedals);
+        wait(1);
+        tap(example.music);
+        EXPECT_NEAR(example.shown, music->bpm(), 1) << example.music << " with " << example.pedals;
+        EXPECT_EQ(music->bpm(), music->cadence());
+        live->update(trainer);
+        EXPECT_EQ(QString::number(qRound(example.shown)), shown());
+    }
+}
+
+TEST_F(MobeatzMusicBeatTest, WithoutPedallingTheSlowOneIsShown) {
+    for (const double bpm : {128.0, 64.0, 104.0, 144.0}) {
+        tap(200 / 3.0); // another song in between
+        tap(bpm);
+        EXPECT_NEAR(bpm > 100 ? bpm / 2 : bpm, music->bpm(), 0.5);
+    }
+    train(crosstrainer);
+    crosstrainer.setMotion(8, 140);
+    wait(7);
+    EXPECT_NEAR(144, music->bpm(), 0.5) << "as soon as somebody pedals";
+    crosstrainer.setMotion(0, 0);
+    wait(20);
+    EXPECT_NEAR(144, music->bpm(), 0.5) << "a stop is no other count";
+}
+
 TEST_F(MobeatzMusicBeatTest, TheOneNearestToThePedalsComesFirst) {
     train(bike);
     bike.setMotion(20, 58);
+    wait(1);
     tap(104);
     EXPECT_NEAR(52, music->cadence(), 0.5);
     bike.setMotion(20, 100);
     wait(3);
     EXPECT_NEAR(52, music->cadence(), 0.5) << "does not jump while the person speeds up";
+    bike.setMotion(20, 76);
+    wait(20);
+    EXPECT_NEAR(52, music->cadence(), 0.5) << "in between";
+    bike.setMotion(20, 100);
+    wait(7);
+    EXPECT_NEAR(104, music->cadence(), 0.5) << "that is what is pedalled now";
+    bike.setMotion(20, 55);
+    wait(3);
+    EXPECT_NEAR(104, music->cadence(), 0.5);
+    wait(4);
+    EXPECT_NEAR(52, music->cadence(), 0.5);
+    bike.setMotion(20, 100);
+    wait(1);
     tap(128);
     tap(104);
     EXPECT_NEAR(104, music->cadence(), 0.5) << "another song in between";
@@ -186,6 +244,9 @@ TEST_F(MobeatzMusicBeatTest, TheChoiceCountsUntilTheBeatClearlyChanges) {
     EXPECT_NEAR(104, music->cadence(), 0.5);
     music->chooseCadence(false);
     EXPECT_NEAR(52, music->cadence(), 0.5);
+    EXPECT_NEAR(52, music->bpm(), 0.5) << "also what is shown";
+    wait(20);
+    EXPECT_NEAR(52, music->bpm(), 0.5) << "whatever is pedalled";
     tap(105.5);
     EXPECT_NEAR(52.75, music->cadence(), 0.5) << "nearly the same";
     tap(52);
@@ -326,8 +387,8 @@ TEST_F(MobeatzMusicBeatTest, OnACrosstrainerThereIsOnlyTapping) {
     EXPECT_NE(QString(), music->microphoneObstacle());
     music->useMicrophone();
     EXPECT_EQ(0, phone->starts);
-    tap(120);
-    EXPECT_NEAR(120, music->bpm(), 0.5);
+    tap(90);
+    EXPECT_NEAR(90, music->bpm(), 0.5);
 }
 
 TEST_F(MobeatzMusicBeatTest, AHeadsetEndsItAndLeavesTapping) {
@@ -382,8 +443,8 @@ TEST_F(MobeatzMusicBeatTest, ThePhoneListensToItselfOnEachDeviceAndWithAHeadset)
         EXPECT_EQ(MusicBeat::PhoneSound, music->source());
         EXPECT_TRUE(phoneSound->inTraining);
         hear(TestMusic().play(TestMusic::Rock, 128, 7), phoneSound);
-        EXPECT_NEAR(128, music->bpm(), 1);
-        EXPECT_EQ(QVector<int>{64}, cadences());
+        EXPECT_NEAR(64, music->bpm(), 1) << "82 is pedalled, nearer to 64 than to 128";
+        EXPECT_TRUE(cadences().contains(64));
         music->useTaps();
         EXPECT_EQ(SoundInput::Off, phoneSound->now);
     }
@@ -481,6 +542,27 @@ TEST_F(MobeatzMusicBeatTest, KnowsWhereTheMusicIsBetweenTwoBeats) {
     EXPECT_NEAR(60, music->bpm(), 0.5);
 }
 
+// Counted half as fast only each second beat of the music counts, and it has to stay the same one
+TEST_F(MobeatzMusicBeatTest, TheBeatDoesNotJumpWhenTheMusicIsCountedInAnotherWay) {
+    const double start = now;
+    const auto offTheBeat = [&](double bpm) { return std::abs(std::remainder(music->phase() - (now - start) * bpm / 60, 1)); };
+    for (int i = 0; i < 8; i++, now += 0.6)
+        music->tap(); // 100
+    ASSERT_EQ(2, music->cadences().size());
+    ASSERT_NEAR(50, music->bpm(), 0.1);
+    const double half = offTheBeat(50); // 0 or 0.5, whichever it has taken
+    for (int i = 0; i < 9; i++, now += 0.6) {
+        music->tap();
+        EXPECT_NEAR(half, offTheBeat(50), 0.02) << "tap " << i;
+    }
+    music->chooseCadence(true);
+    now += 0.2;
+    EXPECT_LT(offTheBeat(100), 0.02);
+    now += 0.35;
+    music->chooseCadence(false);
+    EXPECT_LT(std::abs(std::remainder(2 * offTheBeat(50), 1)), 0.04) << "on one of the beats";
+}
+
 TEST_F(MobeatzMusicBeatTest, SaysABeatOnceWhenTheTimerIsALittleEarly) {
     int beats = 0;
     QObject::connect(music, &MusicBeat::beat, [&beats] { beats++; });
@@ -501,10 +583,11 @@ TEST_F(MobeatzMusicBeatTest, SaysEachBeat) {
     for (int i = 0; i < 5; i++) {
         last = MusicBeat::clock();
         music->tap();
-        QTest::qWait(300);
+        QTest::qWait(600);
     }
+    music->chooseCadence(true); // 100
     beats.clear();
-    QTest::qWait(1300);
+    QTest::qWait(2500);
     ASSERT_GE(beats.size(), 3);
     ASSERT_LE(beats.size(), 5);
     const double period = 60 / music->bpm();

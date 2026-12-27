@@ -107,7 +107,7 @@ Die Stufe, mit der eine Person bei ihrer Trittfrequenz die gewählte **Farbzone*
 _Avoid_: Empfehlung, Prädiktion
 
 **Takt**:
-Die Schläge je Minute der laufenden Musik.
+Die Schläge je Minute der laufenden Musik, so gezählt, wie die Person dazu tritt: einfach, halb oder doppelt.
 _Avoid_: Tempo, Beat
 
 ### Geräte

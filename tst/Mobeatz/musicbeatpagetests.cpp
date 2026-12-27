@@ -109,10 +109,13 @@ TEST_F(MobeatzMusicBeatPageTest, TriesItAtHomeWithoutADevice) {
         EXPECT_EQ("Quelle: Mikrofon", shell.text("beatSource"));
         EXPECT_FALSE(shown(shell, "tapPad"));
         ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "slowButton"); }, 10000));
-        EXPECT_NEAR(104, shell.text("beatNumber").toInt(), 1);
+        EXPECT_NEAR(52, shell.text("beatNumber").toInt(), 1) << "nobody pedals";
         EXPECT_EQ("langsam 52", shell.text("slowButton"));
         EXPECT_EQ("schnell 104", shell.text("fastButton"));
+        shell.click("fastButton");
+        EXPECT_NEAR(104, shell.text("beatNumber").toInt(), 1);
         shell.click("slowButton");
+        EXPECT_NEAR(52, shell.text("beatNumber").toInt(), 1);
         EXPECT_NEAR(52, app->live()->musicBeat()->cadence(), 1);
         EXPECT_TRUE(shell["slowButton"]->property("selected").toBool());
 
@@ -150,7 +153,7 @@ TEST_F(MobeatzMusicBeatPageTest, HearsWhatThePhonePlaysInAHeadset) {
         EXPECT_FALSE(shell["tapsButton"]->property("selected").toBool());
         EXPECT_FALSE(shown(shell, "tapPad"));
         ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "slowButton"); }, 10000));
-        EXPECT_NEAR(104, shell.text("beatNumber").toInt(), 1);
+        EXPECT_NEAR(52, shell.text("beatNumber").toInt(), 1);
         EXPECT_EQ(SoundInput::Off, microphone->now);
         shell.click("tapsButton");
         EXPECT_EQ(SoundInput::Off, phoneSound->now);
