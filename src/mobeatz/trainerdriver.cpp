@@ -124,6 +124,7 @@ QString TrainerDriver::description(const QBluetoothAddress &trainer, const QStri
 }
 
 // Matrix, the same name test as in bluetooth::deviceDiscovered
-bool TrainerDriver::levelsInTenths(const QString &trainerName) {
-    return trainerName.startsWith(QStringLiteral("CTM"), Qt::CaseInsensitive) && trainerName.length() >= 15;
+double TrainerDriver::shownLevel(const QString &trainerName, double reported) {
+    const bool tenths = trainerName.startsWith(QStringLiteral("CTM"), Qt::CaseInsensitive) && trainerName.length() >= 15;
+    return tenths ? reported / 10 : reported;
 }

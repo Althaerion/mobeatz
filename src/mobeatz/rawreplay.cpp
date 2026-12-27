@@ -25,25 +25,19 @@ RawReplay::RawReplay(const RawRecording &recording, Settings settings, QObject *
     const QString driver = recording.header[QStringLiteral("driver")].toString();
     if (driver == QLatin1String("ypooelliptical")) {
         auto device = new ypooelliptical();
-        m_device.reset(device);
         device->setProperty(TrainerDriver::chosenProperty, recording.header[QStringLiteral("driverChosen")].toBool());
-        device->rawRecorder.setReplaying();
-        device->refresh->stop(); // the recording has the ticks
         device->initDone = true; // no commands to start the trainer
-        device->deviceDiscovered(trainer);
+        prepare(device, &ypooelliptical::update, trainer);
     } else if (driver == QLatin1String("horizontreadmill")) {
         auto device = new horizontreadmill(false, false);
-        m_device.reset(device);
-        device->rawRecorder.setReplaying();
-        device->refresh->stop();
         device->initDone = true;
-        device->deviceDiscovered(trainer);
+        prepare(device, &horizontreadmill::update, trainer);
     } else if (driver == QLatin1String("flywheelbike")) {
-        prepareBike(new flywheelbike(false, false), trainer);
+        prepare(new flywheelbike(false, false), &flywheelbike::updateMetrics, trainer);
     } else if (driver == QLatin1String("npecablebike")) {
-        prepareBike(new npecablebike(false, false), trainer);
+        prepare(new npecablebike(false, false), &npecablebike::updateMetrics, trainer);
     } else if (driver == QLatin1String("ftmsbike")) {
-        prepareBike(new ftmsbike(false, false, 4, 1), trainer);
+        prepare(new ftmsbike(false, false, 4, 1), &ftmsbike::updateMetrics, trainer);
     }
 
     if (m_device)
@@ -54,11 +48,14 @@ RawReplay::RawReplay(const RawRecording &recording, Settings settings, QObject *
     connect(&m_timer, &QTimer::timeout, this, &RawReplay::applyDue);
 }
 
-template <class Bike> void RawReplay::prepareBike(Bike *bike, const QBluetoothDeviceInfo &trainer) {
-    m_device.reset(bike);
-    bike->rawRecorder.setReplaying();
-    bike->refresh->stop();
-    bike->deviceDiscovered(trainer);
+template <class Driver>
+void RawReplay::prepare(Driver *device, void (Driver::*tick)(), const QBluetoothDeviceInfo &trainer) {
+    m_device.reset(device);
+    m_packet = [device](const auto &characteristic, const QByteArray &data) { device->processCharacteristic(characteristic, data); };
+    m_tick = [device, tick] { (device->*tick)(); };
+    device->rawRecorder.setReplaying();
+    device->refresh->stop(); // the recording has the ticks
+    device->deviceDiscovered(trainer);
 }
 
 RawReplay::~RawReplay() {
@@ -84,35 +81,12 @@ void RawReplay::applySettings(const QJsonObject &recorded) {
 void RawReplay::applyNext() {
     const RawEvent &event = m_recording.events.at(m_next++);
     DriverDateTime::setReplayTime(m_startTime + event.ms);
-    auto elliptical = qobject_cast<ypooelliptical *>(m_device.data());
-    auto treadmill = qobject_cast<horizontreadmill *>(m_device.data());
-    auto flywheel = qobject_cast<flywheelbike *>(m_device.data());
-    auto cable = qobject_cast<npecablebike *>(m_device.data());
-    auto ftms = qobject_cast<ftmsbike *>(m_device.data());
     switch (event.type) {
     case RawEvent::Packet:
-        if (elliptical)
-            elliptical->processCharacteristic(event.characteristic, event.data);
-        else if (flywheel)
-            flywheel->processCharacteristic(event.characteristic, event.data);
-        else if (cable)
-            cable->processCharacteristic(event.characteristic, event.data);
-        else if (ftms)
-            ftms->processCharacteristic(event.characteristic, event.data);
-        else
-            treadmill->processCharacteristic(event.characteristic, event.data);
+        m_packet(event.characteristic, event.data);
         break;
     case RawEvent::Tick:
-        if (elliptical)
-            elliptical->update();
-        else if (flywheel)
-            flywheel->updateMetrics();
-        else if (cable)
-            cable->updateMetrics();
-        else if (ftms)
-            ftms->updateMetrics();
-        else
-            treadmill->update();
+        m_tick();
         break;
     case RawEvent::Paused:
         m_device->setPaused(true);

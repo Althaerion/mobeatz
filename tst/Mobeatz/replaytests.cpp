@@ -318,6 +318,41 @@ TEST_F(MobeatzReplayTest, TheStoredTrainingRefersToBothAndTheNextOneIsFree) {
     EXPECT_TRUE(nothingRuns());
 }
 
+// As MobeatzApp::resumeTraining() does it: the place in the plan is noted, the Vorlage is stored with the training
+TEST_F(MobeatzReplayTest, GoesOnAfterFortsetzenAsLongAsBothAreThere) {
+    replay->start(id, true);
+    connectTrainer(true);
+    ASSERT_TRUE(plan->started());
+    const QJsonObject noted = plan->toJson();
+    storeLevels(0, {{100, 6}});
+    program->clearRows();
+    connectTrainer(false);
+    app->resistance()->allow(ResistanceControl::Nobody);
+    ASSERT_TRUE(nothingRuns());
+
+    plan->resume(noted, 80);
+    ASSERT_TRUE(app->chooseTemplate(id));
+    replay->resume();
+    EXPECT_EQ(id, replay->id());
+    EXPECT_EQ(1, plan->index()) << "in the second level";
+    EXPECT_EQ(ResistanceControl::Nobody, app->resistance()->owner());
+    replay->stop();
+    EXPECT_TRUE(nothingRuns()) << "still taken away together";
+
+    // The plan was over, the Vorlage alone is none any more
+    plan->resume(noted, 500);
+    ASSERT_TRUE(app->chooseTemplate(id));
+    replay->resume();
+    EXPECT_EQ(QString(), replay->id());
+    EXPECT_TRUE(shown->active());
+
+    // Another Vorgabe with the same Vorlage was no Nachfahren before
+    ASSERT_TRUE(app->loadPlan(QStringLiteral("locker")));
+    ASSERT_TRUE(app->chooseTemplate(id));
+    replay->resume();
+    EXPECT_EQ(QString(), replay->id());
+}
+
 // The column plan of a Standardtest has more than the id, and trained again it is no test
 TEST_F(MobeatzReplayTest, AStandardtestTrainedAgainIsNone) {
     ASSERT_TRUE(store->set(id, {{"plan", "standardtest-12 begin=0 from=301 to=1501 warmUpPause=0 pause=0"}}));

@@ -92,7 +92,8 @@ void ypooelliptical::forceResistance(resistance_t requestResistance) {
         mxAwaitingAnswer = requestResistance;
         writeCharacteristic(&gattFTMSWriteCharControlPointId, gattFTMSService, write, mxOneByte ? 2 : sizeof(write),
                             QStringLiteral("forceResistance ") + QString::number(requestResistance));
-    } else if(E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || FTMS || SOLE_E25 || TRUE_ELLIPTICAL) {
+    } else if (tenthsInOneByte()) {
+        requestResistance = qMin(requestResistance, oneByteMaxResistance);
         uint8_t write[] = {FTMS_SET_TARGET_RESISTANCE_LEVEL, 0x00};
         write[1] = ((uint16_t)requestResistance * 10) & 0xFF;
         writeCharacteristic(&gattFTMSWriteCharControlPointId, gattFTMSService, write, sizeof(write),
@@ -139,7 +140,7 @@ void ypooelliptical::resistanceAnswered(bool accepted) {
     } else if (mxOneByte) {
         mxOneByte = false;
         mxFormatSettled = true;
-    } else if (level <= mxOneByteMaxResistance) {
+    } else if (level <= oneByteMaxResistance) {
         emit debug(QStringLiteral("16 bit resistance refused, trying one byte"));
         mxOneByte = true;
         mxRepeatResistance = level;
@@ -572,8 +573,7 @@ void ypooelliptical::processCharacteristic(const QBluetoothUuid &uuid, const QBy
             const double level = (double)(((uint16_t)((uint8_t)lastPacket.at(index + 1)) << 8) |
                                           (uint16_t)((uint8_t)lastPacket.at(index)));
             // Mobeatz: in tenths, as the level is commanded
-            Resistance = evaluation.sentResistance(
-                level, TrainerDriver::levelsInTenths(bluetoothDevice.name()) ? level / 10.0 : level);
+            Resistance = evaluation.sentResistance(level, TrainerDriver::shownLevel(bluetoothDevice.name(), level));
             
             // FTMS Spec Compliant Machines (0.1 Resolution, so 50 = 5.0)
             if(TRUE_ELLIPTICAL) {
@@ -1362,8 +1362,14 @@ void ypooelliptical::controllerStateChanged(QLowEnergyController::ControllerStat
 
 double ypooelliptical::minStepInclination() { return 1.0; }
 resistance_t ypooelliptical::maxResistance() {
-    return MX_AS ? qMin<resistance_t>(mxMaxResistance, mxOneByte ? mxOneByteMaxResistance : max_resistance)
-                 : elliptical::maxResistance();
+    if (MX_AS)
+        return qMin<resistance_t>(mxMaxResistance, mxOneByte ? oneByteMaxResistance : max_resistance);
+    return tenthsInOneByte() ? oneByteMaxResistance : elliptical::maxResistance();
+}
+// Mobeatz: the FTMS modes besides MX_AS
+bool ypooelliptical::tenthsInOneByte() const {
+    return !MX_AS && (E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA ||
+                      DOMYOS || FEIER || FTMS || SOLE_E25 || TRUE_ELLIPTICAL);
 }
 bool ypooelliptical::inclinationAvailableByHardware() {
     return E35 || SCH_590E || SCH_411_510E || KETTLER || CARDIOPOWER_EEGO || MYELLIPTICAL || SKANDIKA || DOMYOS || FEIER || MX_AS || FTMS || SOLE_E25;

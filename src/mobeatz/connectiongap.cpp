@@ -34,14 +34,13 @@ void ConnectionGap::update(bluetoothdevice *device) {
         m_before->giveTo(*device); // to itself: the last values are over, and the counts of the trainer begin anew
     }
     TrainingHandover::countTime(*device);
-    const double lost = m_before->secondsSince(*device);
-    if (device->isPaused() || lost < longest)
+    if (device->isPaused() || m_before->secondsSince(*device) < longest)
         return;
     m_before->giveTo(*device);
     device->setPaused(true);
     m_paused = true;
     m_pausedAt = QDateTime();
-    emit becamePause(QTime(0, 0).secsTo(device->elapsedTime()), qRound(lost));
+    emit becamePause(QTime(0, 0).secsTo(device->elapsedTime()));
 }
 
 void ConnectionGap::waitForMovement(bluetoothdevice *device) {
@@ -59,7 +58,7 @@ void ConnectionGap::setPausedAtTrainer(bool paused) {
         m_device->setPaused(true);
         m_paused = true;
         m_pausedAt = DriverDateTime::currentDateTime();
-        emit becamePause(QTime(0, 0).secsTo(m_device->elapsedTime()), 0);
+        emit becamePause(QTime(0, 0).secsTo(m_device->elapsedTime()));
     } else if (!paused && m_paused) {
         m_paused = false;
         emit movingAgain();

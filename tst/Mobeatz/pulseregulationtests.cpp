@@ -39,6 +39,13 @@ class MobeatzPulseRegulationTest : public PulseTraining {
             count += levels.at(i) != levels.at(i - 1);
         return count;
     }
+    /** Levels down at once. */
+    int largestDrop() const {
+        int largest = 0;
+        for (int i = 1; i < levels.size(); i++)
+            largest = qMax(largest, levels.at(i - 1) - levels.at(i));
+        return largest;
+    }
     int longestStill() const {
         int longest = 0, still = 0;
         for (int i = 1; i < heart.size(); i++) {
@@ -66,12 +73,13 @@ TEST_F(MobeatzPulseRegulationTest, BringsThePulseToTheTargetAndHoldsItWithoutSwi
         std::cout << person.interval << " s, " << person.cadence << " rpm, delay " << person.delay
                   << " s: pulse from minute 10 " << lowest(600, 2700) << " to " << highest(600, 2700) << ", highest "
                   << highest(0, 2700) << ", changes from minute 10 " << changes(600, 2700) << ", longest without change "
-                  << longestStill() << " s" << std::endl;
+                  << longestStill() << " s, largest drop " << largestDrop() << std::endl;
         EXPECT_LT(highest(0, 2700), 130 + 10) << "overshoot";
         EXPECT_GT(lowest(900, 2700), 130 - 10);
         EXPECT_LE(changes(600, 2700), 8) << "it swings"; // the power of this person sways by 10 W, the level follows a little
         for (int i = 1; i < levels.size(); i++)
             ASSERT_LE(levels.at(i) - levels.at(i - 1), 1) << i;
+        EXPECT_LE(largestDrop(), 2);
         control.stop();
     }
 }
@@ -83,6 +91,8 @@ TEST_F(MobeatzPulseRegulationTest, DoesNotSwingWithAPersonWhoPedalsInIntervals) 
     EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
     const double with = highest(600, 1500) - lowest(600, 1500);
     const int most = *std::max_element(levels.begin(), levels.end());
+    std::cout << "changes " << changes(600, 3000) << ", largest drop " << largestDrop() << std::endl;
+    EXPECT_LE(largestDrop(), 2);
     EXPECT_LE(changes(600, 3000), 30) << "it follows ten changes of the cadence";
     control.stop();
 

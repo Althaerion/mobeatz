@@ -12,7 +12,13 @@ function kindName(id) {
         if (kinds[i].id === id) return kinds[i].name
     return ""
 }
-function deviceName(id) { return id === "laufband" ? "Laufband" : "Crosstrainer" }
+var devices = [{ id: "crosstrainer", name: "Crosstrainer" }, { id: "laufband", name: "Laufband" },
+               { id: "cycling", name: "Cycling" }] // TrainingInfo::device
+function deviceName(id) {
+    for (var i = 0; i < devices.length; i++)
+        if (devices[i].id === id) return devices[i].name
+    return devices[0].name
+}
 function duration(seconds) {
     function two(n) { return (n < 10 ? "0" : "") + n }
     var h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = seconds % 60

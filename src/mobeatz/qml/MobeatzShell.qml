@@ -281,27 +281,22 @@ Item {
             id: resistanceBar
             anchors { left: parent.left; bottom: parent.bottom }
             control: shell.app ? shell.app.resistanceBar : null
-            visible: frameLoader.active && control !== null && control.offered
+            visible: frameLoader.active && (offered || gap !== "")
             wide: parent.width > parent.height
             readonly property real roomLeft: visible && wide ? width : 0
             readonly property real roomBottom: visible && !wide ? height : 0
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
-            gap: gapNotice.lost ? gapNotice.explanation : ""
+            // Another trainer after half a minute without one. The search looks once a second only, the view knows
+            // earlier that the trainer is back
+            gap: !shell.app || !shell.app.devices.lostLong || shell.connected ? ""
+                 : shell.live.paused ? "Das Training ist angehalten. Es geht weiter, sobald der Trainer wieder da ist und du trittst."
+                                     : "Mobeatz sucht weiter, die Zeit läuft."
             onDevicesRequested: shell.devicesOpen = true
             onSettingsRequested: control.mode === "pulse" ? shell.pulseControlOpen = true
                                  : control.mode === "power" ? shell.powerControlOpen = true : shell.resistanceOpen = true
         }
 
-        GapNotice {
-            id: gapNotice
-            app: shell.app
-            visible: lost && !resistanceBar.visible && frameLoader.active && !shell.choosing && !shell.menuOpen
-            anchors { bottom: frameLoader.bottom; bottomMargin: shell.insetBottom + 12
-                      horizontalCenter: frameLoader.horizontalCenter }
-            width: Math.min(frameLoader.width - 32, 480)
-            onDevicesRequested: shell.devicesOpen = true
-        }
 
         // Before the training, in a pause and in a break of the connection
         Rectangle {

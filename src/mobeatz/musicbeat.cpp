@@ -3,6 +3,7 @@
 #include "androidsoundinput.h"
 #include "appfunctions.h"
 #include "livestate.h"
+#include "qfit.h"
 
 #include <QMetaMethod>
 #include <chrono>
@@ -187,7 +188,8 @@ void MusicBeat::update(const LiveState &live, bluetoothdevice *device, bool appV
     m_begun = live.seconds() > 0;
     if (device)
         m_bike = device->deviceType() == BIKE;
-    if (m_running)
+    if (m_running && qfit::isMoving(device->deviceType(), device->currentSpeed().value(),
+                                    device->currentCadence().value(), device->wattsMetric().value()))
         m_pedalledAt = m_clock();
 
     readObstacle();
@@ -223,6 +225,10 @@ void MusicBeat::readSound(bool appVisible) {
         return;
     }
     SoundInput &input = m_source == Microphone ? *m_microphone : *m_phoneSound;
+    if (!m_listensInTraining && inTraining() && !m_asking) { // it has begun with the page open and takes it along
+        m_listensInTraining = true;
+        input.start(true);
+    }
     const SoundInput::State state = input.state();
     m_asking = state == SoundInput::Asking;
     if (state == SoundInput::Failed || state == SoundInput::Off) {

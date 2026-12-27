@@ -22,8 +22,7 @@ LiveView {
     readonly property bool burning: pulseEffect && zone > 3
     readonly property real flameTop: {
         if (zone < 5) return 0.2
-        var from = live.zoneLimits[4], to = live.zoneLimits[5]
-        return 0.465 + 0.275 * Math.max(0, Math.min(1, (heart.value - from) / Math.max(1, to - from)))
+        return 0.465 + 0.275 * Style.withinZone5(heart.value, live.zoneLimits)
     }
     readonly property var flameColors: zone > 4 ? ["#ff6a2a", "#ff9a2e", "#ffc93f"] : ["#ff9433", "#ffb347"]
 

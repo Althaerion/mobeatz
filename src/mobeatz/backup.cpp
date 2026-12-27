@@ -489,6 +489,13 @@ void Backup::Restored::read(const QString &path, const Sources &targets, const Q
 Backup::Backup(TrainingStore *trainings, PlanStore *plans, QObject *parent)
     : QObject(parent), m_trainings(trainings), m_plans(plans) {
     connect(trainings, &TrainingStore::changed, this, &Backup::unsavedChanged);
+    // A saved training that became longer (Fortsetzen) is not saved as it is now
+    for (const auto stored : {&TrainingStore::finished, &TrainingStore::extended, &TrainingStore::recovered})
+        connect(trainings, stored, this, [this](const QString &id) {
+            QStringList saved = savedIds();
+            if (saved.removeAll(id) > 0)
+                markSaved(saved);
+        });
 }
 
 Backup::~Backup() {

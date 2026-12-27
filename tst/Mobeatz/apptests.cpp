@@ -460,15 +460,20 @@ TEST(MobeatzAppTest, ATrainingWithATargetTimeGoesOnAfterItAndIsStored) {
     press("simulationButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() > 0; }, 10000));
     ASSERT_TRUE(target->choose(2));
-    ASSERT_TRUE(QTest::qWaitFor([&] { return app.live()->seconds() >= 200; }, 30000));
+    // QZ notes a line per second of the real time and can be 2 s behind: it makes up for late ticks only when they are a
+    // second late (homeform::update()). So the training goes on for longer than that, measured by the same clock
+    QElapsedTimer clock;
+    clock.start();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return reached > 0; }, 30000));
+    const qint64 untilTarget = clock.elapsed();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return clock.elapsed() >= untilTarget + 5000 && app.live()->seconds() >= 180; }, 30000));
     EXPECT_EQ(1, reached);
     EXPECT_TRUE(app.live()->running());
     EXPECT_FALSE(app.programLoaded());
 
     press("stopButton");
     ASSERT_TRUE(QTest::qWaitFor([&] { return trainings.all().size() == 1; }, 3000));
-    // QZ notes a line per second of the real time, a tenth of the training is 1 of them: 6 up to the target, 10 in all
-    EXPECT_GE(trainings.all().at(0).seconds, 9);
+    EXPECT_GT(trainings.all().at(0).seconds, untilTarget / 1000 + 1) << "stored with what came after the target";
     EXPECT_EQ(QString(), trainings.all().at(0).plan);
     EXPECT_EQ(0, target->minutes()) << "the next training has none";
 
@@ -808,7 +813,7 @@ TEST(MobeatzAppTest, AGapInTheTrainingWithAPlan) {
     EXPECT_NEAR(distance, trainer->odometer(), 0.008);
     EXPECT_EQ(ResistanceControl::Nobody, app.resistance()->owner());
     EXPECT_EQ(ResistanceControl::Plan, app.resistance()->interrupted());
-    EXPECT_FALSE(item("gapNotice")->isVisible());
+
     picture("vorgabe-weiter.png");
     press("resistanceButton");
     EXPECT_EQ(ResistanceControl::Plan, app.resistance()->owner());

@@ -174,6 +174,14 @@ class HealthTransferTest {
     }
 
     @Test
+    fun `a training on a bike is cycling`() {
+        val store = Store()
+        send(training().put("device", "cycling"), store)
+        assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY, store.only<ExerciseSessionRecord>().exerciseType)
+        assertEquals("Cycling", store.only<ExerciseSessionRecord>().title)
+    }
+
+    @Test
     fun `sending again replaces everything and doubles nothing`() {
         val store = Store()
         send(training(power = List(60) { 300 }), store)

@@ -673,6 +673,20 @@ TEST_F(MobeatzBackupTest, CountsWhatIsInNoFileYet) {
     EXPECT_EQ(0, fresh.backup->unsaved()); // they are in the file they came from
 }
 
+TEST_F(MobeatzBackupTest, CountsASavedTrainingAgainThatBecameLonger) {
+    Phone phone;
+    const QString id = storeTraining(*phone.store, evening);
+    storeTraining(*phone.store, evening.addDays(1));
+    phone.save(file);
+    ASSERT_EQ(0, phone.backup->unsaved());
+    QSignalSpy counted(phone.backup.get(), &Backup::unsavedChanged);
+    ASSERT_EQ(id, storeTraining(*phone.store, evening, 900));
+    EXPECT_EQ(1, phone.backup->unsaved());
+    EXPECT_FALSE(counted.isEmpty());
+    phone.save(file);
+    EXPECT_EQ(0, phone.backup->unsaved());
+}
+
 TEST_F(MobeatzBackupTest, CountsAsSavedOnlyWhatHasArrived) {
     Phone phone;
     storeTraining(*phone.store, evening);

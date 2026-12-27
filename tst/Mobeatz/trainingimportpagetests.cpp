@@ -60,6 +60,8 @@ TEST_F(MobeatzImportPageTest, ExplainsTheWayFromQzAndShowsWhatAnImportDid) {
         ASSERT_TRUE(page["pickFolderButton"] && page["pickFilesButton"]);
         EXPECT_TRUE(page["pickFolderButton"]->isVisible());
         EXPECT_TRUE(page["importDevice-crosstrainer"]->property("selected").toBool());
+        tap(page, "importDevice-cycling");
+        EXPECT_TRUE(page["importDevice-cycling"]->property("selected").toBool());
     }
 
     Page page("TrainingsLayer.qml", open(), landscape);

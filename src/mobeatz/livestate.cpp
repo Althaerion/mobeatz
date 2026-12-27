@@ -170,7 +170,7 @@ void LiveState::goBackTo(int clock) {
         m_pauses.removeLast();
     m_clock = clock;
     m_seconds = second;
-    m_plan.goBack(back);
+    m_plan.goBack(back, second);
     m_targetTime.goBack(back);
     emit secondsChanged();
 }

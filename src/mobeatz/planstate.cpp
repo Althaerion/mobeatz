@@ -225,13 +225,33 @@ int PlanState::elapsed() const {
     return seconds;
 }
 
-void PlanState::goBack(int seconds) {
+void PlanState::goBack(int seconds, int second) {
+    if (m_finished) { // maybe in what is a pause now
+        if (goOn(m_plan, second, m_ahead))
+            emit changed();
+        return;
+    }
     if (!started() || !m_program || !m_program->isStarted())
         return;
     m_program->goBack(seconds);
+    readPlace();
+    emit changed();
+}
+
+void PlanState::readPlace() {
     m_index = qMin(m_program->currentRowIndex(), m_sections.size() - 1);
     m_remaining = QTime(0, 0).secsTo(m_program->currentRowRemainingTime());
-    emit changed();
+}
+
+bool PlanState::goOn(const TrainingPlan &plan, int second, int ahead) {
+    if (second + ahead >= plan.seconds() || !load(plan))
+        return false;
+    m_program->restart();
+    m_program->goTo(second + ahead);
+    readPlace();
+    m_ahead = ahead;
+    m_started = true;
+    return true;
 }
 
 void PlanState::trainingStarted() {
@@ -276,15 +296,8 @@ void PlanState::resume(const QJsonObject &noted, int second) {
         }
         plan.groups.append(one);
     }
-    const int ahead = noted[QStringLiteral("ahead")].toInt(), passed = second + ahead;
-    if (!plan.groups.isEmpty() && passed < plan.seconds() && load(plan)) {
-        m_program->restart();
-        m_program->goTo(passed);
-        m_index = qMin(m_program->currentRowIndex(), m_sections.size() - 1);
-        m_remaining = QTime(0, 0).secsTo(m_program->currentRowRemainingTime());
-        m_ahead = ahead;
-        m_started = true;
-    }
+    if (!plan.groups.isEmpty())
+        goOn(plan, second, noted[QStringLiteral("ahead")].toInt());
     m_trainingId = plan.id;
     m_trainingName = plan.name;
     emit changed();

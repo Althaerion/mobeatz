@@ -42,8 +42,11 @@ class fakeelliptical : public elliptical {
 
     /** Mobeatz: lets the simulated person train for the given time, however long that takes in reality. */
     void advance(double seconds);
-    /** Mobeatz: the simulated person sets the level at the trainer. */
-    void pressResistance(double level) { simulation.setResistance(level); }
+    /** Mobeatz: the simulated person sets the level at the trainer. What the app has asked for before is over. */
+    void pressResistance(double level) {
+        requestResistance = -1;
+        simulation.setResistance(level);
+    }
     /** Mobeatz: another person, see EllipticalSimulation. */
     void setPerson(double cadence, double pulseDelay) { simulation.setPerson(cadence, pulseDelay); }
 

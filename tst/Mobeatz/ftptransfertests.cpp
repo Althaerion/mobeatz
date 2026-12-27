@@ -99,11 +99,24 @@ TEST_F(MobeatzFtpTransferTest, NotTakenWhenTheBikeGoesOnWithItsOldFtp) {
     EXPECT_EQ("Nicht übernommen: Das Rad rechnet weiter mit etwa 200 W.", transfer.result());
 }
 
-TEST_F(MobeatzFtpTransferTest, TakenAlsoWithoutValuesFromBefore) {
+// The bike may have had the same FTP all along
+TEST_F(MobeatzFtpTransferTest, UnclearWithoutValuesFromBeforeEvenIfTheNewFtpFits) {
+    bike.ftp = 250;
+    bike.obeys = false;
     pass(0, 5);
     transfer.send();
     pass(180, 5);
-    EXPECT_EQ("taken", transfer.state());
+    EXPECT_EQ("unclear", transfer.state());
+    EXPECT_EQ("Nicht prüfbar: Das Rad rechnet mit etwa 250 W, aber vor dem Senden kamen keine Werte zum Vergleich.",
+              transfer.result());
+}
+
+TEST_F(MobeatzFtpTransferTest, NotTakenNeedsNoValuesFromBefore) {
+    bike.obeys = false;
+    pass(0, 5);
+    transfer.send();
+    pass(180, 40);
+    EXPECT_EQ("notTaken", transfer.state());
 }
 
 TEST_F(MobeatzFtpTransferTest, UnclearWithoutEnoughPower) {

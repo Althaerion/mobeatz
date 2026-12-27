@@ -303,6 +303,87 @@ TEST_F(MobeatzStandardTestRunTest, ThePulseControlStaysOffDuringTheTest) {
     EXPECT_EQ("", pulse.refusal().toStdString());
 }
 
+/** Fortsetzen: another run of the app takes the test over from its note. */
+class MobeatzStandardTestResumeTest : public MobeatzStandardTestRunTest {
+  protected:
+    StandardTests later;
+    /** Trains so long, then goes on in the other run. */
+    void trainAndResume(int before, int after) {
+        choose(12);
+        beginTraining();
+        control.allow(ResistanceControl::Plan);
+        train(before);
+        const QString noted = tests.run().toString();
+        QObject::disconnect(&store, nullptr, &tests, nullptr);
+        later.setStore(&store);
+        later.resume(noted, live);
+        later.update(live, trainer, now);
+        EXPECT_TRUE(later.trainingBegun());
+        for (int i = 0; i < after; i++) {
+            train(1);
+            later.update(live, trainer, now);
+        }
+    }
+};
+
+TEST_F(MobeatzStandardTestResumeTest, CutOffWhileItCountedItIsStoredWithTheReason) {
+    trainAndResume(700, 200);
+    EXPECT_EQ(12, later.run().level);
+    EXPECT_EQ(301, later.run().from);
+    EXPECT_EQ(live.seconds(), later.run().to);
+    EXPECT_TRUE(later.run().interrupted);
+    const QString id = stop();
+    ASSERT_TRUE(later.isTest(id));
+    EXPECT_EQ("test", store.info(id).kind.toStdString());
+    const QVariantMap result = later.result(id);
+    EXPECT_FALSE(result["counts"].toBool());
+    EXPECT_NE(-1, result["reasons"].toStringList().join('|').indexOf("Verbindung")) << result["reasons"].toStringList().join('|').toStdString();
+}
+
+TEST_F(MobeatzStandardTestResumeTest, CutOffWhileCoolingDownItCounts) {
+    trainAndResume(1520, 60);
+    EXPECT_FALSE(later.run().interrupted);
+    const QString id = stop();
+    ASSERT_TRUE(later.isTest(id));
+    EXPECT_TRUE(later.result(id)["counts"].toBool()) << later.result(id)["reasons"].toStringList().join('|').toStdString();
+}
+
+TEST_F(MobeatzStandardTestResumeTest, ATrainingWithoutATestIsStillNone) {
+    later.setStore(&store);
+    later.resume(QStringLiteral("locker"), live);
+    later.update(live, trainer, now);
+    EXPECT_EQ(0, later.run().level);
+}
+
+// The plan ended while the connection was broken, and comes back when that becomes a pause
+TEST_F(MobeatzStandardTestRunTest, AGapWhileCoolingDownThatBecomesAPauseKeepsTheTest) {
+    choose(12);
+    beginTraining();
+    control.allow(ResistanceControl::Plan);
+    train(1520);
+    const StandardTest::Run before = tests.run();
+    ASSERT_TRUE(before.complete());
+    const int second = live.seconds();
+    for (int i = 0; i < 300; i++) { // a device that is not connected
+        program->enabled = false;
+        program->scheduler();
+        program->enabled = true;
+        program->scheduler();
+        trainer->advance(1);
+        live.update(trainer);
+        live.update(nullptr);
+        tests.update(live, nullptr, now += 1000);
+    }
+    ASSERT_TRUE(plan.finished());
+    trainer->setPaused(true);
+    live.goBackTo(QTime(0, 0).secsTo(trainer->elapsedTime()) - 300);
+    ASSERT_EQ(second, live.seconds());
+    ASSERT_TRUE(plan.started());
+    tests.update(live, trainer, now += 1000);
+    EXPECT_EQ(before.toString().toStdString(), tests.run().toString().toStdString());
+    EXPECT_EQ("", reasons(stop()));
+}
+
 // The connection breaks: the driver counts from 0 when it is back
 TEST(MobeatzStandardTestConnectionTest, ABrokenConnectionIsNoted) {
     TestSettings settings(QStringLiteral("QZTests"), QStringLiteral("MobeatzStandardTestConnection"));

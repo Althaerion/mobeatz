@@ -40,7 +40,6 @@
         <file>qml/FtpSuggestionPanel.qml</file>
         <file>qml/FtpTransferPanel.qml</file>
         <file>qml/FunctionRow.qml</file>
-        <file>qml/GapNotice.qml</file>
         <file>qml/HealthConnectPage.qml</file>
         <file>qml/HeartBeat.qml</file>
         <file>qml/HeartShape.qml</file>
@@ -72,6 +71,7 @@
         <file>qml/PosterView.qml</file>
         <file>qml/PowerControlPage.qml</file>
         <file>qml/PulseControlPage.qml</file>
+        <file>qml/RegulationPage.qml</file>
         <file>qml/PulseGlow.qml</file>
         <file>qml/PulsePowerChart.qml</file>
         <file>qml/PulsePowerPanel.qml</file>

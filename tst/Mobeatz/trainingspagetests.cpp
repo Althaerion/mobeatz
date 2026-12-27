@@ -230,8 +230,10 @@ TEST_F(MobeatzTrainingsPageTest, ListsFiltersAndShowsATraining) {
 
     page.click("editButton");
     page.type("nameField", QStringLiteral("Berge"));
+    page.click("device-cycling");
     page.click("saveButton");
     EXPECT_EQ("Berge", page.text("trainingTitle"));
+    EXPECT_EQ("cycling", store->info(hard).device.toStdString());
     page.click("closeTrainingButton");
     EXPECT_FALSE(page.shows("trainingPage"));
     page.click("closeTrainingsButton");

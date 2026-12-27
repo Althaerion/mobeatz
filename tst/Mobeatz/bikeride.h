@@ -21,10 +21,12 @@ class TestBike : public bike {
     }
     std::function<double(double level, double cadence)> curve = &BikeSimulation::powerAt;
     double level = 30, cadence = 85;
+    int highest = 100;
     bool online = true, sendsLevel = true;
     QList<int> asked;
 
     bool connected() override { return online; }
+    resistance_t maxResistance() override { return highest; }
     uint16_t watts() override { return uint16_t(m_watt.value()); }
     void changeResistance(resistance_t level) override { asked.append(level); }
     /** One packet, in whole numbers as they are sent. */

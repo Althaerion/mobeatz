@@ -13,6 +13,7 @@ constexpr qint64 storeTime = 60000;  // ms
 constexpr int comparedSeconds = 10;  // the bike of today with what is remembered
 constexpr double unknownShare = 0.1; // until then: bikes of one model differ by up to 10 % (manual of the ICG IC5)
 constexpr double largestDrift = 0.2; // more than that is another model with the same name
+constexpr double sureEnough = 0.93;  // confidence, below it says "etwa"
 constexpr double noBetter = 0.02;    // of the target: a level that is so little better is no reason for another suggestion
 } // namespace
 
@@ -22,7 +23,7 @@ QString LevelSuggestion::text() const {
     if (m_state == Learning)
         return QStringLiteral("Stufe, lernt noch");
     const int missing = m_targetLevel - m_level;
-    return QStringLiteral("Zielstufe %1, ").arg(m_targetLevel) +
+    return (m_confidence < sureEnough ? QStringLiteral("Zielstufe etwa %1, ") : QStringLiteral("Zielstufe %1, ")).arg(m_targetLevel) +
            (missing == 0 ? QStringLiteral("passt")
                          : (missing > 0 ? QStringLiteral("noch +%1") : QStringLiteral("noch −%1")).arg(qAbs(missing)));
 }
@@ -145,6 +146,11 @@ void LevelSuggestion::suggest(int power, int highest) {
         best = m_targetLevel;
     m_state = best > 0 ? Ready : Learning;
     m_targetLevel = best;
-    const double error = best > 0 ? at(best).error : 1;
-    m_confidence = 1 - (m_compares && best > 0 ? std::hypot(error, unknownShare) : error);
+    if (best == 0) {
+        m_confidence = 0;
+        return;
+    }
+    // The right level is up to half a level away. With 24 levels that is a lot of power, with 100 nearly nothing
+    const double halfLevel = (at(best + 1).power - at(qMax(1, best - 1)).power) / (best > 1 ? 4 : 2) / power;
+    m_confidence = qMax(0.0, 1 - std::hypot(at(best).error, halfLevel, m_compares ? unknownShare : 0));
 }

@@ -42,7 +42,7 @@ class TrainingImport : public QObject
     QVariantMap result() const;
 
     /**
-     * device: "crosstrainer" or "laufband", for all of them. copies: a folder with copies of the files that were made
+     * device: TrainingInfo::device, for all of them. copies: a folder with copies of the files that were made
      * for this import, removed by close().
      */
     Q_INVOKABLE void start(const QStringList &files, const QString &device, const QString &copies = QString());

@@ -86,6 +86,42 @@ TEST_F(MobeatzPlanStateTest, StandsStillInAPause) {
     EXPECT_EQ(QStringLiteral("1/2"), text("planSection"));
 }
 
+// A Verbindungslücke of 90 s that becomes a pause: the plan was not over when it began
+TEST_F(MobeatzPlanStateTest, APlanThatEndedInALongGapComesBack) {
+    ASSERT_TRUE(load({{1, {section(60, PlanSection::Zone, 2), section(60, PlanSection::Resistance, 8)}}}));
+    begin();
+    run(20);
+    plan.skip(); // ahead of the training from now on
+    run(40);
+    ASSERT_EQ(1, plan.index());
+    const int second = live.seconds(), remaining = plan.remaining();
+    ASSERT_GT(remaining, 0);
+    run(90);
+    ASSERT_TRUE(plan.finished());
+
+    trainer->setPaused(true);
+    live.goBackTo(QTime(0, 0).secsTo(trainer->elapsedTime()) - 90);
+    ASSERT_EQ(second, live.seconds());
+    EXPECT_FALSE(plan.finished());
+    EXPECT_TRUE(plan.started());
+    EXPECT_EQ("test", plan.trainingId().toStdString());
+    EXPECT_EQ(1, plan.index());
+    EXPECT_NEAR(remaining, plan.remaining(), 1);
+    EXPECT_EQ(ResistanceControl::Nobody, control.owner()) << "the person has to allow it again";
+}
+
+TEST_F(MobeatzPlanStateTest, APlanThatWasOverBeforeTheGapStaysOver) {
+    ASSERT_TRUE(load({{1, {section(30, PlanSection::Zone, 2)}}}));
+    begin();
+    run(40);
+    ASSERT_TRUE(plan.finished());
+    run(90);
+    trainer->setPaused(true);
+    live.goBackTo(QTime(0, 0).secsTo(trainer->elapsedTime()) - 90);
+    EXPECT_TRUE(plan.finished());
+    EXPECT_FALSE(plan.active());
+}
+
 TEST_F(MobeatzPlanStateTest, SkipsASectionAndAborts) {
     load({{1, {section(60, PlanSection::Zone, 2), section(60, PlanSection::Zone, 3), section(60, PlanSection::Zone, 4)}}});
     begin();

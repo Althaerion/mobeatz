@@ -22,16 +22,18 @@ class MobeatzResistanceTest : public testing::Test {
     }
 };
 
-// Behaviour of QZ that Mobeatz leaves as it is, for every other device of this driver.
-TEST_F(MobeatzResistanceTest, KeepsTheOneByteCommandOfOtherFtmsDevices) {
+// The bytes of QZ for every other device of this driver. From level 26 on the tenths would not fit into the one byte:
+// "04 04" would be level 0.4.
+TEST_F(MobeatzResistanceTest, OtherFtmsDevicesKeepTheirOneByteAndEndAtLevel25) {
     for (auto mode : TreadmillHeartRateTestAccess::otherFtmsModes()) {
         RecordingElliptical device;
         TreadmillHeartRateTestAccess::select(device, mode);
 
         EXPECT_EQ("04 0a", sent(device, 1));
         EXPECT_EQ("04 fa", sent(device, 25));
-        EXPECT_EQ("04 04", sent(device, 26));
-        EXPECT_EQ("04 d0", sent(device, 72));
+        EXPECT_EQ("04 fa", sent(device, 26));
+        EXPECT_EQ("04 fa", sent(device, 72));
+        EXPECT_EQ(25, device.maxResistance()) << "for the bar, plans and controls";
     }
 }
 
@@ -230,8 +232,8 @@ TEST_F(MobeatzResistanceFallbackTest, OtherDevicesSendTheSameBytesAfterARefusal)
         command(device, 12);
         Access::answer(device, "80 04 03");
         EXPECT_EQ(poll.isEmpty(), next(device).isEmpty());
-        EXPECT_TRUE(command(device, 26).endsWith("04 04"));
-        EXPECT_EQ(100, device.maxResistance());
+        EXPECT_TRUE(command(device, 26).endsWith("04 fa"));
+        EXPECT_EQ(25, device.maxResistance());
     }
 }
 

@@ -28,7 +28,7 @@ class LevelSuggestion : public QObject {
     /** The one that it reckons with, and whether that comes from the music. NaN and false when Off. */
     Q_PROPERTY(double cadence READ cadence NOTIFY changed)
     Q_PROPERTY(bool fromMusic READ fromMusic NOTIFY changed)
-    /** "Zielstufe 42, noch +5", empty when Off. */
+    /** "Zielstufe 42, noch +5", with "etwa" when more than 7 % off is to be expected. Empty when Off. */
     Q_PROPERTY(QString text READ text NOTIFY changed)
 
   public:

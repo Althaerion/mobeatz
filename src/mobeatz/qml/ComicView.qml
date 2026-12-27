@@ -24,16 +24,16 @@ LiveView {
     Behavior on burst { enabled: view.animated; ColorAnimation { duration: 800 } }
 
     topColor: paper
-    extraGround: "#ffffff"
+    extraGround: paper
     extraInk: ink
+    extraBoxes: ["#7be07b", "#ffb03b"] // not used by the boxes above
     extraFamily: Style.posterFont
 
     // ---- Longer spikes from zone 4 on, in zone 5 the more the farther the pulse is above its limit
     property real flare: {
         if (!pulseEffect || zone < 4) return 0
         if (zone === 4) return 0.08
-        var from = live.zoneLimits[4], to = live.zoneLimits[5]
-        return 0.14 + 0.14 * Math.max(0, Math.min(1, (heart.value - from) / Math.max(1, to - from)))
+        return 0.14 + 0.14 * Style.withinZone5(heart.value, live.zoneLimits)
     }
     Behavior on flare { enabled: view.animated; NumberAnimation { duration: 400 } }
 
