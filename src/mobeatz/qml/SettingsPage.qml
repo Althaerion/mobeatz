@@ -112,6 +112,14 @@ MobeatzPage {
             onClicked: page.pageRequested("BetaPage.qml")
         }
         FrameButton {
+            objectName: "musicBeatButton"
+            width: top.cellWidth
+            visible: page.app !== null && page.app.live.musicBeat.offered
+            text: "Musiktakt"
+            fill: Style.card; ink: Style.text
+            onClicked: page.pageRequested("MusicBeatPage.qml")
+        }
+        FrameButton {
             objectName: "backupButton"
             width: top.cellWidth
             text: "Datensicherung"

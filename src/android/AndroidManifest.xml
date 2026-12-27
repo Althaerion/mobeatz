@@ -116,6 +116,8 @@
                             android:scheme="wear" />
                     </intent-filter>
                 </service>
+				<!-- Mobeatz: the microphone for the Musiktakt goes on while another app is in front -->
+				<service android:name=".MicrophoneService" android:foregroundServiceType="microphone" android:stopWithTask="true" android:exported="false"/>
 				<service android:name=".ChannelService"></service>
 				<!-- stopWithTask (here and on ForegroundService): removing the QZ task from Recents stops these services
 				     at once, so no restart is scheduled for them even when the process dies before QZ stops them itself
@@ -186,6 +188,10 @@
 <uses-permission android:name="android.permission.WAKE_LOCK"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+<!-- Mobeatz: Musiktakt, asked for only when the person starts the microphone -->
+<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+<uses-feature android:name="android.hardware.microphone" android:required="false"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <!-- Android 16+: the QZ notification as a Live Update (status bar chip) during a workout; not a runtime permission -->
 <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
