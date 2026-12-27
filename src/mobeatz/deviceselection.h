@@ -33,11 +33,13 @@ class DeviceSelection : public QObject {
     Q_PROPERTY(QString trainerName READ trainerName NOTIFY changed)
     /** The chosen trainer does not answer. The app goes on trying. */
     Q_PROPERTY(bool trainerSilent READ trainerSilent NOTIFY changed)
-    /** The driver of the chosen trainer, see TrainerDriver. */
+    /** The kind of the chosen trainer, see TrainerDriver. */
     Q_PROPERTY(QString trainerDriver READ trainerDriver NOTIFY changed)
-    /** The trainer runs as a treadmill and sends the data of an elliptical. The user has not decided yet. */
-    Q_PROPERTY(bool crossTrainerProposed READ crossTrainerProposed NOTIFY changed)
-    /** Set by the page: a training runs or is paused, the driver stays. */
+    /** It was chosen for another trainer of the same model and is not stored for this one. */
+    Q_PROPERTY(bool driverPreselected READ driverPreselected NOTIFY changed)
+    /** The trainer sent the data of an elliptical, although its name says treadmill. */
+    Q_PROPERTY(bool crossTrainerSeen READ crossTrainerSeen NOTIFY changed)
+    /** Set by the page: a training runs or is paused. A change of the driver then goes on with it. */
     Q_PROPERTY(bool training READ training WRITE setTraining NOTIFY changed)
     /** Address: day of the last connection. */
     Q_PROPERTY(QVariantMap knownTrainers READ knownTrainers NOTIFY changed)
@@ -63,7 +65,8 @@ class DeviceSelection : public QObject {
     QString trainerName() const { return m_trainerName; }
     bool trainerSilent() const { return m_trainerSilent; }
     QString trainerDriver() const;
-    bool crossTrainerProposed() const { return m_crossTrainerProposed; }
+    bool driverPreselected() const;
+    bool crossTrainerSeen() const;
     bool training() const { return m_training; }
     void setTraining(bool training);
     QVariantMap knownTrainers() const;
@@ -77,7 +80,7 @@ class DeviceSelection : public QObject {
     Q_INVOKABLE void chooseTrainer(const QString &address);
     /** Disconnects. Nothing is connected until the next choice, also not automatically. */
     Q_INVOKABLE void releaseTrainer();
-    /** Keeps this driver for the chosen trainer and connects it anew. Does nothing during a training. */
+    /** Keeps this kind for the chosen trainer and connects it anew. A running training goes on. */
     Q_INVOKABLE void chooseDriver(const QString &driver);
     /** Deletes what is stored for a known trainer. Not for the chosen one, it would be known again at once. */
     Q_INVOKABLE void forgetTrainer(const QString &address);
@@ -100,6 +103,8 @@ class DeviceSelection : public QObject {
 
   private:
     void connectKnownTrainer();
+    void changeDriver();
+    void reconnectInTraining();
     void connectBelt(bluetoothdevice *device);
     void search(bool connected);
     void emitChanges();
@@ -108,7 +113,8 @@ class DeviceSelection : public QObject {
     DeviceList m_trainers, m_belts;
     QString m_trainerName, m_problem;
     bool m_open = false, m_searchedLong = false, m_trainerSilent = false;
-    bool m_crossTrainerProposed = false, m_training = false;
+    bool m_training = false;
+    bool m_changingDriver = false; // during a training, until the trainer is connected again
     bool m_waitForChoice = false; // the user has let go of a trainer: no automatic connection
     bool m_wasConnected = false;  // since the trainer was chosen
     int m_beltSearches = 0;       // since the last choice

@@ -22,7 +22,7 @@ QString ResistanceControl::refusal() const {
         return QString();
     if (m_device && m_device->deviceType() == TREADMILL)
         return QStringLiteral("Dieser Trainer läuft als Laufband und lässt sich so nicht steuern. Ist es ein "
-                              "Crosstrainer? Dann wähle im Menü unter „Trainer“ den Treiber „Crosstrainer (FTMS)“.");
+                              "Crosstrainer? Dann wähle im Menü unter „Trainer“ die Geräteart „Crosstrainer“.");
     return QStringLiteral("Dieser Trainer lässt sich nicht steuern.");
 }
 

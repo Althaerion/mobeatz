@@ -27,6 +27,7 @@
 #include "workoutmodel.h"
 #include "mobeatz/livehistory.h"
 #include "mobeatz/resistancecontrol.h"
+#include "mobeatz/traininghandover.h"
 #include "zwiftworkout.h"
 #include "workoutimport.h"
 #include "authutils.h"
@@ -8750,7 +8751,8 @@ void homeform::update() {
 
             // originally born for #470. When the treadmill reaches the 0 speed it enters in the pause mode
             // so this logic should care about sync the treadmill state to the UI state
-            if (((treadmill *)bluetoothManager->device())->autoPauseWhenSpeedIsZero() &&
+            if (!TrainingHandover::waitsForValues(*bluetoothManager->device()) && // Mobeatz
+                ((treadmill *)bluetoothManager->device())->autoPauseWhenSpeedIsZero() &&
                 bluetoothManager->device()->currentSpeed().value() == 0 && paused == false && stopped == false) {
                 qDebug() << QStringLiteral("autoPauseWhenSpeedIsZero!");
                 Start_inner(false);

@@ -7,6 +7,7 @@
 #include "trainerdriver.h"
 #include "treadmillaccess.h"
 
+#include <QPointer>
 #include <QSignalSpy>
 #include <gtest/gtest.h>
 
@@ -255,43 +256,118 @@ TEST_F(MobeatzSelectionTest, ConnectsTheTrainerAnewWithTheChosenDriver) {
     EXPECT_EQ(QStringLiteral("horizontreadmill"), driverOf(manager->device()));
 }
 
-TEST_F(MobeatzSelectionTest, KeepsTheDriverDuringATraining) {
+namespace {
+/** What a connected treadmill has when it sends the data of an elliptical. */
+void sendCrossTrainerData(bluetoothdevice *device) {
+    auto *treadmill = dynamic_cast<horizontreadmill *>(device);
+    ASSERT_TRUE(treadmill);
+    HorizonTreadmillHeartRateTestAccess::replaceBluetooth(*treadmill);
+    HorizonTreadmillHeartRateTestAccess::feed(*treadmill, QByteArray::fromHex("08 00 00 20 03 6e 00 6e 00"));
+}
+int secondsOf(bluetoothdevice *device) { return QTime(0, 0).secsTo(device->elapsedTime()); }
+} // namespace
+
+TEST_F(MobeatzSelectionTest, ATrainingGoesOnWithTheOtherDriver) {
     find({unclear});
     selection->chooseTrainer(unclear.address().toString());
-    bluetoothdevice *device = manager->device();
+    connected(unclear);
+    manager->device()->offsetElapsedTime(600);
+    manager->device()->addCurrentDistance1s(2.5);
     selection->setTraining(true);
-    selection->chooseDriver(TrainerDriver::crossTrainer);
-    EXPECT_EQ(device, manager->device());
-    EXPECT_EQ(TrainerDriver::automatic, selection->trainerDriver());
-    manager->restart(); // a break of the connection
-    find({unclear});
+    for (const QString &driver : {TrainerDriver::crossTrainer, TrainerDriver::cycling, TrainerDriver::treadmill}) {
+        selection->chooseDriver(driver);
+        ASSERT_TRUE(manager->device()) << "without a device the training stands still";
+        EXPECT_EQ(600, secondsOf(manager->device())) << qPrintable(driver);
+        EXPECT_DOUBLE_EQ(2.5, manager->device()->currentDistance1s().value());
+        EXPECT_EQ(unclear.address().toString(), connectedAddress());
+    }
     EXPECT_EQ(QStringLiteral("horizontreadmill"), driverOf(manager->device()));
-    selection->setTraining(false);
+
+    // It does not answer: tried again, and still nothing is lost
     selection->chooseDriver(TrainerDriver::crossTrainer);
-    EXPECT_EQ(TrainerDriver::crossTrainer, selection->trainerDriver());
+    QPointer<bluetoothdevice> silent = manager->device();
+    for (int i = 0; i < 25; i++)
+        second();
+    EXPECT_TRUE(silent.isNull());
+    ASSERT_TRUE(manager->device());
+    EXPECT_EQ(QStringLiteral("ypooelliptical"), driverOf(manager->device()));
+    EXPECT_EQ(600, secondsOf(manager->device()));
 }
 
-TEST_F(MobeatzSelectionTest, ProposesTheCrossTrainerOnlyForATreadmillThatSendsItsData) {
+TEST_F(MobeatzSelectionTest, APausedTrainingStaysPausedWithTheOtherDriver) {
     find({unclear});
     selection->chooseTrainer(unclear.address().toString());
-    horizontreadmill treadmill(false, false);
-    treadmill.bluetoothDevice = unclear;
-    treadmill.rawRecorder.setReplaying(); // counts as connected
-    const auto proposed = [&](bluetoothdevice *device) {
-        selection->update(device, now += 1000);
-        return selection->crossTrainerProposed();
-    };
-    EXPECT_FALSE(proposed(&treadmill));
-    HorizonTreadmillHeartRateTestAccess::feed(treadmill, QByteArray::fromHex("08 00 00 20 03 6e 00 6e 00"));
-    QSignalSpy changed(selection.data(), &DeviceSelection::changed);
-    EXPECT_TRUE(proposed(&treadmill));
-    EXPECT_EQ(1, changed.count());
-    EXPECT_EQ(QStringLiteral("horizontreadmill"), driverOf(manager->device())); // nothing happens by itself
+    connected(unclear);
+    manager->device()->offsetElapsedTime(600);
+    manager->device()->setPaused(true);
+    selection->setTraining(true);
+    selection->chooseDriver(TrainerDriver::crossTrainer);
+    ASSERT_TRUE(manager->device());
+    EXPECT_TRUE(manager->device()->isPaused());
+}
 
-    selection->chooseDriver(TrainerDriver::automatic); // the user wants it to stay
-    EXPECT_FALSE(selection->crossTrainerProposed());
-    EXPECT_FALSE(proposed(&treadmill));
-    EXPECT_TRUE(manager->device());
+TEST_F(MobeatzSelectionTest, AutomaticChangesToTheCrossTrainerWhenItsDataArrives) {
+    find({unclear});
+    selection->chooseTrainer(unclear.address().toString());
+    second();
+    EXPECT_FALSE(selection->crossTrainerSeen());
+    ASSERT_NO_FATAL_FAILURE(sendCrossTrainerData(manager->device()));
+    second();
+    EXPECT_TRUE(selection->crossTrainerSeen());
+    EXPECT_EQ(TrainerDriver::automatic, selection->trainerDriver()); // the choice is still the one of the person
+    find({unclear});
+    EXPECT_EQ(QStringLiteral("ypooelliptical"), driverOf(manager->device()));
+
+    start(); // and is one at once from now on
+    find({unclear});
+    selection->chooseTrainer(unclear.address().toString());
+    EXPECT_EQ(QStringLiteral("ypooelliptical"), driverOf(manager->device()));
+}
+
+TEST_F(MobeatzSelectionTest, AutomaticChangesInTheMiddleOfATraining) {
+    find({unclear});
+    selection->chooseTrainer(unclear.address().toString());
+    selection->setTraining(true);
+    ASSERT_NO_FATAL_FAILURE(sendCrossTrainerData(manager->device()));
+    manager->device()->offsetElapsedTime(600);
+    second();
+    EXPECT_EQ(QStringLiteral("ypooelliptical"), driverOf(manager->device()));
+    EXPECT_GE(secondsOf(manager->device()), 600);
+}
+
+TEST_F(MobeatzSelectionTest, AChosenTreadmillStaysOneWhateverItSends) {
+    find({unclear});
+    selection->chooseTrainer(unclear.address().toString());
+    selection->chooseDriver(TrainerDriver::treadmill);
+    find({unclear});
+    ASSERT_NO_FATAL_FAILURE(sendCrossTrainerData(manager->device()));
+    bluetoothdevice *device = manager->device();
+    second();
+    second();
+    EXPECT_EQ(device, manager->device());
+    EXPECT_EQ(QStringLiteral("horizontreadmill"), driverOf(device));
+    EXPECT_EQ(TrainerDriver::treadmill, selection->trainerDriver());
+}
+
+TEST_F(MobeatzSelectionTest, ATrainerOfTheSameModelHasTheLastChoicePreselected) {
+    TrainerDriver::choose(QBluetoothAddress(QStringLiteral("AA:00:00:00:00:09")), QStringLiteral("HORIZON 2"), TrainerDriver::crossTrainer);
+    find({unclear});
+    selection->chooseTrainer(unclear.address().toString());
+    EXPECT_EQ(QStringLiteral("ypooelliptical"), driverOf(manager->device()));
+    EXPECT_EQ(TrainerDriver::crossTrainer, selection->trainerDriver());
+    EXPECT_TRUE(selection->driverPreselected());
+    bluetoothdevice *device = manager->device();
+    selection->chooseDriver(TrainerDriver::crossTrainer); // confirmed, nothing to connect anew
+    EXPECT_FALSE(selection->driverPreselected());
+    EXPECT_EQ(device, manager->device());
+}
+
+TEST_F(MobeatzSelectionTest, TheDeviceKnowsWhereItsDriverCameFrom) {
+    TrainerDriver::choose(unclear.address(), unclear.name(), TrainerDriver::crossTrainer);
+    find({unclear});
+    selection->chooseTrainer(unclear.address().toString());
+    EXPECT_EQ("crosstrainer (chosen, found by the address), address ends with 00:03",
+              manager->device()->property(TrainerDriver::originProperty).toString().toStdString());
 }
 
 // ---- With the simulator

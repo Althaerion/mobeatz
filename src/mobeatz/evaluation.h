@@ -49,6 +49,8 @@ class Evaluation {
     QVector<Change> changes() const { return m_changes; }
     /** The statistics were cleared for a new training. */
     void trainingStarted() { m_changes = {{0, m_mode}}; }
+    /** The training began with another driver: its modes, from this second on the one of this driver. */
+    void carryOn(const QVector<Change> &before, int second);
 
     /** Name in recordings and settings, never change it. */
     static QString id(Mode mode);

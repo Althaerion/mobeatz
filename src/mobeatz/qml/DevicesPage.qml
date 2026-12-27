@@ -207,33 +207,40 @@ Rectangle {
                 topPadding: 12; bottomPadding: 4
                 spacing: 8
                 Text {
-                    objectName: "driverText"
-                    width: parent.width
-                    text: !page.devices ? ""
-                        : (page.devices.crossTrainerProposed
-                           ? "Dieser Trainer sendet Crosstrainer-Daten, wird aber als Laufband ausgewertet. Als Crosstrainer zählen zwei Schritte als eine Umdrehung, und die App kann den Widerstand stellen. Soll alles bleiben, wie es ist, tippe auf „Automatik“."
-                           : page.devices.trainerDriver === "crosstrainer"
-                           ? "Treiber: Mobeatz behandelt diesen Trainer als Crosstrainer. Der Auswertungsmodus wird je Treiber gemerkt."
-                           : "Treiber: „Automatik“ entscheidet nach dem Namen des Trainers.")
-                          + (page.devices.training ? " Umstellen geht erst nach dem Training." : "")
-                    wrapMode: Text.WordWrap
-                    color: page.devices && page.devices.crossTrainerProposed ? Style.text : Style.dimText
-                    font { family: Style.textFont; pixelSize: 15 }
+                    text: "Geräteart"
+                    color: Style.text
+                    font { family: Style.boldFont; bold: true; pixelSize: 16 }
                 }
-                Row {
+                Flow {
+                    width: parent.width
                     spacing: 8
                     Repeater {
-                        model: [{ id: "automatik", name: "Automatik" }, { id: "crosstrainer", name: "Crosstrainer (FTMS)" }]
+                        model: [{ id: "automatik", name: "Automatik" }, { id: "crosstrainer", name: "Crosstrainer" },
+                                { id: "laufband", name: "Laufband" }, { id: "cycling", name: "Cycling" }]
                         Choice {
                             objectName: "driver_" + modelData.id
+                            width: page.landscape ? implicitWidth : (parent.width - 8) / 2 // four do not fit side by side
                             text: modelData.name
                             selected: page.devices !== null && page.devices.trainerDriver === modelData.id
-                            enabled: page.devices !== null && !page.devices.training
-                            opacity: enabled ? 1 : 0.5
                             Accessible.role: Accessible.RadioButton
                             onClicked: page.devices.chooseDriver(modelData.id)
                         }
                     }
+                }
+                Text {
+                    objectName: "driverText"
+                    width: parent.width
+                    text: !page.devices ? ""
+                        : (page.devices.driverPreselected
+                           ? "Vorausgewählt wie zuletzt bei einem baugleichen Gerät. Tippe die Geräteart an, um sie für dieses Gerät zu speichern."
+                           : page.devices.trainerDriver !== "automatik" ? "Für dieses Gerät gespeichert."
+                           : page.devices.crossTrainerSeen
+                           ? "Der Trainer sendet Crosstrainer-Daten und läuft deshalb als Crosstrainer."
+                           : "Mobeatz entscheidet nach dem Namen des Trainers und wechselt zum Crosstrainer, sobald er dessen Daten sendet.")
+                          + (page.devices.training ? " Beim Umstellen verbindet sich der Trainer neu, das Training läuft weiter." : "")
+                    wrapMode: Text.WordWrap
+                    color: Style.dimText
+                    font { family: Style.textFont; pixelSize: 15 }
                 }
             }
             Item { width: 1; height: page.chosenName !== "" ? 8 : 0 }

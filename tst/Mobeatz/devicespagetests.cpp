@@ -272,77 +272,49 @@ TEST_F(MobeatzDevicesPageTest, TheDriverIsChosenForTheTrainer) {
         click(QStringLiteral("driver_crosstrainer"));
         EXPECT_TRUE(item(QStringLiteral("driver_crosstrainer"))->property("selected").toBool());
         EXPECT_FALSE(item(QStringLiteral("driver_automatik"))->property("selected").toBool());
-        EXPECT_EQ(TrainerDriver::crossTrainer, TrainerDriver::choice(unclear.address()));
+        EXPECT_EQ(TrainerDriver::crossTrainer, TrainerDriver::choice(unclear.address(), unclear.name()).driver);
+        for (const QString &driver : {TrainerDriver::treadmill, TrainerDriver::cycling}) {
+            click(QStringLiteral("driver_") + driver);
+            EXPECT_EQ(driver, TrainerDriver::choice(unclear.address(), unclear.name()).driver);
+        }
         click(QStringLiteral("driver_automatik"));
         app->devices()->releaseTrainer();
     }
 }
 
-TEST_F(MobeatzDevicesPageTest, ProposesTheCrossTrainerButNeverDuringATraining) {
+TEST_F(MobeatzDevicesPageTest, TheDriverIsChosenDuringATraining) {
     show(QSize(427, 952));
     find({unclear});
     app->devices()->chooseTrainer(unclear.address().toString());
+    TrainerDriver::choose(unclear.address(), unclear.name(), TrainerDriver::treadmill);
     UnclearTrainer trainer;
+    trainer.setSeconds(100);
     // Instead of the timer, which knows only the devices of bluetooth. No event loop in between
-    const auto connect = [&] {
-        app->live()->update(&trainer);
-        app->devices()->update(&trainer, QDateTime::currentMSecsSinceEpoch());
-    };
-    trainer.setPaused(true);
-    connect();
-    EXPECT_TRUE(text("driverHint").contains(QStringLiteral("Crosstrainer-Daten")));
-    EXPECT_EQ(QStringLiteral("Treiber umstellen"), text("cardDevicesButton"));
-    QMetaObject::invokeMethod(item(QStringLiteral("cardDevicesButton")), "clicked");
-    connect();
-    EXPECT_TRUE(text("driverText").contains(QStringLiteral("Crosstrainer-Daten")));
-    EXPECT_TRUE(item(QStringLiteral("driver_crosstrainer"))->isEnabled());
-
-    trainer.setSeconds(100); // a pause of the training
-    connect();
-    EXPECT_EQ(QStringLiteral("not visible"), text("driverHint"));
-    EXPECT_FALSE(item(QStringLiteral("driver_crosstrainer"))->isEnabled());
-    EXPECT_TRUE(text("driverText").contains(QStringLiteral("nach dem Training")));
-    app->devices()->chooseDriver(TrainerDriver::crossTrainer);
-    EXPECT_EQ(QString(), TrainerDriver::choice(unclear.address()));
-
-    QMetaObject::invokeMethod(item(QStringLiteral("stopButton")), "clicked");
-    connect();
-    EXPECT_TRUE(item(QStringLiteral("driver_crosstrainer"))->isEnabled());
+    app->live()->update(&trainer);
+    page->setProperty("devicesOpen", true);
+    EXPECT_TRUE(text("driverText").contains(QStringLiteral("das Training läuft weiter")));
     QMetaObject::invokeMethod(item(QStringLiteral("driver_crosstrainer")), "clicked");
-    EXPECT_EQ(TrainerDriver::crossTrainer, TrainerDriver::choice(unclear.address()));
+    EXPECT_EQ(TrainerDriver::crossTrainer, TrainerDriver::choice(unclear.address(), unclear.name()).driver);
+    ASSERT_TRUE(manager.device());
+    EXPECT_EQ(QStringLiteral("ypooelliptical"), QString::fromLatin1(manager.device()->metaObject()->className()));
 }
 
-TEST_F(MobeatzDevicesPageTest, TheProposalIsPictured) {
-    UnclearTrainer trainer;
-    trainer.setPaused(true);
-    for (const QSize &size : {QSize(952, 427), QSize(427, 952)}) {
-        show(size);
-        find({unclear, mine});
-        app->devices()->chooseTrainer(unclear.address().toString());
-        app->live()->update(&trainer);
-        app->devices()->update(&trainer, QDateTime::currentMSecsSinceEpoch());
-        QQuickItem *card = item(QStringLiteral("card"));
-        const QRectF place = card->mapRectToScene(QRectF(0, 0, card->width(), card->height()));
-        EXPECT_TRUE(QRectF(QPointF(), size).contains(place)) << place.top() << " to " << place.bottom();
-        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
-            window.grabWindow().save(qEnvironmentVariable("MOBEATZ_SHOTS") +
-                                     QStringLiteral("/treiber-karte-%1.png").arg(size.width()));
-    }
-    page.reset();
-
+TEST_F(MobeatzDevicesPageTest, TheChoiceOfTheDriverIsPictured) {
+    const QUrl url(QStringLiteral("qrc:/mobeatz/qml/DevicesPage.qml"));
     // Not the one of the app: its timer knows only the devices of bluetooth
-    app->devices()->releaseTrainer();
     DeviceSelection devices(&manager);
     manager.deviceDiscovered(unclear);
     manager.deviceDiscovered(mine);
     devices.chooseTrainer(unclear.address().toString());
-    devices.update(&trainer, QDateTime::currentMSecsSinceEpoch());
     QVariantMap properties{{QStringLiteral("devices"), QVariant::fromValue(&devices)}, {QStringLiteral("connected"), true}, {QStringLiteral("canClose"), true}};
-    const QUrl url(QStringLiteral("qrc:/mobeatz/qml/DevicesPage.qml"));
-    EXPECT_TRUE(Screenshot().save(url, "treiber-vorschlag", properties));
+    EXPECT_TRUE(Screenshot().save(url, "geraeteart-automatik", properties));
+    TrainerDriver::crossTrainerDataSeen(unclear.address(), unclear.name());
+    EXPECT_TRUE(Screenshot().save(url, "geraeteart-automatik-erkannt", properties));
+    TrainerDriver::choose(QBluetoothAddress(QStringLiteral("AA:00:00:00:00:09")), QStringLiteral("HORIZON 2"), TrainerDriver::cycling);
+    EXPECT_TRUE(Screenshot().save(url, "geraeteart-baugleich", properties));
+    devices.setTraining(true);
     devices.chooseDriver(TrainerDriver::crossTrainer);
-    properties.remove(QStringLiteral("connected"));
-    EXPECT_TRUE(Screenshot().save(url, "treiber-crosstrainer", properties));
+    EXPECT_TRUE(Screenshot().save(url, "geraeteart-im-training", properties));
 }
 
 TEST_F(MobeatzDevicesPageTest, IsPictured) {
