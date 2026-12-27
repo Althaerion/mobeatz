@@ -16,7 +16,9 @@ QtObject {
         { id: "mountains", name: "Gebirge", source: "MountainsView.qml", timeAxis: false },
         { id: "ladder", name: "Leiter", source: "LadderView.qml" },
         { id: "map", name: "Karte", source: "MapView.qml" },
-        { id: "cycling", name: "Cycling", source: "CyclingView.qml", timeAxis: false }
+        { id: "cycling", name: "Cycling", source: "CyclingView.qml", timeAxis: false },
+        { id: "comic", name: "Comic", source: "ComicView.qml", timeAxis: false },
+        { id: "horizont", name: "Horizont", source: "HorizonView.qml", timeAxis: false }
     ]
 
     // What the user can set for each view (FieldEditor), and how it is until then. Stored below the id of the view

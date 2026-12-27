@@ -29,7 +29,7 @@ inline QRectF boxOf(QQuickItem *item) { return item->mapRectToScene(QRectF(0, 0,
 
 /** The two more display fields of every view, in both orientations. */
 inline void switchExtraFields(QSettings &settings, bool on) {
-    for (const char *view : {"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling"})
+    for (const char *view : {"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling", "comic", "horizont"})
         for (const char *orientation : {"landscape", "portrait"})
             settings.setValue(QStringLiteral("mobeatz/fields/%1/%2_extra").arg(QLatin1String(view), QLatin1String(orientation)), on);
     settings.sync();

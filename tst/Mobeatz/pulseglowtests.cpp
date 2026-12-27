@@ -7,7 +7,8 @@
 class MobeatzPulseGlowTest : public testing::Test {
   protected:
     TestSettings settings{QStringLiteral("QZTests"), QStringLiteral("MobeatzPulseGlow")};
-    const QStringList views{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling"};
+    // Without Comic (the star itself) and Plakat (flames), see comicviewtests and posterflamestests
+    const QStringList views{"landscape", "orbit", "core", "mountains", "ladder", "map", "cycling"};
     MobeatzPulseGlowTest() {
         settings.qsettings.clear();
         // Limits 120, 132, 145, 157, 170

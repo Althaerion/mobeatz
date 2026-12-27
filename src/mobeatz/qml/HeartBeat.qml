@@ -8,6 +8,9 @@ Item {
     readonly property real beat: Math.pow(Math.max(0, 1 - phase * 2.6), 2)
                                  + 0.45 * Math.pow(Math.max(0, 1 - Math.abs(phase - 0.3) * 7), 2)
 
+    // One soft swell in the same time, 0 to 1. For large things, the two strokes would be restless there
+    readonly property real swell: phase < 0.45 ? Math.sin(phase / 0.45 * Math.PI) : 0
+
     property real phase: 1
     readonly property bool beating: active && visible && heart > 0
     onBeatingChanged: {
