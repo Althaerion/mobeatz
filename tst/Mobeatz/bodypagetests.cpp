@@ -95,7 +95,7 @@ TEST_F(MobeatzBodyPageTest, TheWizardAsksToo) {
     shell.item->setProperty("firstStart", true);
     open(shell);
     EXPECT_FALSE(shows(shell, "weightReminder"));
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 5; i++)
         shell.click("nextButton");
     shell.type("weightField", "8");
     shell.click("nextButton");
@@ -380,7 +380,7 @@ TEST_F(MobeatzBodyPageTest, IsPictured) {
         EXPECT_TRUE(screenshot.save(QUrl(QStringLiteral("qrc:/mobeatz/qml/") + page), name, properties));
     };
     picture("HeartZonesPage.qml", "koerper-fehlt", {});
-    picture("WizardPage.qml", "koerper-wizard", {{"step", 4}, {"firstStart", true}});
+    picture("WizardPage.qml", "koerper-wizard", {{"step", 5}, {"firstStart", true}});
     picture("WeightReminder.qml", "koerper-erinnerung-fehlt", {});
     app->body()->save("82,5", "183", "Male");
     picture("HeartZonesPage.qml", "koerper", {});

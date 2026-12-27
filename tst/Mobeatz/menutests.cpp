@@ -143,7 +143,8 @@ TEST_F(MobeatzMenuTest, WizardAppliesTheChoiceAtTheEnd) {
     shell.click("nextButton");
     shell.click("function_strava");
     shell.click("nextButton");
-    shell.click("nextButton");
+    shell.click("nextButton"); // extras
+    shell.click("nextButton"); // beta
     EXPECT_FALSE(AppFunctions::isOn("bike")); // nothing before the end
     shell.click("nextButton");
     EXPECT_TRUE(gone(shell, "wizardPage"));
@@ -153,6 +154,38 @@ TEST_F(MobeatzMenuTest, WizardAppliesTheChoiceAtTheEnd) {
     EXPECT_TRUE(AppFunctions::isOn("strava"));
     EXPECT_TRUE(AppFunctions::isOn("history"));
     EXPECT_FALSE(app->functions()->firstStart());
+}
+
+TEST_F(MobeatzMenuTest, TheBetaStepSwitchesAllOnAndOffAtOnce) {
+    app->functions()->skip();
+    for (const QSize &size : {QSize(952, 427), QSize(427, 952)}) {
+        Shell shell(*app, size);
+        shell.click("menuButton");
+        shell.click("menu_settings");
+        const auto toBeta = [&shell] {
+            shell.click("functionsButton");
+            for (int step = 0; step < 4; step++)
+                shell.click("nextButton");
+        };
+        const auto finish = [&shell] {
+            shell.click("nextButton"); // body
+            shell.click("nextButton");
+            EXPECT_TRUE(gone(shell, "wizardPage"));
+        };
+        toBeta();
+        ASSERT_TRUE(shell["function_pulseControl"]);
+        EXPECT_FALSE(shell["function_pulseControl"]->property("checked").toBool());
+        shell.click("allOnButton");
+        EXPECT_TRUE(shell["function_pulseControl"]->property("checked").toBool());
+        finish();
+        EXPECT_TRUE(AppFunctions::isOn("pulseControl"));
+        EXPECT_FALSE(AppFunctions::isOn("bike")) << "only the beta functions";
+        toBeta();
+        shell.click("allOffButton");
+        finish();
+        EXPECT_FALSE(AppFunctions::isOn("pulseControl"));
+        EXPECT_TRUE(AppFunctions::isOn("elliptical"));
+    }
 }
 
 TEST_F(MobeatzMenuTest, WizardCanBeSkipped) {
@@ -192,6 +225,7 @@ TEST_F(MobeatzMenuTest, WizardSaysWhatNeedsARestart) {
     shell.click("nextButton");
     shell.click("nextButton");
     shell.click("function_virtualDevice");
+    shell.click("nextButton");
     shell.click("nextButton");
     shell.click("nextButton");
     shell.click("nextButton");
@@ -238,7 +272,7 @@ TEST_F(MobeatzMenuTest, IsPictured) {
         properties["app"] = QVariant::fromValue(app.data());
         EXPECT_TRUE(screenshot.save(QUrl(QStringLiteral("qrc:/mobeatz/qml/") + page), name, properties));
     };
-    for (int step = 0; step < 4; step++)
+    for (int step = 0; step < 5; step++)
         picture("WizardPage.qml", qPrintable(QStringLiteral("wizard-%1").arg(step + 1)),
                 {{"step", step}, {"firstStart", true}});
     picture("WizardPage.qml", "wizard-neustart", {{"restart", QStringList{"Peloton", "Zwift und andere Apps"}}});
