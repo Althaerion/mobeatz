@@ -41,6 +41,13 @@ class Page {
         QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
     }
 
+    /** Taps an entry of the menu "Mehr" of the frame. */
+    void clickMore(const char *entry) {
+        click("moreButton");
+        QTest::qWait(50); // the layout has settled
+        click(entry);
+    }
+
     QQmlEngine engine;
     QQuickWindow window;
     QScopedPointer<QQuickItem> item;

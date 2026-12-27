@@ -287,13 +287,29 @@ TEST_F(MobeatzTemplateChoiceTest, IsChosenWhileTheTrainingRuns) {
     app->live()->update(&trainer);
     Shell shell(*app, QSize(952, 427));
     app->live()->update(&trainer);
-    ASSERT_TRUE(shell["templateButton"]);
+    shell.click("moreButton");
     shell.click("templateButton");
     QTest::qWait(50);
     shell.click(qPrintable("training-" + id));
     QTest::qWait(50);
     EXPECT_EQ(id, chosen->id());
     EXPECT_FALSE(shell["trainingsPage"]);
+}
+
+TEST_F(MobeatzTemplateChoiceTest, TheComparisonOpensDuringTheTraining) {
+    StaticTrainer trainer(150, 120, 60, 7);
+    trainer.setSeconds(100);
+    app->live()->update(&trainer);
+    Shell shell(*app, QSize(427, 952));
+    shell.click("moreButton");
+    shell.click("comparisonButton");
+    QTest::qWait(50);
+    ASSERT_TRUE(shell["comparisonPage"]);
+    QVariant handled;
+    QMetaObject::invokeMethod(shell.item.data(), "goBack", Q_RETURN_ARG(QVariant, handled));
+    EXPECT_FALSE(shell["comparisonPage"]);
+    EXPECT_TRUE(shell["pauseButton"]->isVisible());
+    EXPECT_FALSE(shell["moreMenu"]);
 }
 
 TEST_F(MobeatzTemplateChoiceTest, ShowsTheTrainingWhoseFileIsMissing) {

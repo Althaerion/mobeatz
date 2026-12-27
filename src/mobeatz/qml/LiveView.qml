@@ -20,10 +20,9 @@ Item {
     readonly property real marginBottom: Math.max(12, frame ? frame.insetBottom : 0)
     // Room of the buttons of the frame in the top right corner, measured from the edges of the view
     readonly property real controlsWidth: frame ? frame.controlsWidth : 0
-    readonly property real controlsHeight: frame ? frame.controlsHeight : 0
     readonly property real upperControlsWidth: frame ? frame.upperControlsWidth : 0 // landscape: down to 48 below marginTop
-    // The same with every button and the badge, whether they are visible or not: what lies below this never moves
-    readonly property real controlsRoom: Math.max(8, frame ? frame.insetTop : 0) + (landscape ? 142 : 86)
+    // From the top, with the badge whether it is visible or not: what lies below this never moves
+    readonly property real controlsRoom: frame ? frame.controlsHeight : 0
 
     // For a view without a PlanPanel: its field of the time shows the time left in the section, and below it the target
     // and what comes next (standard and standardText of the MetricField)

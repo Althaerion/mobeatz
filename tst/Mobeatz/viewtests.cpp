@@ -63,7 +63,7 @@ TEST_F(MobeatzViewTest, LandscapeShowsMissingValuesAsMissing) {
     EXPECT_EQ(QStringLiteral("–"), page.text("sunPulse"));
     EXPECT_EQ(QStringLiteral("kein Puls"), page.text("zoneName"));
     EXPECT_EQ(QStringLiteral("7"), page.text("field1"));
-    EXPECT_EQ(QString(), page.text("badge"));
+    EXPECT_EQ(QStringLiteral("Kein Puls"), page.text("badge"));
 
     trainer.online = false;
     live.update(&trainer);
@@ -137,7 +137,7 @@ TEST_F(MobeatzEvaluationPageTest, ShowsWhatIsSentNextToWhatIsShownAndSwitchesThe
         evaluation.setMode(QStringLiteral("automatik"));
         feed(device);
         Page page("LiveFrame.qml", properties(), size);
-        page.click("evaluationButton"); // the first and only tap
+        page.clickMore("evaluationButton"); // the first and only tap
         ASSERT_TRUE(page["evaluationPage"]);
         QTest::qWait(50);
         EXPECT_EQ(QStringLiteral("148"), page.text("raw_power"));
@@ -170,8 +170,8 @@ TEST_F(MobeatzEvaluationPageTest, WarnsOfOldGainsUnlessTheyAreBypassed) {
     device.evaluation.enable();
     feed(device);
     Page page("LiveFrame.qml", properties(), portrait);
-    EXPECT_FALSE(page["badge"]->isVisible());
-    page.click("evaluationButton");
+    EXPECT_EQ(QStringLiteral("Kein Puls"), page.text("badge"));
+    page.clickMore("evaluationButton");
     EXPECT_FALSE(page["gainsWarning"]->isVisible());
 
     settings.qsettings.setValue(QZSettings::watt_gain, 0.5);
@@ -185,7 +185,7 @@ TEST_F(MobeatzEvaluationPageTest, WarnsOfOldGainsUnlessTheyAreBypassed) {
 
     evaluation.setMode(QStringLiteral("rohwerte"));
     EXPECT_FALSE(page["gainsWarning"]->isVisible());
-    EXPECT_FALSE(page["badge"]->isVisible());
+    EXPECT_EQ(QStringLiteral("Kein Puls"), page.text("badge"));
 }
 
 TEST_F(MobeatzEvaluationPageTest, OffersNoModesForADriverWithoutThem) {
@@ -193,7 +193,7 @@ TEST_F(MobeatzEvaluationPageTest, OffersNoModesForADriverWithoutThem) {
     live.update(&trainer);
     evaluation.update(&trainer);
     Page page("LiveFrame.qml", properties(), landscape);
-    page.click("evaluationButton");
+    page.clickMore("evaluationButton");
     ASSERT_TRUE(page["evaluationPage"]);
     EXPECT_FALSE(page["mode_rohwerte"]->isVisible());
     evaluation.setMode(QStringLiteral("rohwerte"));
@@ -223,18 +223,20 @@ TEST_F(MobeatzEvaluationPageTest, ScreenshotsOfTheComparison) {
 TEST_F(MobeatzViewTest, TimeWindowGoesThroughItsChoicesAndIsRemembered) {
     {
         Page page("LiveFrame.qml", properties(), landscape);
-        EXPECT_EQ(QStringLiteral("5 min"), page.text("timeWindowButton"));
-        QStringList seen;
-        for (int i = 0; i < 3; i++) {
-            page.click("timeWindowButton");
-            seen << page.text("timeWindowButton");
+        EXPECT_EQ(300, page["landscapeView"]->property("timeWindow").toInt());
+        for (const auto &[choice, text, seconds] : {std::make_tuple("timeWindow60", "1 min", 60), {"timeWindow300", "5 min", 300},
+                                                    {"timeWindow0", "Alles", 0}, {"timeWindow900", "15 min", 900}}) {
+            page.clickMore(choice);
+            EXPECT_EQ(seconds, page["landscapeView"]->property("timeWindow").toInt());
+            page.click("moreButton");
+            QTest::qWait(50);
+            EXPECT_EQ(QLatin1String(text), page.text(choice));
+            EXPECT_TRUE(page[choice]->property("selected").toBool()) << text;
+            page.click(choice);
         }
-        EXPECT_EQ(QStringList({QStringLiteral("15 min"), QStringLiteral("Alles"), QStringLiteral("1 min")}), seen);
-        page.click("timeWindowButton"); // 5
-        page.click("timeWindowButton"); // 15
     }
     Page again("LiveFrame.qml", properties(), landscape);
-    EXPECT_EQ(QStringLiteral("15 min"), again.text("timeWindowButton"));
+    EXPECT_EQ(900, again["landscapeView"]->property("timeWindow").toInt());
 }
 
 TEST_F(MobeatzViewTest, StartsWithTheLastView) {

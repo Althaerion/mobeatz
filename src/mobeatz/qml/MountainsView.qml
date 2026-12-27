@@ -274,7 +274,7 @@ LiveView {
             host: view; name: "value" + index; standard: modelData
             standardText: modelData === "power" ? view.powerText : modelData === "efficiency" ? view.efficiencyText : ""
             x: view.marginLeft + (view.landscape ? index * (view.sixth + 14) : index === 0 ? 0 : (index - 1) % 2 * (half + 16))
-            // Portrait: beside the first one only the button of the devices and the badge
+            // Portrait: beside the first one only the badge
             y: view.landscape ? view.marginTop : index === 0 ? view.controlsRoom - 30
                                                              : view.fieldsY + Math.floor((index - 1) / 2) * view.rowHeight
             width: view.landscape ? view.sixth : index === 0 ? view.width - x - 190 : half
