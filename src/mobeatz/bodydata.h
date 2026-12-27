@@ -5,14 +5,16 @@
 #include <QObject>
 #include <functional>
 
-/** Weight, height and sex of the person, in QML "mobeatz.body". They are stored only in the settings of QZ, which
- *  computes the calories with them: kilograms and centimeters. What QZ writes there by itself (75 kg, 175 cm, male) is
- *  not entered. Mobeatz adds when the values were changed and the weight confirmed, in milliseconds since 1970. */
+/** Weight, height, FTP and sex of the person, in QML "mobeatz.body". They are stored only in the settings of QZ, which
+ *  computes with them: kilograms, centimeters and watts. What QZ writes there by itself (75 kg, 175 cm, 200 W, male)
+ *  is not entered. Mobeatz adds when the values were changed and the weight confirmed, in milliseconds since 1970. */
 class BodyData : public QObject {
     Q_OBJECT
     /** As shown in the fields, empty is not entered. */
     Q_PROPERTY(QString weight READ weight NOTIFY changed)
     Q_PROPERTY(QString height READ height NOTIFY changed)
+    /** The highest power for about an hour, in watts. */
+    Q_PROPERTY(QString ftp READ ftp NOTIFY changed)
     /** "Male", "Female" or empty, QZ knows only these. */
     Q_PROPERTY(QString sex READ sex NOTIFY changed)
     /** After how many days without a check it asks for the weight: 14, 30, 60 or 90, 0 is never. */
@@ -25,6 +27,7 @@ class BodyData : public QObject {
 
     QString weight() const;
     QString height() const;
+    QString ftp() const;
     QString sex() const;
     int reminderDays() const;
     void setReminderDays(int days);
@@ -37,6 +40,11 @@ class BodyData : public QObject {
     /** Takes what was typed, all of it may be empty. Returns why it is refused, else an empty text. */
     Q_INVOKABLE QString save(const QString &weight, const QString &height, const QString &sex);
 
+    /** The same with the FTP, nothing is stored if one of them is refused. */
+    Q_INVOKABLE QString save(const QString &weight, const QString &height, const QString &sex, const QString &ftp);
+    /** Only the FTP. */
+    Q_INVOKABLE QString saveFtp(const QString &ftp);
+
     /** The weight is missing or was not checked for too long. */
     Q_INVOKABLE bool reminderDue() const;
     /** The typed weight, the same as before confirms it. Returns why it is refused, else an empty text. */
@@ -48,8 +56,8 @@ class BodyData : public QObject {
     /** Notices what the pages and profiles of QZ have changed. */
     void update();
 
-    // For BodySync. key: QZSettings::weight or height
-    /** What is entered, in kilograms or centimeters. NaN if it is missing. */
+    // For BodySync and Cycling. key: QZSettings::weight, height or ftp
+    /** What is entered, in kilograms, centimeters or watts. NaN if it is missing. */
     static double number(const QString &key);
     static qint64 changedTime(const QString &key);
     /** Of the weight, 0 for the height: nobody asks for that. */
@@ -70,6 +78,7 @@ class BodyData : public QObject {
 
   private:
     QString check(const QString &weight, const QString &height) const;
+    QString checkFtp(const QString &ftp) const;
     void write(const QString &key, const QString &text);
     bool isWithin(qint64 time, int days) const;
 
