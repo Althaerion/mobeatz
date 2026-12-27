@@ -204,9 +204,10 @@ TEST_F(MobeatzMoreMenuTest, ClosesWithTheBackButtonAndATapBeside) {
 TEST_F(MobeatzMoreMenuTest, StaysOnTheScreen) {
     settings.qsettings.setValue(QStringLiteral("mobeatz/functions/musicBeat"), true);
     settings.qsettings.sync();
-    state.update(&steady);
+    LiveState everything; // knows the functions that are on now
+    everything.update(&steady);
     for (const QSize &size : {landscape, portrait, QSize(736, 427), QSize(427, 815)}) {
-        QVariantMap properties = with(state);
+        QVariantMap properties = with(everything);
         properties[QStringLiteral("insetTop")] = 52;
         properties[QStringLiteral("insetRight")] = size.width() > size.height() ? 52 : 0;
         properties[QStringLiteral("insetBottom")] = 24;
