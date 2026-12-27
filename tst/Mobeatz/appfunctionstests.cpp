@@ -138,10 +138,10 @@ TEST_F(MobeatzAppFunctionsTest, TheBetaGroupIsOffAtFirstAndKeepsTheChoiceOfBefor
                 names << function.toMap()["name"].toString() + (function.toMap()["on"].toBool() ? " an" : " aus");
         return names;
     };
-    EXPECT_EQ(QStringList({"Watt halten aus", "Puls halten aus", "Musiktakt aus", "FTP ans Rad senden aus"}), beta());
+    EXPECT_EQ(QStringList({"Watt halten aus", "Puls halten aus", "Musiktakt aus", "Stufenvorschlag aus", "FTP ans Rad senden aus"}), beta());
     // stored by the builds before, when it was called Pulsregelung
     QSettings().setValue("mobeatz/functions/pulseControl", true);
-    EXPECT_EQ(QStringList({"Watt halten aus", "Puls halten an", "Musiktakt aus", "FTP ans Rad senden aus"}), beta());
+    EXPECT_EQ(QStringList({"Watt halten aus", "Puls halten an", "Musiktakt aus", "Stufenvorschlag aus", "FTP ans Rad senden aus"}), beta());
 }
 
 // Build 41 had a function for the values QZ reads out. Now Mobeatz has its own announcements, and only one talks

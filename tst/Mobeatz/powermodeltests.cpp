@@ -1,9 +1,11 @@
 #include "Tools/testsettings.h"
+#include "bikesimulation.h"
 #include "knowntrainers.h"
 #include "powermodel.h"
 #include "powertraining.h"
 
 #include <QBluetoothAddress>
+#include <QBluetoothDeviceInfo>
 #include <cmath>
 #include <gtest/gtest.h>
 
@@ -116,6 +118,67 @@ TEST_F(MobeatzPowerModelTest, IsForgottenWithTheTrainer) {
     KnownTrainers::forget(address);
     EXPECT_EQ(1, stored());
     KnownTrainers::forget(unnamed);
+    EXPECT_EQ(0, stored());
+}
+
+// 100 levels: steps of 8 and more between those that a person rides
+TEST_F(MobeatzPowerModelTest, ReachesFurtherOnABike) {
+    const auto truth = [](int level, double cadence) { return BikeSimulation::powerAt(level, cadence); };
+    PowerModel bike(PowerModel::bikeReach);
+    for (PowerModel *one : {&model, &bike})
+        for (const int level : {20, 30, 42})
+            for (const double cadence : {70.0, 90.0})
+                for (int i = 0; i < 15; i++)
+                    one->measured(now += 1000, level, cadence, truth(level, cadence));
+    for (int level = 20; level <= 44; level++) {
+        SCOPED_TRACE(level);
+        const PowerModel::Prediction one = bike.at(level, 80);
+        EXPECT_TRUE(one.sure()) << one.error;
+        EXPECT_NEAR(1, one.power / truth(level, 80), 0.04);
+    }
+    EXPECT_FALSE(model.at(36, 80).sure()) << "the one for 25 levels";
+    EXPECT_FALSE(bike.at(80, 80).sure());
+    EXPECT_FALSE(bike.at(5, 80).sure());
+}
+
+TEST_F(MobeatzPowerModelTest, OneLevelSaysNothingAboutTheOthersOfABike) {
+    PowerModel bike(PowerModel::bikeReach);
+    for (int i = 0; i < 60; i++)
+        bike.measured(now += 1000, 30, 85, BikeSimulation::powerAt(30, 85));
+    EXPECT_TRUE(bike.at(30, 85).sure());
+    EXPECT_FALSE(bike.at(36, 85).sure());
+}
+
+// A studio has many of them, "BIKE 1" to "BIKE 30"
+TEST_F(MobeatzPowerModelTest, BikesOfOneModelShareTheirs) {
+    const auto keyOf = [](const char *name) {
+        PowerTrainer trainer(8);
+        trainer.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(quint64(qHash(QByteArray(name)))), QLatin1String(name), 0);
+        return PowerModel::keyForModel(trainer);
+    };
+    EXPECT_EQ(keyOf("BIKE 1"), keyOf("BIKE 23"));
+    EXPECT_EQ(keyOf("IC7-BIKE-1"), keyOf("IC7-BIKE-12"));
+    EXPECT_EQ(keyOf("Studio Bike 123456"), keyOf("Studio Bike 654321"));
+    EXPECT_NE(keyOf("BIKE 1"), keyOf("IC7-BIKE-1"));
+    EXPECT_NE(keyOf("IC5"), keyOf("IC8")) << "that is the model itself";
+}
+
+TEST_F(MobeatzPowerModelTest, WhatBikesShareGoesWithTheLastOfThem) {
+    const auto remember = [](const char *address, const char *name) {
+        KnownTrainers::remember(QLatin1String(address), QLatin1String(name), QDateTime::currentDateTime());
+    };
+    remember("00:00:00:00:00:01", "BIKE 1");
+    remember("00:00:00:00:00:02", "BIKE 2");
+    PowerTrainer trainer(8);
+    trainer.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(quint64(1)), QStringLiteral("BIKE 1"), 0);
+    model.load(PowerModel::keyForModel(trainer));
+    ride(model, 8, 60);
+    model.store();
+    const auto stored = [this] { return settings.qsettings.allKeys().filter(QStringLiteral("bike_model")).size(); };
+    EXPECT_EQ(1, stored());
+    KnownTrainers::forget(QStringLiteral("00:00:00:00:00:01"));
+    EXPECT_EQ(1, stored());
+    KnownTrainers::forget(QStringLiteral("00:00:00:00:00:02"));
     EXPECT_EQ(0, stored());
 }
 

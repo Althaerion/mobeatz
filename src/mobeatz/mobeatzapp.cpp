@@ -76,6 +76,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_ftpTransfer.update(device, now);
         const Qt::ApplicationState state = qGuiApp->applicationState(); // inactive is still visible
         m_live.musicBeat()->update(m_live, device, state == Qt::ApplicationActive || state == Qt::ApplicationInactive);
+        m_live.levelSuggestion()->update(m_live, device, now);
         m_announcements.update();
         m_standardTests.update(m_live, device, now);
         m_recovery.update(device, antHeartRate(), m_live.paused(), PulseRecovery::clock());
