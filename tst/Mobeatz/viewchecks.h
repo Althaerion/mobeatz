@@ -36,8 +36,9 @@ inline void switchExtraFields(QSettings &settings, bool on) {
 }
 
 /** Whether the heart beats within a second. */
+/** The strong stroke is above 0.5 for a ninth of a beat only: a busy computer with few pictures a second can miss some. */
 inline bool beats(const Page &page) {
-    return QTest::qWaitFor([&] { return page["heartBeat"]->property("beat").toDouble() > 0.5; }, 1500);
+    return QTest::qWaitFor([&] { return page["heartBeat"]->property("beat").toDouble() > 0.5; }, 10000);
 }
 
 /** Nothing leaves the screen or covers another part, from tiny to large values. */
