@@ -23,6 +23,7 @@ struct Ride {
     double perLevel = 0.15;   // W per rpm and level
     int trainerDelay = 1;     // s
     double drift = 0;         // bpm a minute, the pulse rises at the same power
+    double perRpm = 0;        // bpm per rpm: pedaling faster with the same power. How much is an assumption
 };
 
 const QVector<double> music{62, 78, 55, 70, 85, 60};
@@ -62,7 +63,7 @@ class MobeatzPulseSimulationTest : public PulseTraining {
 
     // The state of the person
     double sway = 0, legs = 0, pulse = 0;
-    QVector<double> waiting; // the power whose effect is still to come
+    QVector<double> waiting; // the pulse whose effect is still to come: from power and cadence
     int clock = 0;
 
     void ride(const Ride &ride, int seconds, bool moves) {
@@ -73,9 +74,9 @@ class MobeatzPulseSimulationTest : public PulseTraining {
             legs = legs == 0 ? wanted : legs + (wanted - legs) * 0.6;
             const double cadence = legs + sway;
             const double power = cadence * std::pow(cadence / 62, ride.exponent - 1) * qMax(0.2, basis + ride.perLevel * levelNow());
-            waiting.append(power);
+            waiting.append(target + ride.gain * (power - 143) + ride.perRpm * (cadence - 62));
             const double felt = waiting.size() > ride.dead ? waiting.takeFirst() : waiting.first();
-            const double goal = target + ride.gain * (felt - 143) + (moves ? ride.drift * i / 60 : 0);
+            const double goal = felt + (moves ? ride.drift * i / 60 : 0);
             pulse = pulse == 0 ? goal : pulse + (goal - pulse) / ride.lag;
             trainer.second();
             trainer.setCadence(cadence);
@@ -193,5 +194,23 @@ TEST_P(MobeatzPulseMusicTest, KeepsThePulseLowWhenThePersonPedalsFaster) {
     }
 }
 INSTANTIATE_TEST_SUITE_P(TrainerUnknownAndKnown, MobeatzPulseMusicTest, testing::Bool());
+
+/** The same power means a higher pulse when the person pedals faster. Nobody knows how much, so several (bpm per rpm):
+    0.4 are 10 bpm between 60 and 85 rpm. */
+class MobeatzPulseCadenceTest : public MobeatzPulseSimulationTest, public testing::WithParamInterface<double> {};
+
+TEST_P(MobeatzPulseCadenceTest, FindsThePowerAgainAfterTheCadenceHasChanged) {
+    const QByteArray names[] = {"60 and 85 rpm, every 10 min", "music, every 4 min", "music, every 3 min", "music, every 2 min"};
+    const int seconds[] = {600, 240, 180, 120};
+    for (int i = 0; i < 4; i++) {
+        const QByteArray name = names[i] + ", " + QByteArray::number(GetParam()) + " bpm per rpm";
+        SCOPED_TRACE(name.constData());
+        Ride one{name.constData(), 0, 0, i == 0 ? QVector<double>{60, 85} : music, seconds[i]};
+        one.perRpm = GetParam();
+        const Result r = train(one, false);
+        EXPECT_LE(r.turns, 7);
+    }
+}
+INSTANTIATE_TEST_SUITE_P(BpmPerRpm, MobeatzPulseCadenceTest, testing::Values(0, 0.2, 0.4, 0.6));
 
 } // namespace
