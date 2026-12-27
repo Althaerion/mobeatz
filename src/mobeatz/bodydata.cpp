@@ -108,9 +108,25 @@ QString BodyData::save(const QString &weight, const QString &height, const QStri
     return QString();
 }
 
+// changed() resets the fields, so it comes once and after the last one
+QString BodyData::save(const QString &weight, const QString &height, const QString &sex, const QString &ftp) {
+    const QString error = check(weight, height), ftpError = checkFtp(ftp);
+    if (!error.isEmpty() || !ftpError.isEmpty())
+        return error.isEmpty() ? ftpError : error;
+    write(QZSettings::ftp, ftp);
+    return save(weight, height, sex);
+}
+
+QString BodyData::checkFtp(const QString &ftp) const {
+    return ftp.trimmed().isEmpty() || !std::isnan(read(QZSettings::ftp, ftp))
+               ? QString()
+               : QStringLiteral("Bitte gib deinen FTP zwischen 50 und 600 Watt ein.");
+}
+
 QString BodyData::saveFtp(const QString &ftp) {
-    if (!ftp.trimmed().isEmpty() && std::isnan(read(QZSettings::ftp, ftp)))
-        return QStringLiteral("Bitte gib deinen FTP zwischen 50 und 600 Watt ein.");
+    const QString error = checkFtp(ftp);
+    if (!error.isEmpty())
+        return error;
     write(QZSettings::ftp, ftp);
     emit changed();
     return QString();

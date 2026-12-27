@@ -156,6 +156,7 @@ TEST_F(MobeatzPulseControlViewTest, StandsBesideEveryViewAndCoversNothing) {
         {"mountains", {"fieldTime", "field0", "field1", "field2", "field3", "field4", "mark"}},
         {"ladder", {"fieldTime", "field0", "field1", "field2", "field3"}},
         {"map", {"fieldTime", "field0", "field1", "field2", "field3", "field4", "plot"}},
+        {"cycling", {"fieldTime", "field0", "field1", "field2", "ftpMissing", "pulse"}},
         {"poster", {"fieldTime", "field0", "field1", "field2", "field3"}},
         {"core", {"fieldTime", "field0", "field1", "field2", "field3"}}};
     for (const auto &view : views) {
@@ -212,7 +213,7 @@ TEST_F(MobeatzPulseControlViewTest, IsPictured) {
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-seite"), page));
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aus"), properties));
     ASSERT_TRUE(control.start());
-    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map"}) {
+    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
         settings.qsettings.sync();
         EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aktiv-") + QLatin1String(view), properties));
@@ -226,7 +227,7 @@ TEST_F(MobeatzPulseControlViewTest, IsPicturedWithTheExtraFields) {
     train(true);
     switchExtraFields(settings.qsettings, true);
     ASSERT_TRUE(app->live()->pulseControl()->start());
-    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map"}) {
+    for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling"}) {
         settings.qsettings.setValue(QStringLiteral("mobeatz/last_view"), QLatin1String(view));
         settings.qsettings.sync();
         EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/MobeatzShell.qml")), QStringLiteral("pulsregelung-zusatzfelder-") + QLatin1String(view),

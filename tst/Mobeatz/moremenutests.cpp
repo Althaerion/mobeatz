@@ -1,11 +1,12 @@
 #include "appfunctions.h"
+#include "bodydata.h"
 #include "evaluationstate.h"
 #include "plantraining.h"
 #include "viewchecks.h"
 
 namespace {
 
-const QVector<const char *> allViews{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map"};
+const QVector<const char *> allViews{"landscape", "orbit", "poster", "core", "mountains", "ladder", "map", "cycling"};
 
 /** What the frame shows over every view during a training, and what lies under "Mehr". */
 class MobeatzMoreMenuTest : public PlanTraining {
@@ -15,6 +16,7 @@ class MobeatzMoreMenuTest : public PlanTraining {
     LiveState state;
 
     MobeatzMoreMenuTest() {
+        BodyData().saveFtp(QStringLiteral("200")); // else Cycling has a button for it
         steady.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(QStringLiteral("11:22:33:44:55:66")), QStringLiteral("MX-AS 1234"), 0);
         steady.setSeconds(100);
         state.update(&steady);

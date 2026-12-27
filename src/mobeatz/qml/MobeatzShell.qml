@@ -24,6 +24,26 @@ Item {
     readonly property QtObject pulseControl: live ? live.pulseControl : null
     property bool pulseControlOpen: false // its page
     property bool targetTimeOpen: false // the choice of the Zielzeit
+    property bool ftpOpen: false // the question for the FTP
+
+    // The view Cycling comes once by itself when a bike connects. Whoever wipes away from it keeps the other view, also
+    // after a lost connection
+    readonly property bool onBike: connected && live.cycling.bike
+    property bool cyclingOffered: false
+    property bool cyclingView: false // it is shown, for the next frame
+    function offerCycling() {
+        if (!training || (connected && !live.cycling.bike)) {
+            cyclingOffered = false
+            cyclingView = false
+        } else if (onBike && !cyclingOffered) {
+            cyclingOffered = true
+            cyclingView = true
+            if (frameLoader.item) frameLoader.item.showCycling()
+        }
+    }
+    onOnBikeChanged: offerCycling()
+    onTrainingChanged: offerCycling()
+
     property bool ended: false
     property int finishedAt: -1 // the second in which the training was stored while the trainer still ran, see below
     property bool menuOpen: false // asked for while the connection is broken
@@ -119,9 +139,9 @@ Item {
             app.functions.voiceReplacementSeen()
         openPages = openPages.slice(0, -1)
     }
-    readonly property bool canGoBack: classic || reminderOpen || targetTimeCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
+    readonly property bool canGoBack: classic || reminderOpen || targetTimeCard.active || ftpCard.active || menuOpen || (devicesOpen && training) || openPages.length > 0 || pageInFrame || pulseControlPage.active || trainingsLayer.canGoBack
     // A bright view reaches below the status bar, everything else is dark there
-    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active && !targetTimeCard.active
+    readonly property bool brightTop: running && !devicesOpen && openPages.length === 0 && !pageInFrame && !pulseControlPage.active && !targetTimeCard.active && !ftpCard.active
                                       && !trainingsLayer.canGoBack && frameLoader.item !== null && Style.luminance(frameLoader.item.topColor) > 0.18
     readonly property bool pageInFrame: frameLoader.item !== null && frameLoader.item.canGoBack
     // The back button of Android: false when there is nothing to close
@@ -133,6 +153,8 @@ Item {
             reminderOpen = false
         } else if (targetTimeCard.active)
             targetTimeOpen = false
+        else if (ftpCard.active)
+            ftpOpen = false
         else if (pulseControlPage.active)
             pulseControlOpen = false
         else if (trainingsLayer.canGoBack)
@@ -196,7 +218,10 @@ Item {
                 onSimulatedLevelTurned: shell.app.turnSimulatedLevel(change)
                 insetLeft: pulseBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
                 insetTop: shell.insetTop; insetBottom: pulseBar.roomBottom > 0 ? 0 : shell.insetBottom
+                cyclingFirst: shell.cyclingView
+                onViewChosen: shell.cyclingView = shell.onBike && id === "cycling"
                 onDevicesClicked: shell.devicesOpen = true
+                onFtpClicked: shell.ftpOpen = true
                 onTimeClicked: if (shell.live.targetTime.offered) shell.targetTimeOpen = true
                 templates: shell.templates
                 onTemplateClicked: trainingsLayer.openTemplates()
@@ -416,6 +441,20 @@ Item {
             insetLeft: shell.insetLeft; insetRight: shell.insetRight
             insetTop: shell.insetTop; insetBottom: shell.insetBottom
             onCloseRequested: shell.targetTimeOpen = false
+        }
+    }
+
+    Loader {
+        id: ftpCard
+        anchors.fill: parent
+        readonly property bool possible: shell.training && !shell.classic
+        onPossibleChanged: if (!possible) shell.ftpOpen = false
+        active: shell.ftpOpen && possible
+        sourceComponent: FtpCard {
+            body: shell.app.body
+            insetLeft: shell.insetLeft; insetRight: shell.insetRight
+            insetTop: shell.insetTop; insetBottom: shell.insetBottom
+            onCloseRequested: shell.ftpOpen = false
         }
     }
 

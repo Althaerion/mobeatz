@@ -9,7 +9,7 @@
 
 namespace {
 
-const char *const views[] = {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map"};
+const char *const views[] = {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling"};
 
 /** The chosen duration (Zielzeit) in the views and its card. */
 class MobeatzTargetTimeViewTest : public testing::Test {
@@ -151,7 +151,8 @@ TEST_F(MobeatzTargetTimeViewTest, EveryViewShowsTheProgressAndKeepsItsPartsApart
             EXPECT_NEAR(0.25, bar->width() / bar->parentItem()->width(), 0.01) << id;
 
             QVector<const char *> names{"fieldTime", "controls", "field0", "field1", "field2"};
-            names.append(qstrcmp(id, "landscape") == 0 ? "fieldMain" : "field3");
+            if (qstrcmp(id, "cycling") != 0) // has no fourth one
+                names.append(qstrcmp(id, "landscape") == 0 ? "fieldMain" : "field3");
             for (const char *name : names) {
                 ASSERT_TRUE(page[name]) << id << " " << name;
                 EXPECT_TRUE(QRectF(QPointF(0, 0), size).contains(boxOf(page[name]))) << id << " " << name << " " << size.width();
