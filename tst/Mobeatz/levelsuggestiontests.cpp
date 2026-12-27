@@ -187,9 +187,11 @@ class MobeatzLevelSuggestionRideTest : public BikeRide {
   protected:
     quint32 seed = 7;
     double sway = 0;
+    int highest = 100; // level of the bike
     struct Result {
         int first = -1, ready = 0, seconds = 0, changes = 0;
         QVector<double> off; // of the target, on the suggested level at the wanted cadence
+        QVector<double> sureOff; // the same while it does not say "etwa"
     };
 
     double noise() {
@@ -220,6 +222,8 @@ class MobeatzLevelSuggestionRideTest : public BikeRide {
                 // Until the cadence has settled the suggestion is for another one
                 if (ready && second >= 15) {
                     result.off.append(std::abs(bike.curve(suggestion.targetLevel(), song.cadence) / target - 1));
+                    if (!suggestion.text().contains(QStringLiteral("etwa")))
+                        result.sureOff.append(result.off.last());
                     result.changes += before > 0 && before != suggestion.targetLevel();
                     before = suggestion.targetLevel();
                 } else {
@@ -234,10 +238,11 @@ class MobeatzLevelSuggestionRideTest : public BikeRide {
                     bike.level = suggestion.targetLevel();
                 else if (second == 4 && !ready) // by feel, up to 20 % off
                     bike.level = qBound(1, qRound(bike.level * std::pow(target / bike.curve(bike.level, song.cadence), 0.7) *
-                                                  (1 + 0.4 * noise())), 100);
+                                                  (1 + 0.4 * noise())), highest);
             }
         }
         std::sort(result.off.begin(), result.off.end());
+        std::sort(result.sureOff.begin(), result.sureOff.end());
         return result;
     }
     static double part(const Result &result, double share) {
@@ -276,11 +281,43 @@ TEST_F(MobeatzLevelSuggestionRideTest, ComesNearTheTargetOnSeveralBikes) {
                       << " %, höchste " << 100 * part(result, 1) << " %, Wechsel " << result.changes << std::endl;
             EXPECT_LE(part(result, 0.5), kind.usual);
             EXPECT_LE(part(result, 0.95), kind.seldom);
+            EXPECT_GE(result.sureOff.size(), result.off.size() * 0.9) << "with 100 levels it is sure";
             EXPECT_LE(result.changes, 45) << "in 28 minutes, while the color stays";
             const bool first = ride == QLatin1String("erste Fahrt");
             EXPECT_GE(result.ready, result.seconds * (first ? 0.3 : 0.9));
             if (!first)
                 EXPECT_LE(result.first, 10);
+        }
+    }
+}
+
+// One level is a lot of power there: the best one is often 5 % off, and some are far more
+TEST_F(MobeatzLevelSuggestionRideTest, SaysAboutOnABikeWithFewLevels) {
+    const auto curve = [](double levels, double cadences) {
+        return [=](double level, double cadence) {
+            return 160 * std::pow(cadence / 91, cadences) * (0.15 + std::pow(level / 31, levels)) / 1.15;
+        };
+    };
+    int number = 0;
+    for (const int levels : {24, 32}) {
+        for (const auto &kind : QVector<std::function<double(double, double)>>{&BikeSimulation::powerAt, curve(1, 1), curve(2, 1.5), curve(2, 2.5)}) {
+            number++;
+            for (const double more : {1.0, 1.0, 1.1, 0.9}) { // two rides, then two other bikes of the model
+                SCOPED_TRACE(testing::Message() << levels << " levels, bike " << number << " x " << more);
+                tick(live, nullptr); // disconnected
+                bike.highest = highest = levels;
+                bike.bluetoothDevice = QBluetoothDeviceInfo(QBluetoothAddress(quint64(1)), QStringLiteral("GROB%1 1").arg(QChar('A' + number)), 0);
+                bike.curve = [=](double level, double cadence) { return more * kind(level * 100 / levels, cadence); };
+                bike.level = levels / 5;
+                const Result result = train();
+                const double sure = result.sureOff.isEmpty() ? 0 : result.sureOff.at(int(0.95 * (result.sureOff.size() - 1)));
+                std::cout << levels << " Stufen, Rad " << number << " x " << more << ": Abweichung Median " << 100 * part(result, 0.5)
+                          << " %, 95 % " << 100 * part(result, 0.95) << " %, höchste " << 100 * part(result, 1) << " %. Ohne etwa "
+                          << 100 * result.sureOff.size() / qMax(1, result.off.size()) << " % der Zeit, davon 95 % " << 100 * sure
+                          << " %, höchste " << (result.sureOff.isEmpty() ? 0 : 100 * result.sureOff.constLast()) << " %" << std::endl;
+                EXPECT_LE(part(result, 0.5), 0.1);
+                EXPECT_LE(sure, 0.11) << "else it has to say about";
+            }
         }
     }
 }
