@@ -65,6 +65,46 @@ void TrainingHandover::giveTo(bluetoothdevice &to) const {
     to.setProperty(handedOverProperty, received(to));
 }
 
+void TrainingHandover::resume(bluetoothdevice &device, const QList<SessionLine> &lines,
+                              const QVector<Evaluation::Change> &modes) {
+    const bool paused = device.isPaused();
+    device.setPaused(false); // else nothing counts
+    device.clearStats();
+    double joules = 0;
+    int moving = 0;
+    for (metric *reading : {&device.Speed, &device.Cadence, &device.m_watt})
+        reading->setRaw(true); // the factors are in the file already
+    for (const SessionLine &line : lines) {
+        if (line.heart > 0)
+            device.Heart.setValue(line.heart);
+        if (line.missing)
+            continue;
+        device.Speed.setValue(line.speed);
+        device.Cadence.setValue(line.cadence);
+        device.m_watt.setValue(line.watt);
+        joules += line.watt;
+        moving += line.speed > 0;
+    }
+    const SessionLine &last = lines.constLast();
+    device.elapsed += lines.size() - 1; // the seconds count from 0
+    device.moving += moving;
+    device.Distance += last.distance;
+    device.Distance1s += last.distance;
+    for (metric *energy : {&device.KCal, &device.hrKCal, &device.activeKCal})
+        *energy += last.calories;
+    device.m_jouls += joules;
+    device.StepCount += last.stepCount;
+    device.elevationAcc = last.elevationGain;
+    device._firstUpdate = false;
+    device.secondsWithoutConnection = 0;
+    TrainingHandover handover(device);
+    if (!modes.isEmpty())
+        handover.m_modes = modes;
+    handover.skipTimeUntilNow();
+    handover.giveTo(device);
+    device.setPaused(paused);
+}
+
 // Grows with every packet of the trainer. Not the power: drivers of trainers without one calculate it all the time
 quint64 TrainingHandover::received(bluetoothdevice &device) {
     return device.Speed.updateSequence() + device.Cadence.updateSequence();

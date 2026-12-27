@@ -18,7 +18,10 @@ class StaticTrainer : public elliptical {
     }
     bool online = true;
     bool connected() override { return online; }
-    void setSeconds(int seconds) { elapsed.setValue(seconds); }
+    void setSeconds(int seconds) {
+        elapsed.clear(true); // clearStats() leaves an offset
+        elapsed += seconds;
+    }
     void setHeart(double heart) { Heart.setValue(heart); }
     void setWatts(double watts) { m_watt.setValue(watts); }
     /** Pedals, or stands still with 0. */

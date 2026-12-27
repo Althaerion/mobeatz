@@ -119,7 +119,9 @@ class trainprogram : public QObject {
     void decreaseElapsedTime(int32_t i);
     void goToPreviousRow();
     /** Mobeatz: the last seconds became a pause. For programs of durations. */
-    void goBack(int seconds);
+    void goBack(int seconds) { goTo(ticks - seconds); }
+    /** Mobeatz: so many seconds of it are over. */
+    void goTo(int second);
     void applyCurrentStepSettings();
     int currentRowIndex() const { return currentStep; }
     int currentLogicalStep() const;

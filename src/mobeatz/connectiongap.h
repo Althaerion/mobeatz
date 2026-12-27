@@ -25,6 +25,8 @@ class ConnectionGap : public QObject {
     void update(bluetoothdevice *device);
     /** It goes on by itself once the person pedals on the trainer that is back. */
     bool waiting() const { return m_paused; }
+    /** The device is paused and goes on as after a long gap, once the person pedals. */
+    void waitForMovement(bluetoothdevice *device);
     /** The training is over, waiting too. */
     void trainingFinished() { m_paused = false; }
 

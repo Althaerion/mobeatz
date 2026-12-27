@@ -7174,6 +7174,14 @@ void homeform::continueAfterGap() {
         Start_inner(false);
 }
 
+void homeform::resumeTraining(const QList<SessionLine> &lines) {
+    if (paused || stopped)
+        Start(); // the trainer too, as for a new one
+    Start_inner(false);
+    Session = lines;
+    currentUpdateJitter = 0;
+}
+
 void homeform::bluetoothDeviceConnected(bluetoothdevice *b) {
     // Mobeatz: a new trainer takes over whether the training runs. Else its clock ran in a pause, or after a stop
     // without a line being noted

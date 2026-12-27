@@ -45,6 +45,7 @@ class EarlierTrainings : public QObject {
     /** Something may have changed in the store or in the functions. */
     void update();
     void trainingStarted(); // from LiveState
+    void trainingResumed(const QString &id); // the same, this one is the current one
 
   signals:
     void changed();

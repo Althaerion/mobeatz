@@ -28,12 +28,36 @@ bool isComplete(const QString &path) {
     return fit::Decode().CheckIntegrity(stream);
 }
 
+// Empty if it is broken, incomplete or without records
+QList<SessionLine> open(const QString &file, FIT_SPORT *sport) {
+    QList<SessionLine> lines;
+    try {
+        if (isComplete(file))
+            qfit::open(file, &lines, sport);
+    } catch (const std::exception &error) {
+        qWarning() << "training not readable" << file << error.what();
+        lines.clear();
+    }
+    return lines;
+}
+
+int secondsOf(const QList<SessionLine> &lines) {
+    return int(qBound<qint64>(0, lines.constFirst().time.secsTo(lines.constLast().time), longestTraining)) + 1;
+}
+
 } // namespace
 
 QString TrainingInfo::title() const {
     if (!name.isEmpty())
         return name;
     return QLocale(QLocale::German).toString(start.toLocalTime(), QStringLiteral("'Training vom' d. MMMM yyyy, HH:mm"));
+}
+
+QDateTime TrainingInfo::end() const {
+    qint64 passed = seconds;
+    for (const Pause &pause : pauses)
+        passed += pause.duration;
+    return start.addSecs(passed);
 }
 
 QString TrainingInfo::idOf(const QDateTime &start) {
@@ -95,20 +119,13 @@ QVariantList Training::condensed(const QVector<double> &course, int step, bool a
 
 Training Training::read(const QString &file) {
     Training training;
-    QList<SessionLine> lines;
     FIT_SPORT sport = FIT_SPORT_INVALID;
-    try {
-        if (isComplete(file))
-            qfit::open(file, &lines, &sport);
-    } catch (const std::exception &error) {
-        qWarning() << "training not readable" << file << error.what();
-        lines.clear();
-    }
+    const QList<SessionLine> lines = open(file, &sport);
     if (lines.isEmpty())
         return training;
 
     const QDateTime start = lines.constFirst().time;
-    const int seconds = int(qBound<qint64>(0, start.secsTo(lines.constLast().time), longestTraining)) + 1;
+    const int seconds = secondsOf(lines);
     for (QVector<double> *course : {&training.power, &training.heart, &training.cadence, &training.resistance, &training.speed})
         course->fill(missing, seconds);
     // Only fields that qfit::open() fills. It leaves targets, inclination and more of SessionLine uninitialized.
@@ -138,4 +155,43 @@ Training Training::read(const QString &file) {
     training.distance = distance > 0 && distance < 1000 ? distance : 0; // more is how FIT says that it is missing
     training.calories = calories < FIT_UINT16_INVALID ? calories : 0;
     return training;
+}
+
+QList<SessionLine> Training::lines(const QString &file) {
+    FIT_SPORT sport = FIT_SPORT_INVALID;
+    const QList<SessionLine> read = open(file, &sport);
+    QList<SessionLine> lines;
+    if (read.isEmpty())
+        return lines;
+    const auto known = [](double value, double invalid) { return value >= 0 && value < invalid ? value : 0; };
+    const QDateTime start = read.constFirst().time;
+    const int seconds = secondsOf(read);
+    double distance = 0, calories = 0, height = 0;
+    const auto append = [&](const SessionLine &from, int second, double stepCount) {
+        const double speed = known(from.speed, 200);
+        lines.append(SessionLine(speed, 0, distance, uint16_t(known(from.watt, FIT_UINT16_INVALID)),
+                                 resistance_t(known(from.resistance, FIT_UINT8_INVALID)), 0,
+                                 uint8_t(known(from.heart, FIT_UINT8_INVALID)), speed > 0 ? 3600 / speed : 0,
+                                 uint8_t(known(from.cadence, FIT_UINT8_INVALID)), calories, height, 0, uint32_t(second),
+                                 false, 0, 0, 0, 0, QGeoCoordinate(), 0, 0, 0, stepCount, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                                 QList<double>(), start.addSecs(second)));
+    };
+    for (const SessionLine &line : read) {
+        const qint64 second = start.secsTo(line.time);
+        if (second < lines.size() || second >= seconds)
+            continue;
+        while (lines.size() < second) { // a Verbindungslücke
+            append(line, lines.size(), 0);
+            lines.last().setMissing();
+        }
+        distance = qMax(distance, known(line.distance, 1000));
+        calories = qMax(calories, known(line.calories, FIT_UINT16_INVALID));
+        if (line.elevationGain > 0 && line.elevationGain < 10000)
+            height = line.elevationGain;
+        append(line, int(second), line.stepCount);
+        // In a gap the file has only the pulse, all else is what FIT says for missing
+        if (line.cadence == FIT_UINT8_INVALID && line.watt == FIT_UINT16_INVALID)
+            lines.last().setMissing(lines.constLast().heart);
+    }
+    return lines;
 }

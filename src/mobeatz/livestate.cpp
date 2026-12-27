@@ -120,6 +120,7 @@ void LiveState::update(bluetoothdevice *device, bluetoothdevice *belt) {
         m_history.clear();
         m_pauses.clear();
         std::fill_n(m_zoneSeconds, 5, 0);
+        m_resumed = false;
     }
     const int passed = seconds - m_seconds;
     if (seconds != m_seconds || (running && m_history.seconds() == 0)) {
@@ -173,7 +174,29 @@ void LiveState::goBackTo(int clock) {
     emit secondsChanged();
 }
 
+void LiveState::resume(const Training &training, bluetoothdevice *device) {
+    clear();
+    for (int i = 0; i < training.info.seconds; i++) {
+        m_history.append(i, {{QStringLiteral("power"), training.power.at(i)},
+                             {QStringLiteral("heart"), training.heart.at(i)},
+                             {QStringLiteral("cadence"), training.cadence.at(i)},
+                             {QStringLiteral("resistance"), training.resistance.at(i)}});
+        if (const int zone = m_zones.zoneOf(training.heart.at(i)))
+            m_zoneSeconds[zone - 1]++;
+    }
+    for (const TrainingInfo::Pause &pause : training.info.pauses)
+        m_pauses.append(pause.second);
+    m_device = device;
+    m_begin = 0;
+    m_seconds = m_clock = training.info.seconds - 1;
+    m_pauses.append(m_seconds);
+    m_earlier.trainingResumed(training.info.id);
+    m_resumed = true;
+    emit secondsChanged();
+}
+
 void LiveState::clear() {
+    m_resumed = false;
     m_plan.trainingStarted();
     m_pulseControl.trainingStarted();
     m_powerControl.trainingStarted();

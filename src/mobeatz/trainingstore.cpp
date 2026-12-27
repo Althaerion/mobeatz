@@ -3,6 +3,7 @@
 #include "evaluationstate.h"
 #include "livestate.h"
 #include "rawrecorder.h"
+#include "resumestate.h"
 #include "trainingimport.h"
 
 #include <QDir>
@@ -21,6 +22,7 @@ const QStringList kinds{QString(), QStringLiteral("grundlage"), QStringLiteral("
 const QStringList devices{QStringLiteral("crosstrainer"), QStringLiteral("laufband")};
 const QString backupFiles = QStringLiteral("*QZ-backup-*.fit");
 constexpr int coursePoints = 300; // of the page of a training
+constexpr qint64 longestBreak = 60 * 60 * 1000; // ms, until then a training can be resumed
 
 bool run(QSqlQuery &query) {
     if (query.exec())
@@ -41,6 +43,12 @@ QSqlQuery prepared(const QSqlDatabase &database, const QString &sql, const QVari
 QStringList list(const QVariant &text) { return text.toString().split(QLatin1Char(','), Qt::SkipEmptyParts); }
 
 // Never null, the columns are NOT NULL
+/** Each begins with its second: without those after the end. */
+void cut(QStringList &noted, int seconds) {
+    while (!noted.isEmpty() && noted.constLast().section(QLatin1Char(' '), 0, 0).toInt() >= seconds)
+        noted.removeLast();
+}
+
 QString text(const QStringList &list) { return QStringLiteral("") + list.join(QLatin1Char(',')); }
 
 QString lines(const QStringList &files) { return QStringLiteral("") + files.join(QLatin1Char('\n')); }
@@ -183,6 +191,10 @@ QVector<QStringList> TrainingStore::schema() {
     }, {
         QStringLiteral("ALTER TABLE trainings ADD COLUMN ftp INTEGER NOT NULL DEFAULT 0"), // in W, 0 is not known
         QStringLiteral("ALTER TABLE running ADD COLUMN ftp INTEGER NOT NULL DEFAULT 0"),
+    }, {
+        QStringLiteral("ALTER TABLE trainings ADD COLUMN resume TEXT NOT NULL DEFAULT ''"), // ResumeState
+        QStringLiteral("ALTER TABLE running ADD COLUMN resume TEXT NOT NULL DEFAULT ''"),
+        QStringLiteral("ALTER TABLE running ADD COLUMN resumed TEXT NOT NULL DEFAULT ''"), // id of the one that goes on
     }};
 }
 
@@ -297,6 +309,7 @@ QList<TrainingInfo> TrainingStore::read(QSqlQuery query) const {
         info.modes = modesOf(list(value("modes")));
         info.pauses = pausesOf(list(value("pauses")));
         info.pulseControl = pulseEventsOf(list(value("pulse_control")));
+        info.resume = value("resume").toString();
         all.append(info);
     }
     return all;
@@ -503,9 +516,11 @@ QVariantMap TrainingStore::details(const QString &id) const {
 }
 
 void TrainingStore::track(const LiveState &live, const QString &recording,
-                          const QVector<Evaluation::Change> &modes, const QString &plan, qint64 now) {
+                          const QVector<Evaluation::Change> &modes, const QString &plan, qint64 now,
+                          const QString &resume) {
     trackPause(live, now);
     m_context.plan = plan;
+    m_context.resume = resume;
     m_context.templateId = live.templateTraining().used() ? live.templateTraining().id() : QString();
     if (!live.connected()) {
         if (m_begin != 0) {
@@ -559,6 +574,46 @@ void TrainingStore::track(const LiveState &live, const QString &recording,
     writeContext();
 }
 
+TrainingInfo TrainingStore::resumable(BLUETOOTH_TYPE machine, bool simulated, qint64 now) const {
+    const TrainingInfo last = read(prepared(m_database,
+                                            QStringLiteral("SELECT * FROM trainings WHERE simulated = ? AND imported = 0 "
+                                                           "ORDER BY start DESC LIMIT 1"),
+                                            {int(simulated)})).value(0);
+    return canGoOn(last, now) && ResumeState::fromString(last.resume).machine == machine ? last : TrainingInfo();
+}
+
+bool TrainingStore::canGoOn(const TrainingInfo &info, qint64 now) {
+    if (info.id.isEmpty() || ResumeState::fromString(info.resume).machine == UNKNOWN)
+        return false;
+    const qint64 since = now - info.end().toMSecsSinceEpoch();
+    // The clock of the phone may have been set, and the seconds are rounded
+    return since > -60 * 1000 && since <= longestBreak;
+}
+
+bool TrainingStore::resume(const QString &id, qint64 now) {
+    QSqlQuery query = prepared(m_database,
+                               QStringLiteral("SELECT recordings, pulse_control, pauses, simulated FROM trainings WHERE id = ?"),
+                               {id});
+    if (!run(query) || !query.next())
+        return false;
+    endTracking(); // what has begun meanwhile was only the time until the answer
+    m_context.recordings = list(query.value(0));
+    m_context.pulseControl = m_earlierPulseControl = list(query.value(1));
+    m_context.pauses = list(query.value(2));
+    m_context.simulated = query.value(3).toBool();
+    m_context.resumed = id;
+    query.finish();
+    const TrainingInfo info = this->info(id);
+    m_oldRecording.clear(); // the trainer may still write the same one
+    m_lastSeconds = info.seconds - 1;
+    m_pausedAt = info.end().toMSecsSinceEpoch();
+    m_over = false;
+    m_begin = now;
+    m_written = now;
+    writeContext();
+    return true;
+}
+
 // The file counts the seconds of the training only, the time of day needs the pauses too
 void TrainingStore::goBackTo(int second, qint64 now) {
     if (m_begin == 0 || second >= m_lastSeconds)
@@ -589,10 +644,11 @@ void TrainingStore::trackPulseControl(const LiveState &live) {
 void TrainingStore::writeContext() {
     m_stored = m_context;
     QSqlQuery query = prepared(m_database, QStringLiteral("INSERT OR REPLACE INTO running (begin, simulated, zone_limits, recordings, "
-                                              "modes, pulse_control, pauses, plan, template, ftp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                                              "modes, pulse_control, pauses, plan, template, ftp, resume, resumed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
                                {m_begin, m_context.simulated, text(m_context.zoneLimits), text(m_context.recordings),
                                 text(m_context.modes), text(m_context.pulseControl), text(m_context.pauses),
-                                QStringLiteral("") + m_context.plan, QStringLiteral("") + m_context.templateId, m_context.ftp});
+                                QStringLiteral("") + m_context.plan, QStringLiteral("") + m_context.templateId, m_context.ftp,
+                                QStringLiteral("") + m_context.resume, QStringLiteral("") + m_context.resumed});
     run(query);
 }
 
@@ -606,6 +662,7 @@ void TrainingStore::endTracking() {
     m_context.modes.clear();
     m_context.pulseControl.clear();
     m_context.pauses.clear();
+    m_context.resumed.clear();
     m_pausedAt = 0;
     m_earlierPulseControl.clear();
     m_earlierModes.clear();
@@ -639,9 +696,12 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
     if (!run(known))
         return QString();
     const bool isNew = !known.next();
+    const bool resumed = !isNew && context.resumed == id;
     const QStringList allExports = isNew ? exports : known.value(1).toString().split(QLatin1Char('\n'), Qt::SkipEmptyParts) + exports;
     if (!isNew && known.value(0).toInt() >= training.info.seconds) {
         set(id, {{QStringLiteral("exports"), lines(allExports)}});
+        if (resumed && !interrupted)
+            emit finished(id); // nobody has moved since, but it is over
         return id;
     }
     known.finish();
@@ -662,7 +722,7 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
             m_database,
             QStringLiteral("INSERT INTO trainings (id, file, exports, start, seconds, average_power, average_heart, "
                            "zone_limits, simulated, recordings, modes, device, imported, pulse_control, pauses, plan, "
-                           "template, levels_as_shown, ftp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
+                           "template, levels_as_shown, ftp, resume) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"),
             {id, file, lines(allExports), training.info.start.toSecsSinceEpoch(), training.info.seconds,
              orNull(training.info.averagePower), orNull(training.info.averageHeart),
              text(context.zoneLimits.isEmpty() ? HeartZones::current().limits() : context.zoneLimits), context.simulated,
@@ -671,7 +731,7 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
              text(context.pulseControl), text(context.pauses), QStringLiteral("") + context.plan,
              QStringLiteral("") + context.templateId,
              int(importedDevice.isEmpty() && !interrupted), // the app before an update may have written an interrupted one
-             context.ftp});
+             context.ftp, QStringLiteral("") + context.resume});
         if (!run(query))
             return QString();
         emit changed();
@@ -680,12 +740,28 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
         else if (importedDevice.isEmpty())
             emit finished(id); // somebody has just trained
     } else {
-        set(id, {{QStringLiteral("file"), file},
-                 {QStringLiteral("exports"), lines(allExports)},
-                 {QStringLiteral("seconds"), training.info.seconds},
-                 {QStringLiteral("average_power"), orNull(training.info.averagePower)},
-                 {QStringLiteral("average_heart"), orNull(training.info.averageHeart)}});
-        if (importedDevice.isEmpty())
+        QVariantMap columns{{QStringLiteral("file"), file},
+                            {QStringLiteral("exports"), lines(allExports)},
+                            {QStringLiteral("seconds"), training.info.seconds},
+                            {QStringLiteral("average_power"), orNull(training.info.averagePower)},
+                            {QStringLiteral("average_heart"), orNull(training.info.averageHeart)}};
+        if (resumed) {
+            columns[QStringLiteral("recordings")] = text(context.recordings);
+            columns[QStringLiteral("modes")] = text(context.modes);
+            columns[QStringLiteral("pulse_control")] = text(context.pulseControl);
+            columns[QStringLiteral("pauses")] = text(context.pauses);
+            columns[QStringLiteral("simulated")] = int(context.simulated);
+            columns[QStringLiteral("resume")] = QStringLiteral("") + context.resume;
+            columns[QStringLiteral("heart_recovery")] = -1; // it was measured in the middle of the training
+            if (!context.plan.isEmpty()) // else the first part may have had one
+                columns[QStringLiteral("plan")] = context.plan;
+            if (!context.templateId.isEmpty())
+                columns[QStringLiteral("template")] = context.templateId;
+        }
+        set(id, columns);
+        if (resumed)
+            interrupted ? emit recovered(id) : emit finished(id); // over like any other one
+        else if (importedDevice.isEmpty())
             emit extended(id);
     }
     return id;
@@ -693,7 +769,7 @@ QString TrainingStore::add(const Training &training, const QString &source, cons
 
 bool TrainingStore::remove(const QString &id, bool withRecording) {
     const TrainingInfo info = this->info(id);
-    if (info.id.isEmpty())
+    if (info.id.isEmpty() || info.id == m_context.resumed) // it goes on right now
         return false;
     QStringList recordings;
     if (withRecording) {
@@ -753,6 +829,8 @@ void TrainingStore::findInterrupted() {
         one.context.plan = query.value(7).toString();
         one.context.templateId = query.value(8).toString();
         one.context.ftp = query.value(9).toInt();
+        one.context.resume = query.value(QStringLiteral("resume")).toString();
+        one.context.resumed = query.value(QStringLiteral("resumed")).toString();
         all.append(one);
     }
     query.finish();
@@ -770,7 +848,10 @@ void TrainingStore::findInterrupted() {
             if (modified < one.begin || modified >= next)
                 continue;
             const Training training = Training::read(file.filePath());
-            if (!pedaled(training) || !info(training.info.id).id.isEmpty() || isDeleted(training.info.id))
+            if (!pedaled(training) || isDeleted(training.info.id))
+                continue;
+            const TrainingInfo stored = info(training.info.id);
+            if (!stored.id.isEmpty() && (stored.id != one.context.resumed || training.info.seconds <= stored.seconds))
                 continue;
             if (training.info.id == one.info.id && training.info.seconds <= one.info.seconds) {
                 one.files.append(file.filePath());
@@ -782,6 +863,11 @@ void TrainingStore::findInterrupted() {
             }
         }
         if (!one.files.isEmpty()) {
+            for (QStringList *noted : {&one.context.pauses, &one.context.modes, &one.context.pulseControl})
+                cut(*noted, one.info.seconds);
+            one.info.simulated = one.context.simulated;
+            one.info.pauses = pausesOf(one.context.pauses);
+            one.info.resume = one.context.resume;
             m_interrupted = one;
             break;
         }
@@ -799,13 +885,14 @@ QVariantMap TrainingStore::recoverable() const {
             {QStringLiteral("simulated"), m_interrupted.context.simulated}};
 }
 
-void TrainingStore::recover() {
+QString TrainingStore::recover() {
     if (m_interrupted.files.isEmpty())
-        return;
+        return QString();
     const QString &longest = m_interrupted.files.constFirst();
-    if (add(Training::read(longest), longest, m_interrupted.files, m_interrupted.context, QString(), true).isEmpty())
-        return; // still offered
-    discardRecoverable();
+    const QString id = add(Training::read(longest), longest, m_interrupted.files, m_interrupted.context, QString(), true);
+    if (!id.isEmpty()) // else still offered
+        discardRecoverable();
+    return id;
 }
 
 void TrainingStore::discardRecoverable() {
