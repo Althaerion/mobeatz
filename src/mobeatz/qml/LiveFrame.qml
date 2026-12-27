@@ -22,6 +22,7 @@ Item {
     signal comparisonClicked()
     signal devicesClicked()
     signal pageRequested(string source) // a page of the menu, over the training
+    signal musicBeatClicked()
     signal timeClicked() // a field with the time of the training
 
     // The back button of Android closes a page over the view, see MobeatzShell.goBack()
@@ -207,6 +208,7 @@ Item {
             timeAxis: frame.views[pages.currentIndex] !== undefined && frame.views[pages.currentIndex].timeAxis !== false
             timeWindow: frame.timeWindow
             templates: frame.templates
+            musicBeat: frame.live !== null && frame.live.musicBeat.offered
             templateChosen: frame.live !== null && frame.live.templateTraining.active
             evaluation: frame.evaluation !== null
             gains: frame.gains
@@ -222,6 +224,7 @@ Item {
             onDevicesRequested: { frame.devicesClicked(); frame.moreOpen = false }
             onPageRequested: { frame.pageRequested(source); frame.moreOpen = false }
             onFieldsRequested: { frame.moreOpen = false; fieldEditor.show(pages.currentItem.view, null) }
+            onMusicBeatRequested: { frame.musicBeatClicked(); frame.moreOpen = false }
         }
     }
 

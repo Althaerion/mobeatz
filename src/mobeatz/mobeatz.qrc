@@ -41,6 +41,7 @@
         <file>qml/MobeatzShell.qml</file>
         <file>qml/MoreMenu.qml</file>
         <file>qml/MountainsView.qml</file>
+        <file>qml/MusicBeatPage.qml</file>
         <file>qml/NumberField.qml</file>
         <file>qml/OrbitView.qml</file>
         <file>qml/PlanBars.qml</file>

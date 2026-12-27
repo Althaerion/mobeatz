@@ -11,6 +11,7 @@ Rectangle {
     property bool templateChosen: false
     property bool evaluation: false // the values can be compared with the trainer
     property bool gains: false      // old factors of QZ change them
+    property bool musicBeat: false  // the function is on
     property int simulatedLevel: -1 // at the knob of the simulated bike, -1 without one
     property real insetLeft: 0
     property real insetRight: 0
@@ -24,6 +25,7 @@ Rectangle {
     signal devicesRequested()
     signal fieldsRequested()
     signal pageRequested(string source)
+    signal musicBeatRequested()
     signal simulatedLevelTurned(int change)
 
     color: "#c0100a12"
@@ -92,6 +94,14 @@ Rectangle {
                     width: parent.width
                     columns: menu.width > menu.height ? 2 : 1
                     readonly property real cell: width / columns
+                    FrameButton {
+                        objectName: "musicBeatButton"
+                        width: entries.cell
+                        visible: menu.musicBeat
+                        text: "Musiktakt"
+                        fill: "transparent"; ink: Style.text
+                        onClicked: menu.musicBeatRequested()
+                    }
                     FrameButton {
                         objectName: "templateButton"
                         width: entries.cell
