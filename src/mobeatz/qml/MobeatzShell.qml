@@ -222,6 +222,7 @@ Item {
                 onViewChosen: shell.cyclingView = shell.onBike && id === "cycling"
                 onDevicesClicked: shell.devicesOpen = true
                 onFtpClicked: shell.ftpOpen = true
+                onPageRequested: shell.openPage(source)
                 onMusicBeatClicked: shell.openPage("MusicBeatPage.qml")
                 onTimeClicked: if (shell.live.targetTime.offered) shell.targetTimeOpen = true
                 templates: shell.templates
