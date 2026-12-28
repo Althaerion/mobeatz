@@ -7,6 +7,7 @@ Rectangle {
     objectName: "moreMenu"
     property bool timeAxis: false  // the view has one
     property int timeWindow: 300   // seconds, 0 for the whole training
+    property string forecastPlace // of the Pulsvorhersage: "bar", "strip" or "off", empty when there is none
     property bool templates: false // earlier trainings are there
     property bool templateChosen: false
     property bool evaluation: false // the values can be compared with the trainer
@@ -20,6 +21,7 @@ Rectangle {
     property real insetBottom: 0
     signal closeRequested()
     signal timeWindowChosen(int seconds)
+    signal forecastPlaceChosen(string place)
     signal templateRequested()
     signal comparisonRequested()
     signal evaluationRequested()
@@ -88,6 +90,32 @@ Rectangle {
                             fill: "#574560"
                             selected: modelData === menu.timeWindow
                             onClicked: menu.timeWindowChosen(modelData)
+                        }
+                    }
+                }
+                Grid { // the words above the buttons only where they do not fit beside them
+                    visible: menu.forecastPlace !== ""
+                    columns: list.width > 440 ? 2 : 1
+                    columnSpacing: 12
+                    verticalItemAlignment: Grid.AlignVCenter
+                    Text {
+                        leftPadding: 8
+                        text: "Pulsvorhersage"
+                        color: Style.dimText
+                        font { family: Style.textFont; pixelSize: 16 }
+                    }
+                    Row {
+                        spacing: 6
+                        Repeater {
+                            model: [{ place: "bar", text: "In der Leiste" }, { place: "strip", text: "Streifen" }, { place: "off", text: "Aus" }]
+                            Choice {
+                                objectName: "forecast_" + modelData.place
+                                text: modelData.text
+                                Accessible.name: "Pulsvorhersage: " + text
+                                fill: "#574560"
+                                selected: modelData.place === menu.forecastPlace
+                                onClicked: menu.forecastPlaceChosen(modelData.place)
+                            }
                         }
                     }
                 }

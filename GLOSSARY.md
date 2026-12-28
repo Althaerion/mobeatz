@@ -124,6 +124,10 @@ _Avoid_: FHEM
 Die App verändert den Widerstand des **Trainers**, damit der Puls einen Zielwert hält.
 _Avoid_: Herzfrequenzsteuerung, PID
 
+**Pulsvorhersage**:
+Wo der Puls in den nächsten drei Minuten wahrscheinlich landet, wenn die Person die gestellte oder angesagte Stufe gleichmäßig weitertritt. In vier von fünf Fällen liegt er im gezeigten Bereich.
+_Avoid_: Prädiktion, Prognose
+
 **Leistungsregelung**:
 Die App verändert den Widerstand des **Trainers**, damit die Leistung in einem Fenster um den Zielwert bleibt.
 _Avoid_: ERG-Modus, Watt-Modus

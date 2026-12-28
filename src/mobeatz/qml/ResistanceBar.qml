@@ -13,6 +13,7 @@ Rectangle {
     property real insetTop: 0
     property real insetRight: 0
     property real insetBottom: 0
+    property QtObject forecast: null // PulseForecast, takes the place of the sentence while it is there
     property string gap // what happens in a long Verbindungslücke, then the button leads to the devices
     signal settingsRequested()
     signal devicesRequested()
@@ -20,10 +21,15 @@ Rectangle {
     readonly property bool offered: control !== null && control.offered // there is a level to set
     readonly property bool regulation: control !== null && control.unit !== ""
     // Below the view on a narrow phone: the level goes below the modes, beside the target, and the sentence below both
+    readonly property bool forecasting: offered && forecast !== null && forecast.active && gap === ""
+    readonly property bool charted: forecasting && forecast.place === "bar"
+    readonly property bool strip: forecasting && forecast.place === "strip" // beside the view, see MobeatzShell
     readonly property bool narrow: !wide && offered && button.x - modes.x - modes.width < level.width + 6
 
     width: wide ? 164 + insetLeft : parent.width
-    height: wide ? parent.height : (narrow ? 164 : 112) + insetBottom
+    // On a small phone the views need all the room: the chart gets less, and the sentence has one line beside the strip
+    readonly property bool small: !wide && parent.height < 700
+    height: wide ? parent.height : (narrow ? 164 : 112) + (charted && !small ? 20 : strip && small && narrow ? -24 : 0) + insetBottom
     color: Style.ground
 
     component Stepper: Item {
@@ -165,7 +171,7 @@ Rectangle {
         objectName: "resistanceTarget"
         visible: bar.offered && bar.regulation && bar.gap === ""
         x: bar.wide ? modes.x : bar.width - bar.insetRight - 12 - width
-        y: bar.wide ? level.y + level.height + 10 : 58
+        y: bar.wide ? level.y + level.height + 10 : bar.charted && !bar.narrow ? 70 : 58
         value: bar.control ? bar.control.target : ""
         unit: bar.control ? "Ziel " + bar.control.unit : ""
         label: "Ziel"
@@ -180,7 +186,9 @@ Rectangle {
                         : (target.visible ? target.y + target.height : level.y + level.height) + 10
         width: bar.wide ? 140 : (!bar.offered ? button.x - 12 : target.visible && !bar.narrow ? target.x - 12
                                                               : bar.width - bar.insetRight - 12) - x
-        height: bar.wide ? button.y - 8 - y : bar.offered ? 48 : 100
+        // With the chart only what that does not show, above it
+        visible: !bar.charted || bar.forecast.notable || bar.control.warning
+        height: bar.charted ? (bar.wide ? 32 : 18) : bar.strip && bar.small && bar.narrow ? 24 : bar.wide ? button.y - 8 - y : bar.offered ? 48 : 100
         verticalAlignment: bar.wide || !bar.offered ? Text.AlignTop : Text.AlignVCenter
         text: bar.gap !== "" ? "Keine Verbindung. " + bar.gap : bar.control ? bar.control.status : ""
         color: bar.control && bar.control.warning ? Style.accent : Style.text
@@ -189,6 +197,20 @@ Rectangle {
         fontSizeMode: Text.Fit
         minimumPixelSize: 12
         font { family: Style.textFont; pixelSize: 16 }
+    }
+    Loader {
+        id: chart
+        objectName: "resistanceForecast"
+        active: bar.charted
+        visible: active
+        x: status.x
+        y: status.y + (status.visible ? status.height + 2 : 0)
+        width: status.width
+        height: (bar.wide ? Math.min(button.y - 8, status.y + 130) : status.y + (bar.small ? 50 : 70)) - y
+        sourceComponent: ForecastChart {
+            forecast: bar.forecast
+            split: bar.wide ? 0.45 : 0.5
+        }
     }
     FrameButton {
         id: button
