@@ -9,11 +9,13 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
+#include <QMap>
 #include <QRunnable>
 #include <QSettings>
 #include <QSharedPointer>
 #include <QThreadPool>
 #include <QtDebug>
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #ifdef Q_OS_UNIX
@@ -109,6 +111,7 @@ struct RawRecorder::Private {
     QJsonObject settings;
     QList<RawEvent> events; // not written yet
     QList<RawEvent> recent; // written, the last seconds
+    QMap<QBluetoothUuid, RawEvent> kept; // see keep()
     bool pausedBeforeRecent = false;
     QString modeBeforeRecent; // the mode at the start of the file or of recent
     bool replaying = false;
@@ -157,6 +160,10 @@ void RawRecorder::packet(const QBluetoothUuid &characteristic, const QByteArray 
 
 void RawRecorder::command(const QBluetoothUuid &characteristic, const QByteArray &data) {
     d->add(RawEvent::Command, characteristic, data);
+}
+
+void RawRecorder::keep(const QBluetoothUuid &characteristic, const QByteArray &data) {
+    d->kept[characteristic] = {RawEvent::Earlier, DriverDateTime::currentMSecsSinceEpoch() - d->start, characteristic, data};
 }
 
 void RawRecorder::tick() { d->add(RawEvent::Tick); }
@@ -222,6 +229,12 @@ void RawRecorder::Private::beginNewFile() {
     filesInUse.removeOne(file);
     file.clear();
     const qint64 newStart = recent.isEmpty() ? DriverDateTime::currentMSecsSinceEpoch() : start + recent.constFirst().ms;
+    for (RawEvent &event : kept) {
+        event.ms -= newStart - start;
+        if (event.ms < 0) // else it is one of the recent ones
+            events.append(event);
+    }
+    std::sort(events.begin(), events.end(), [](const RawEvent &a, const RawEvent &b) { return a.ms < b.ms; });
     if (pausedBeforeRecent)
         events.append({RawEvent::Paused, 0, QBluetoothUuid(), QByteArray()});
     for (RawEvent event : qAsConst(recent)) {
@@ -263,7 +276,9 @@ void RawRecorder::Private::flush() {
         rest->content += fileStart + RawRecording::encodeEvents(blockEvents, last);
         write(path, *rest);
     }));
-    recent += events;
+    for (const RawEvent &event : qAsConst(events))
+        if (event.type != RawEvent::Earlier)
+            recent.append(event);
     events.clear();
     int old = 0;
     while (recent.at(old).ms < lastWritten - leadInMs) {

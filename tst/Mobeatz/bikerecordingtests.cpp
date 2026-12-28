@@ -1,6 +1,9 @@
 #include "Tools/testsettings.h"
+#include "appfunctions.h"
 #include "bikeaccess.h"
+#include "bodydata.h"
 #include "driverdatetime.h"
+#include "heartzones.h"
 #include "icgpackets.h"
 #include "measurements.h"
 #include "qzsettings.h"
@@ -129,7 +132,15 @@ class MobeatzBikeRecordingTest : public testing::Test {
         for (const QString &file : QDir(folder.path()).entryList(QDir::Files))
             QFile::remove(folder.filePath(file));
     }
-    template <class Bike> void expectOneMessageWithTheUserData();
+    /** "FTP ans Rad senden" is on, and the person is the one in the known message. */
+    static void switchOnTheAnswer() {
+        AppFunctions().switchOn(QStringLiteral("ftpTransfer"));
+        QSettings stored;
+        stored.setValue(HeartZones::ageKey, 42);
+        stored.setValue(HeartZones::maximumKey, 184);
+        EXPECT_EQ(QString(), BodyData().save("91", "", "", "226"));
+    }
+    template <class Bike> void expectOneAnswerToTheQuestion();
 
     template <class Bike> void expectTheSameInAReplay() {
         QMap<QString, double> training;
@@ -310,35 +321,107 @@ TEST_F(MobeatzBikeRecordingTest, NoBikeGetsTheUserDataOfAStrangerWhenItConnects)
     EXPECT_EQ(QStringList({"ff 10 05 55 6e 6b 6e 6f 77 6e 20 44 65 76 69 63 65 45 55"}), commands());
 }
 
-template <class Bike> void MobeatzBikeRecordingTest::expectOneMessageWithTheUserData() {
+// Both at once: the name of the phone unasked, the user data only as an answer
+TEST_F(MobeatzBikeRecordingTest, AnIc5WithItsSettingGetsTheUserDataOnlyOnce) {
+    settings.qsettings.setValue(QZSettings::life_fitness_ic5, true);
+    settings.qsettings.sync();
+    switchOnTheAnswer();
+    IcgService service;
+    {
+        flywheelbike bike(false, false);
+        connect(bike);
+        Access::start(bike, service.service.data());
+        Access::setService(bike, service.service.data());
+        Access::feed(bike, IcgPackets::ownService, IcgPackets::userDataQuestion());
+        send(bike, {});
+        Access::setService(bike, nullptr);
+    }
+    EXPECT_EQ(QStringList({"ff 10 05 55 6e 6b 6e 6f 77 6e 20 44 65 76 69 63 65 45 55",
+                           QString(IcgPackets::knownUserData().toHex(' '))}), commands());
+}
+
+template <class Bike> void MobeatzBikeRecordingTest::expectOneAnswerToTheQuestion() {
     IcgService service;
     {
         Bike bike(false, false);
         connect(bike);
         IcgBike &icg = bike;
-        const IcgBike::UserData person{42, 91, 226, 184};
-        Access::setService(bike, service.service.data());
-        EXPECT_FALSE(icg.takesUserData()) << "other devices have such a service too";
-        EXPECT_FALSE(icg.send(person));
+        Access::feed(bike, IcgPackets::ownService, IcgPackets::userDataQuestion());
+        EXPECT_FALSE(icg.takesUserData());
+        Access::setService(bike, service.service.data()); // a moment later than the question
+        icg.answer();
+        EXPECT_TRUE(icg.takesUserData());
+        EXPECT_EQ(1, icg.answers());
         send(bike, {31, 90, 160, 120, 80});
-        ASSERT_TRUE(icg.takesUserData());
         EXPECT_EQ(160, icg.live().power);
         EXPECT_EQ(80, icg.live().ftpPercent);
-        EXPECT_TRUE(icg.send(person));
-        send(bike, {});
+        icg.answer();
         Access::setService(bike, nullptr);
         EXPECT_FALSE(icg.takesUserData());
-        EXPECT_FALSE(icg.send(person));
     }
     EXPECT_EQ(QStringList({QString(IcgPackets::knownUserData().toHex(' '))}), commands());
 }
 
-TEST_F(MobeatzBikeRecordingTest, EveryDriverOfAnIcgBikeCanSendTheUserData) {
-    expectOneMessageWithTheUserData<flywheelbike>();
+TEST_F(MobeatzBikeRecordingTest, EveryDriverOfAnIcgBikeAnswersItsQuestion) {
+    switchOnTheAnswer();
+    expectOneAnswerToTheQuestion<flywheelbike>();
     clearRecordings();
-    expectOneMessageWithTheUserData<npecablebike>();
+    expectOneAnswerToTheQuestion<npecablebike>();
     clearRecordings();
-    expectOneMessageWithTheUserData<FtmsBike>();
+    expectOneAnswerToTheQuestion<FtmsBike>();
+}
+
+TEST_F(MobeatzBikeRecordingTest, EveryFileOfAConnectionHasTheQuestionAndTheAnswer) {
+    switchOnTheAnswer();
+    IcgService service;
+    const qint64 connected = now;
+    qint64 asked;
+    {
+        npecablebike bike(false, false);
+        connect(bike);
+        Access::setService(bike, service.service.data());
+        send(bike, {}); // the first value
+        DriverDateTime::setReplayTime(asked = now += 500);
+        Access::feed(bike, IcgPackets::ownService, IcgPackets::userDataQuestion());
+        ride(bike, 90, 140); // the first training begins with the wait for it
+        for (int i = 0; i < 2; i++) {
+            bike.clearStats();
+            ride(bike, 90, 180);
+        }
+        Access::setService(bike, nullptr);
+    }
+    const RawRecording first = recorded();
+    int questions = 0, answers = 0;
+    for (const RawEvent &event : first.events) {
+        questions += event.type == RawEvent::Packet && event.data == IcgPackets::userDataQuestion() && event.ms == asked - connected;
+        answers += event.type == RawEvent::Command && event.data == IcgPackets::knownUserData() && event.ms == asked - connected;
+        EXPECT_NE(RawEvent::Earlier, event.type);
+    }
+    EXPECT_EQ(1, questions);
+    EXPECT_EQ(1, answers);
+    for (int file = 1; file < 3; file++) {
+        const RawRecording later = recorded(file);
+        ASSERT_GT(later.events.size(), 100);
+        const qint64 start = QDateTime::fromString(later.header[QStringLiteral("start")].toString(), Qt::ISODateWithMs).toMSecsSinceEpoch();
+        QMap<QBluetoothUuid, QByteArray> earlier;
+        for (const RawEvent &event : later.events) {
+            if (event.type != RawEvent::Earlier)
+                continue;
+            EXPECT_EQ(asked, start + event.ms);
+            EXPECT_FALSE(earlier.contains(event.characteristic));
+            earlier[event.characteristic] = event.data;
+        }
+        EXPECT_EQ(IcgPackets::userDataQuestion().toHex(' '), earlier[IcgPackets::ownService].toHex(' '));
+        EXPECT_EQ(IcgPackets::knownUserData().toHex(' '), earlier[IcgPackets::toTheBike].toHex(' '));
+        // Age and weight are not for others
+        for (const RawEvent &event : later.testData().events)
+            EXPECT_NE(RawEvent::Earlier, event.type);
+        RawReplay replay(later);
+        replay.runToEnd();
+        EXPECT_GT(replay.device()->wattsMetric().value(), 100);
+        EXPECT_NEAR(90, QTime(0, 0).secsTo(replay.device()->elapsedTime()), 2);
+        DriverDateTime::setReplayTime(now);
+    }
 }
 
 // The ICG service also has messages with names and data of the person

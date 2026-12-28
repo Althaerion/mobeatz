@@ -300,6 +300,29 @@ TEST_F(MobeatzSelectionTest, ATrainingGoesOnWithTheOtherDriver) {
     EXPECT_EQ(600, secondsOf(manager->device()));
 }
 
+TEST_F(MobeatzSelectionTest, ConnectsTheSameTrainerAnewOnRequest) {
+    find({unclear});
+    selection->reconnect(); // none is chosen
+    EXPECT_FALSE(manager->device());
+    selection->chooseTrainer(unclear.address().toString());
+    connected(unclear);
+    QPointer<bluetoothdevice> before = manager->device();
+    selection->reconnect();
+    EXPECT_TRUE(before.isNull());
+    find({mine, unclear});
+    EXPECT_EQ(unclear.address().toString(), connectedAddress());
+
+    connected(unclear);
+    manager->device()->offsetElapsedTime(600);
+    selection->setTraining(true);
+    before = manager->device();
+    selection->reconnect();
+    EXPECT_TRUE(before.isNull());
+    ASSERT_TRUE(manager->device()) << "without a device the training stands still";
+    EXPECT_EQ(unclear.address().toString(), connectedAddress());
+    EXPECT_EQ(600, secondsOf(manager->device()));
+}
+
 TEST_F(MobeatzSelectionTest, AGapInTheTrainingIsTriedWithoutEndAndOffersAnotherTrainer) {
     find({mine, belt});
     selection->chooseTrainer(mineAddress);
@@ -516,6 +539,12 @@ TEST_F(MobeatzSelectionTest, TrainerAndSimulatorTakeTurns) {
     manager->deviceDiscovered(mine);
     app.devices()->chooseTrainer(mineAddress);
     ASSERT_EQ(mineAddress, connectedAddress());
+    app.devices()->setTraining(true);
+    QPointer<bluetoothdevice> before = manager->device();
+    emit app.ftpTransfer()->connectionWanted(); // so that the bike asks for the FTP
+    EXPECT_TRUE(before.isNull());
+    EXPECT_EQ(mineAddress, connectedAddress());
+    app.devices()->setTraining(false);
 
     app.startSimulation();
     EXPECT_TRUE(qobject_cast<fakeelliptical *>(manager->device()));

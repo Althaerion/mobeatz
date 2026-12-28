@@ -28,6 +28,9 @@ class RawRecorder {
 
     void packet(const QBluetoothUuid &characteristic, const QByteArray &data);
     void command(const QBluetoothUuid &characteristic, const QByteArray &data);
+    /** This packet or command, which was just reported, also stands in every further file of this connection. Only the
+        last one of each characteristic. */
+    void keep(const QBluetoothUuid &characteristic, const QByteArray &data);
     /** The driver is about to update its metrics by its timer. */
     void tick();
     void paused(bool paused);

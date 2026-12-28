@@ -181,7 +181,7 @@ RawRecording RawRecording::testData() const {
             const QJsonObject settings = withoutWeight(QJsonDocument::fromJson(event.data).object());
             event.data = QJsonDocument(settings).toJson(QJsonDocument::Compact);
         }
-        if ((event.type == RawEvent::Packet || event.type == RawEvent::Command) &&
+        if ((event.type == RawEvent::Packet || event.type == RawEvent::Command || event.type == RawEvent::Earlier) &&
             !isFitnessCharacteristic(event.characteristic) && !icg.take(event))
             continue;
         result.events.append(event);

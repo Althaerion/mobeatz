@@ -195,8 +195,8 @@ const QVector<AppFunction> &AppFunctions::table() {
          false, {}, {"musicBeat"}, {}, {}, {}},
         // LevelSuggestion asks isOn()
         {"levelSuggestion", beta, "Stufenvorschlag", "Sagt dir am Rad, welche Stufe zu deiner Farbe passt", false, false, {}, {}, {}, {}, {}},
-        // FtpTransfer asks isOn()
-        {"ftpTransfer", beta, "FTP ans Rad senden", "Schickt deinen FTP auf Knopfdruck an ein Rad von ICG", false, false, {}, {}, {}, {}, {}},
+        // FtpTransfer and IcgBike ask isOn()
+        {"ftpTransfer", beta, "FTP ans Rad senden", "Gibt einem Rad von ICG beim Verbinden FTP, Alter, Gewicht und Maximalpuls", false, false, {}, {}, {}, {}, {}},
     };
     return functions;
 }

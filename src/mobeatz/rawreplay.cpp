@@ -104,6 +104,7 @@ void RawReplay::applyNext() {
         m_device->evaluation.setMode(Evaluation::fromId(QString::fromUtf8(event.data)));
         break;
     case RawEvent::PulseControl: // its commands are recorded too
+    case RawEvent::Earlier:
     case RawEvent::Command: // what the trainer did with it is in its packets
         break;
     }
