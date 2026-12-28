@@ -19,6 +19,7 @@ struct RawEvent {
         Mode = 7,            // new evaluation mode, name in data
         Settings = 8,        // the settings used for decoding changed, JSON in data
         PulseControl = 9,    // what the control by the pulse did, PulseEvent::toString() in data
+        Earlier = 10,        // a packet or command of this connection from before the file, at its beginning: ms is negative
     };
 
     Type type = Packet;

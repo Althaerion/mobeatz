@@ -1,12 +1,8 @@
 #include "ftptransfer.h"
 
 #include "appfunctions.h"
-#include "bodydata.h"
 #include "devices/bluetoothdevice.h"
-#include "heartzones.h"
-#include "qzsettings.h"
 
-#include <QSettings>
 #include <algorithm>
 #include <cmath>
 
@@ -34,76 +30,97 @@ double commonFtp(const QVector<IcgBike::Live> &values) {
     return same ? middle : NAN;
 }
 
-bool ageEntered() {
-    const QSettings settings;
-    return settings.value(HeartZones::ageKey).toInt() > 0 ||
-           (settings.contains(QZSettings::age) && settings.value(QZSettings::age).toInt() != int(QZSettings::default_age));
-}
-
 } // namespace
 
 void FtpTransfer::readPerson() {
-    const double ftp = BodyData::number(QZSettings::ftp), weight = BodyData::number(QZSettings::weight);
     QStringList missing;
-    if (std::isnan(ftp))
-        missing.append(QStringLiteral("FTP"));
-    if (std::isnan(weight))
-        missing.append(QStringLiteral("Gewicht"));
-    if (!ageEntered())
-        missing.append(QStringLiteral("Alter"));
+    const IcgBike::UserData person = IcgBike::UserData::ofPerson(missing);
     m_obstacle.clear();
     m_contents.clear();
     if (!missing.isEmpty()) {
         m_obstacle = QStringLiteral("Dafür fehlen noch: %1.").arg(missing.join(QStringLiteral(", ")));
         return;
     }
-    m_person = {HeartZones::currentAge(), qRound(weight), qRound(ftp), HeartZones::current().maximum()};
     m_contents = QStringLiteral("FTP %1 W, Alter %2, Gewicht %3 kg, Maximalpuls %4")
-                     .arg(m_person.ftp).arg(m_person.age).arg(m_person.weight).arg(m_person.maximumHeart);
+                     .arg(person.ftp).arg(person.age).arg(person.weight).arg(person.maximumHeart);
 }
 
 void FtpTransfer::update(bluetoothdevice *device, qint64 now) {
-    const QVariantList before{m_offered, m_possible, m_obstacle, m_contents, m_state, m_result};
+    const QVariantList before{m_offered, m_possible, m_interrupts, m_obstacle, m_contents, m_state, m_result};
     m_now = now;
     const bool connected = device && device->connected();
     if (m_state == QStringLiteral("checking") && (!connected || device != m_device))
         finish(QStringLiteral("unclear"), QStringLiteral("Nicht prüfbar: Die Verbindung zum Rad ist abgebrochen."));
-    else if (device && device != m_device)
+    else if (device && device != m_device && m_state != QStringLiteral("connecting"))
         finish(QString(), QString());
     if (device != m_device || !connected)
         m_values.clear();
+    if (device != m_device) {
+        m_bike = nullptr;
+        m_answers = 0;
+    }
     m_device = device;
     IcgBike *bike = connected ? dynamic_cast<IcgBike *>(device) : nullptr;
     if (bike != m_bike)
         m_liveCount = bike ? bike->liveCount() : 0;
     m_bike = bike;
 
-    m_offered = connected && device->deviceType() == BIKE && AppFunctions::isOn(QStringLiteral("ftpTransfer"));
-    m_possible = m_offered && bike && bike->takesUserData();
     readPerson();
-    if (bike)
+    if (bike) {
+        bike->answer(); // if it was not possible before
+        readAnswer();
         readValues();
-    if (m_state == QStringLiteral("checking"))
+    }
+    if (m_state == QStringLiteral("connecting"))
+        waitForQuestion(connected);
+    else if (m_state == QStringLiteral("checking"))
         judge();
-    if (before != QVariantList{m_offered, m_possible, m_obstacle, m_contents, m_state, m_result})
+    // The bike is gone for some seconds after the tap, that shall not close anything
+    const bool on = AppFunctions::isOn(QStringLiteral("ftpTransfer")), connecting = m_state == QStringLiteral("connecting");
+    m_offered = on && (connecting || (connected && device->deviceType() == BIKE));
+    m_possible = on && (connecting || (m_offered && bike && bike->takesUserData()));
+    m_interrupts = device && !device->isPaused();
+    if (before != QVariantList{m_offered, m_possible, m_interrupts, m_obstacle, m_contents, m_state, m_result})
         emit changed();
 }
 
 void FtpTransfer::send() {
     readPerson();
-    if (m_state == QStringLiteral("checking") || !m_possible || !m_device || !m_obstacle.isEmpty() ||
-        !AppFunctions::isOn(QStringLiteral("ftpTransfer")) || !m_bike->send(m_person))
+    if (m_state == QStringLiteral("connecting") || m_state == QStringLiteral("checking") || !m_possible || !m_device ||
+        !m_obstacle.isEmpty() || !AppFunctions::isOn(QStringLiteral("ftpTransfer")))
         return;
-    m_state = QStringLiteral("checking");
-    m_result = QStringLiteral("Gesendet. Tritt kräftig weiter, die App prüft gerade, ob das Rad den Wert übernimmt.");
-    m_sentAt = m_now;
-    m_sentFtp = m_person.ftp;
+    m_state = QStringLiteral("connecting");
+    m_result = QStringLiteral("Das Rad wird neu verbunden, damit es nach deinem FTP fragt.");
+    m_tappedAt = m_connectedAt = m_now;
     m_ftpBefore = commonFtp(m_values);
+    m_values.clear();
+    emit changed();
+    emit connectionWanted();
+}
+
+void FtpTransfer::readAnswer() {
+    if (m_bike->answers() == m_answers)
+        return;
+    m_answers = m_bike->answers();
+    if (m_state != QStringLiteral("connecting"))
+        m_ftpBefore = commonFtp(m_values);
+    m_state = QStringLiteral("checking");
+    m_result = QStringLiteral("Dein FTP ist unterwegs zum Rad. Tritt kräftig, dann prüft die App, ob das Rad ihn übernimmt.");
+    m_sentAt = m_now;
+    m_sentFtp = m_bike->answered().ftp;
     m_values.clear();
     m_telling.clear();
     m_silent = true;
     m_withoutShare = false;
-    emit changed();
+}
+
+void FtpTransfer::waitForQuestion(bool connected) {
+    if (!connected)
+        m_connectedAt = m_now;
+    if (connected && m_now - m_connectedAt >= questionTime)
+        finish(QStringLiteral("unclear"), QStringLiteral("Nicht gesendet: Das Rad hat nach dem Verbinden nicht nach deinem FTP gefragt."));
+    else if (!connected && m_now - m_tappedAt >= connectTime)
+        finish(QStringLiteral("unclear"), QStringLiteral("Nicht gesendet: Das Rad hat sich noch nicht wieder verbunden."));
 }
 
 void FtpTransfer::readValues() {
@@ -111,6 +128,8 @@ void FtpTransfer::readValues() {
         return;
     m_liveCount = m_bike->liveCount();
     const IcgBike::Live live = m_bike->live();
+    if (m_silent)
+        m_valuesAt = m_now;
     m_silent = false;
     if (live.power > 0 && live.ftpPercent == 0)
         m_withoutShare = true;
@@ -132,14 +151,12 @@ void FtpTransfer::judge() {
     const QVector<IcgBike::Live> last = m_telling.mid(qMax(0, m_telling.size() - needed));
     if (last.size() == needed &&
         std::all_of(last.begin(), last.end(), [this](const IcgBike::Live &live) { return fits(live, m_sentFtp); })) {
-        if (std::isnan(m_ftpBefore)) // it may have been this one all along
-            finish(QStringLiteral("unclear"), QStringLiteral("Nicht prüfbar: Das Rad rechnet mit etwa %1 W, aber vor dem "
-                                                             "Senden kamen keine Werte zum Vergleich.").arg(m_sentFtp));
-        else
-            finish(QStringLiteral("taken"), QStringLiteral("Übernommen: Das Rad rechnet jetzt mit etwa %1 W.").arg(m_sentFtp));
+        // Without values from before it may have been this one all along, which is just as good
+        finish(QStringLiteral("taken"), QStringLiteral("Übernommen: Das Rad rechnet jetzt mit etwa %1 W.").arg(m_sentFtp));
         return;
     }
-    if (m_now - m_sentAt < checkTime)
+    const bool late = m_now - m_sentAt >= longestCheck;
+    if (!late && (m_silent || m_now - m_valuesAt < checkTime))
         return;
     const double ftp = commonFtp(m_telling);
     if (!std::isnan(ftp)) {
@@ -148,15 +165,17 @@ void FtpTransfer::judge() {
     }
     QString reason;
     if (m_silent)
-        reason = QStringLiteral("Das Rad sendet keine Werte mehr.");
-    else if (m_telling.size() >= needed)
-        reason = QStringLiteral("Der FTP-Anteil des Rads passt zu keinem festen FTP.");
+        reason = QStringLiteral("Das Rad sendet seit dem Verbinden keinen FTP-Anteil.");
     else if (m_withoutShare && m_values.isEmpty())
         reason = QStringLiteral("Das Rad sendet keinen FTP-Anteil.");
     else if (std::abs(m_ftpBefore / m_sentFtp - 1) < 0.03) // false for NaN
         reason = QStringLiteral("Das Rad rechnete schon vorher mit etwa %1 W.").arg(qRound(m_ftpBefore));
+    else if (!late)
+        return; // warming up, or the watts change too fast
+    else if (m_telling.size() >= needed)
+        reason = QStringLiteral("Der FTP-Anteil des Rads passt zu keinem festen FTP.");
     else
-        reason = QStringLiteral("Dafür war zu wenig Leistung da. Tritt nach dem Senden eine halbe Minute kräftig weiter.");
+        reason = QStringLiteral("Dafür war zu wenig Leistung da.");
     finish(QStringLiteral("unclear"), QStringLiteral("Nicht prüfbar: ") + reason);
 }
 

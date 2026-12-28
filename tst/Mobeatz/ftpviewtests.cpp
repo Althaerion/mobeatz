@@ -9,6 +9,7 @@
 #include "trainingfiles.h"
 #include "viewchecks.h"
 
+#include <QDir>
 #include <QQmlPropertyMap>
 #include <memory>
 
@@ -100,35 +101,53 @@ TEST_F(MobeatzFtpViewTest, OnlyABikeHasTheEntry) {
     app->stopSimulation();
 }
 
-TEST_F(MobeatzFtpViewTest, ATapSendsTheNewFtpToTheSimulatedBike) {
+TEST_F(MobeatzFtpViewTest, TheSimulatedBikeGetsTheFtpWhenItConnectsAndTheNewOneAfterATap) {
     app->functions()->switchOn(QStringLiteral("ftpTransfer"));
     for (const QSize &size : {landscape, portrait}) {
         const int ftp = size == landscape ? 240 : 170;
-        app->body()->saveFtp("200");
+        app->body()->saveFtp("300");
         Shell shell(*app, size);
         openCard(shell);
         ASSERT_TRUE(shows(shell, "ftpTransferButton"));
-        EXPECT_EQ("Gesendet wird: FTP 200 W, Alter 38, Gewicht 82 kg, Maximalpuls 185.", shell.text("ftpTransferContents"));
+        EXPECT_TRUE(shell.text("ftpTransferResult").startsWith("Dein FTP ist unterwegs zum Rad."))
+            << qPrintable(shell.text("ftpTransferResult"));
+        EXPECT_FALSE(shell["ftpTransferButton"]->isEnabled());
+        auto *bike = static_cast<SimulatedBike *>(manager->device());
+        bike->pressResistance(45);
+        ASSERT_TRUE(QTest::qWaitFor([&] { return app->ftpTransfer()->state() == QStringLiteral("taken"); }, 25000))
+            << qPrintable(app->ftpTransfer()->result());
+        EXPECT_EQ("Übernommen: Das Rad rechnet jetzt mit etwa 300 W.", shell.text("ftpTransferResult"));
+        EXPECT_EQ("Gesendet wird: FTP 300 W, Alter 38, Gewicht 82 kg, Maximalpuls 185.", shell.text("ftpTransferContents"));
+
         shell.type("ftpCardField", QString::number(ftp));
         scrollTo(shell, "ftpCardAccept");
         shell.click("ftpCardAccept");
         QTest::qWait(300);
         EXPECT_TRUE(shows(shell, "ftpCard")) << "the way to the bike is still here";
         EXPECT_TRUE(shell.text("ftpTransferContents").contains(QStringLiteral("FTP %1 W").arg(ftp)));
-        EXPECT_EQ(QString(), app->ftpTransfer()->state()) << "not sent by entering it";
-        auto *bike = static_cast<SimulatedBike *>(manager->device());
-        bike->pressResistance(45);
-        // Some values with the FTP the bike has now, to compare with
-        ASSERT_TRUE(QTest::qWaitFor([&] { return bike->live().power >= 100; }, 10000));
-        const int before = bike->liveCount();
-        ASSERT_TRUE(QTest::qWaitFor([&] { return bike->liveCount() >= before + 4; }, 10000));
+        EXPECT_EQ(1, bike->answers()) << "not sent by entering it";
         scrollTo(shell, "ftpTransferButton");
         shell.click("ftpTransferButton");
-        EXPECT_EQ("checking", app->ftpTransfer()->state());
+        ASSERT_TRUE(shows(shell, "ftpTransferGap")) << "the training is running";
+        scrollTo(shell, "ftpTransferCancel");
+        if (qEnvironmentVariableIsSet("MOBEATZ_SHOTS"))
+            shell.window.grabWindow().save(QDir(qEnvironmentVariable("MOBEATZ_SHOTS"))
+                .filePath(size == landscape ? QStringLiteral("ftp-luecke-quer.png") : QStringLiteral("ftp-luecke-hochkant.png")));
+        shell.click("ftpTransferCancel");
+        EXPECT_TRUE(hidden(shell, "ftpTransferGap"));
+        EXPECT_EQ("taken", app->ftpTransfer()->state());
+        scrollTo(shell, "ftpTransferButton");
+        shell.click("ftpTransferButton");
+        ASSERT_TRUE(shows(shell, "ftpTransferGap"));
+        scrollTo(shell, "ftpTransferButton");
+        shell.click("ftpTransferButton");
+        EXPECT_NE("taken", app->ftpTransfer()->state());
         EXPECT_FALSE(shell["ftpTransferButton"]->isEnabled());
+        EXPECT_TRUE(hidden(shell, "ftpTransferGap"));
         ASSERT_TRUE(QTest::qWaitFor([&] { return app->ftpTransfer()->state() == QStringLiteral("taken"); }, 25000))
             << qPrintable(app->ftpTransfer()->result());
         EXPECT_EQ(QStringLiteral("Übernommen: Das Rad rechnet jetzt mit etwa %1 W.").arg(ftp), shell.text("ftpTransferResult"));
+        EXPECT_EQ(2, bike->answers());
         app->stopSimulation();
         QTest::qWait(300);
     }
@@ -172,10 +191,15 @@ TEST_F(MobeatzFtpViewTest, IsPictured) {
     Shown bike{{"offered", true}, {"possible", true}, {"obstacle", ""}, {"state", "taken"},
                {"contents", QStringLiteral("FTP 240 W, Alter 38, Gewicht 82 kg, Maximalpuls 185")},
                {"result", QStringLiteral("Übernommen: Das Rad rechnet jetzt mit etwa 240 W.")}};
+    bike.insert(QStringLiteral("interrupts"), true);
+    Shown underWay{{"offered", true}, {"possible", true}, {"obstacle", ""}, {"state", "checking"},
+                   {"contents", QStringLiteral("FTP 240 W, Alter 38, Gewicht 82 kg, Maximalpuls 185")},
+                   {"result", QStringLiteral("Dein FTP ist unterwegs zum Rad. Tritt kräftig, dann prüft die App, ob das Rad ihn übernimmt.")}};
     Shown other{{"offered", true}, {"possible", false}, {"obstacle", ""}, {"state", ""}, {"contents", ""}, {"result", ""}};
     Shown suggestion{{"watts", 247}, {"current", 200}, {"best", 260}, {"date", QDateTime(QDate(2026, 12, 20), QTime(18, 0))}};
     const auto of = [](QObject &object) { return QVariant::fromValue<QObject *>(&object); };
     EXPECT_TRUE(Screenshot().save(card, "ftp-ans-rad", {{"body", body}, {"transfer", of(bike)}}));
+    EXPECT_TRUE(Screenshot().save(card, "ftp-unterwegs", {{"body", body}, {"transfer", of(underWay)}}));
     EXPECT_TRUE(Screenshot().save(card, "ftp-ohne-icg-dienst", {{"body", body}, {"transfer", of(other)}}));
     EXPECT_TRUE(Screenshot().save(card, "ftp-vorschlag", {{"body", body}, {"suggestion", of(suggestion)}}));
 }

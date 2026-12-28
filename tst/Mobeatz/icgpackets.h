@@ -63,6 +63,10 @@ inline QByteArray liveMessage(const Second &second) {
     return message(12, data);
 }
 
+/** What the bike asks half a second after its first value: type 1, "give me the user data". From a real IC5, there is nothing
+ * personal in it. */
+inline QByteArray userDataQuestion() { return QByteArray::fromHex("ff02010355"); }
+
 /** The user data that QZ sends to an IC5: 42 years, 91 kg, FTP 226 W and maximum pulse 184, as far as one can guess. */
 inline QByteArray knownUserData() { return QByteArray::fromHex("ff0c02002a5b0200e2b8014a4a2655"); }
 
