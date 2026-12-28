@@ -42,6 +42,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     QQmlEngine::setObjectOwnership(&m_recovery, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_resume, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&m_resistanceBar, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&m_pulseForecast, QQmlEngine::CppOwnership);
 
     m_live.plan()->connectTo(resistance(), [](const QList<trainrow> &rows, const QString &name) {
         homeform *home = homeform::singleton();
@@ -76,7 +77,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
     // More than once a second: no second is lost by jitter, and a pause or a break shows at once
     connect(&m_timer, &QTimer::timeout, this, [this] {
         bluetoothdevice *device = m_manager->device();
-        const qint64 now = m_clock.elapsed();
+        const qint64 now = skip(0);
         resistance()->update(device, now);
         followProgram();
         m_resume.update(device);
@@ -85,6 +86,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_live.powerControl()->update(m_live, device, now);
         m_live.pulseControl()->update(m_live, device, now);
         m_resistanceBar.update(device);
+        m_pulseForecast.update(m_live, *m_live.pulseControl(), *m_live.powerControl(), *resistance(), now);
         m_levelGuide.update(*resistance(), now, m_live.pulseControl()->urgent());
         m_ftpTransfer.update(device, now);
         const Qt::ApplicationState state = qGuiApp->applicationState(); // inactive is still visible

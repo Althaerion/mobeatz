@@ -17,6 +17,7 @@
 #include "levelguide.h"
 #include "livestate.h"
 #include "planstore.h"
+#include "pulseforecast.h"
 #include "pulselearner.h"
 #include "pulserecovery.h"
 #include "replay.h"
@@ -56,6 +57,8 @@ class MobeatzApp : public QObject {
     Q_PROPERTY(ResistanceControl *resistance READ resistance CONSTANT)
     /** The Widerstandsleiste beside the views. */
     Q_PROPERTY(ResistanceBar *resistanceBar READ resistanceBar CONSTANT)
+    /** Where the pulse goes, while it is held. */
+    Q_PROPERTY(PulseForecast *pulseForecast READ pulseForecast CONSTANT)
     Q_PROPERTY(StandardTests *standardTests READ standardTests CONSTANT)
     /** A program runs or waits for the start: a plan of Mobeatz or a program opened in QZ. */
     Q_PROPERTY(bool programLoaded READ programLoaded NOTIFY programLoadedChanged)
@@ -95,6 +98,7 @@ class MobeatzApp : public QObject {
     Replay *replay() { return &m_replay; }
     ResistanceControl *resistance() { return ResistanceControl::instance(); }
     ResistanceBar *resistanceBar() { return &m_resistanceBar; }
+    PulseForecast *pulseForecast() { return &m_pulseForecast; }
     StandardTests *standardTests() { return &m_standardTests; }
     PulseRecovery *recovery() { return &m_recovery; }
     bool programLoaded() const { return m_programLoaded; }
@@ -110,6 +114,8 @@ class MobeatzApp : public QObject {
     void setHealth(HealthConnect *health);
     bool reducedMotion() const { return m_reducedMotion; }
     bool storageFull() const { return m_storageFull; }
+    /** For the tests: so many ms pass without waiting. The clock of all controls after that. */
+    qint64 skip(qint64 time) { return m_clock.elapsed() + (m_skipped += time); }
 
     /** Replaces the trainer by the simulated one, an elliptical or a spinning bike. Lasts until stopSimulation() or the
         end of the app. */
@@ -148,6 +154,7 @@ class MobeatzApp : public QObject {
     bluetooth *m_manager;
     LiveState m_live;
     ResistanceBar m_resistanceBar{ResistanceControl::instance(), {m_live.powerControl(), m_live.pulseControl()}};
+    PulseForecast m_pulseForecast;
     ConnectionGap m_gap{this};
     DeviceSelection m_devices;
     EvaluationState m_evaluation;
@@ -175,6 +182,7 @@ class MobeatzApp : public QObject {
     QTimer m_timer;
     QTimer m_devicesTimer;
     QElapsedTimer m_clock;
+    qint64 m_skipped = 0; // ms
     bool m_reducedMotion = false;
     bool m_away = false;
     bool m_storageFull = false;

@@ -630,3 +630,21 @@ void PowerControl::remember(int level, int next, const Values &values) {
         m_tooMuchCadence = values.cadence;
     }
 }
+
+PowerModel::Prediction PowerControl::powerOf(int level) const {
+    constexpr int enough = 4;           // samples
+    constexpr double largestError = 0.2;
+    if (m_samples.isEmpty())
+        return {};
+    const int here = m_samples.constLast().level;
+    const Values values = mean(m_now, meanTime, 0, here);
+    PowerModel::Prediction there = m_model.at(level, cadence());
+    if (level == here && values.count >= enough)
+        return {values.power, 0};
+    if (!(there.error <= largestError))
+        return {};
+    const PowerModel::Prediction model = m_model.at(here, values.cadence);
+    if (values.count >= enough && model.sure()) // what the trainer gives now counts more
+        there.power *= values.power / model.power;
+    return there;
+}

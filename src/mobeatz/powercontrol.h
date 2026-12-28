@@ -110,6 +110,8 @@ class PowerControl : public ResistanceMode {
     bool measures() const;
     /** W this level gives, NaN right after a change. */
     double powerOn(int level) const { return mean(m_now, meanTime, 0, level).power; }
+    /** W this level gives at the cadence of now, for a forecast. NaN when the trainer is not known well enough. */
+    PowerModel::Prediction powerOf(int level) const;
     /** Mean W and rpm of the samples that are at least to and less than from ms old, NaN without. */
     double powerBetween(qint64 from, qint64 to) const { return mean(m_now, from, to).power; }
     /** The same on this level for the last seconds, while the cadence is steady. */

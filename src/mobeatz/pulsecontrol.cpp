@@ -525,3 +525,11 @@ QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) c
         order.mayRaise = false; // the power it held may be too much now
     return status;
 }
+
+bool PulseControl::notable() const {
+    static const QStringList ordinary{QStringLiteral("Beobachtet den Puls"), QStringLiteral("Puls im Ziel"),
+                                      QStringLiteral("Puls noch zu niedrig"), QStringLiteral("Puls noch zu niedrig, lernt noch"),
+                                      QStringLiteral("Puls steigt über das Ziel"), QStringLiteral("Puls zu hoch"),
+                                      QStringLiteral("Wartet, bis die Stufe steht"), QStringLiteral("Wartet auf den Trainer")};
+    return m_state == Active && !ordinary.contains(m_status);
+}
