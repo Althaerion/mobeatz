@@ -166,7 +166,7 @@ MobeatzPage {
                           : page.action === "delete"
                             ? page.dateText(page.selected.start) + "\nDas Training selbst bleibt erhalten. Die Rohdaten lassen sich nicht wiederherstellen."
                             : "Testdaten enthalten kein Datum, keine Geräteadresse und kein Gewicht. Trainername, Puls und Trainingswerte bleiben "
-                              + "drin.\nVollständig heißt: auch mit Datum und Gewicht."
+                              + "drin.\nVollständig heißt: auch mit Datum, Gewicht und Gerätebericht. Darin kann die Seriennummer des Trainers stehen."
                     wrapMode: Text.WordWrap
                     color: Style.dimText
                     font { family: Style.textFont; pixelSize: 16 }

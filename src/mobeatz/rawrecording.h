@@ -20,6 +20,7 @@ struct RawEvent {
         Settings = 8,        // the settings used for decoding changed, JSON in data
         PulseControl = 9,    // what the control by the pulse did, PulseEvent::toString() in data
         Earlier = 10,        // a packet or command of this connection from before the file, at its beginning: ms is negative
+        Services = 11,       // the Bluetooth services of the trainer, DeviceReport::json() in data. The last one counts
     };
 
     Type type = Packet;
@@ -45,9 +46,9 @@ class RawRecording {
     bool isValid() const { return !header.isEmpty(); }
 
     static RawRecording read(const QString &path);
-    /** A copy to give away as test data: without date, weight and the address of the trainer in its name, and only with
-        the packets of the standard characteristics of fitness machines and the live values of ICG bikes. Others can hold
-        serial numbers or names. */
+    /** A copy to give away as test data: without date, weight, the report of the services and the address of the trainer in
+        its name, and only with the packets of the standard characteristics of fitness machines and the live values of ICG
+        bikes. Others can hold serial numbers or names. */
     RawRecording testData() const;
     bool write(const QString &path) const;
     /** Only the header, for lists. */

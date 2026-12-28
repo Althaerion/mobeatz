@@ -22,6 +22,12 @@ class HorizonTreadmillHeartRateTestAccess {
         device.initRequest = false;
         device.initDone = true;
     }
+    /** The search for services is over. The driver has already asked for these, there is no trainer to ask. */
+    static void servicesFound(horizontreadmill &device, const QList<QLowEnergyService *> &services) {
+        device.m_control = QLowEnergyController::createCentral(device.bluetoothDevice, &device);
+        device.gattCommunicationChannelService = services;
+        device.serviceScanDone();
+    }
     static void setControlPoint(horizontreadmill &device, QLowEnergyService *service) {
         device.gattFTMSService = service;
         device.gattWriteCharControlPointId = service->characteristics().constFirst();

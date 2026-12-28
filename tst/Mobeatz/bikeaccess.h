@@ -27,6 +27,12 @@ class MobeatzBikeAccess {
         if (service)
             bike.gattCommunicationChannelService.append(service);
     }
+    /** The search for services is over. The driver has already asked for these, there is no trainer to ask. */
+    template <class Bike> static void servicesFound(Bike &bike, const QList<QLowEnergyService *> &services) {
+        breakConnection(bike);
+        bike.gattCommunicationChannelService = services;
+        bike.serviceScanDone();
+    }
     /** As by the name, before the driver connects. */
     static void setBike(npecablebike &bike) { bike.BIKE_DEVICE = true; }
     /** Takes a bike that the app connects off Bluetooth: it counts as connected, the test sends the packets and ticks. */
@@ -36,7 +42,7 @@ class MobeatzBikeAccess {
         bike.refresh->stop();
     }
     /** A controller that is not connected, as after a lost connection. */
-    static void breakConnection(npecablebike &bike) {
+    template <class Bike> static void breakConnection(Bike &bike) {
         bike.m_control = QLowEnergyController::createCentral(bike.bluetoothDevice, &bike);
     }
     static void restoreConnection(npecablebike &bike) {

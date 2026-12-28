@@ -1,4 +1,5 @@
 #include "rawrecorder.h"
+#include "devicereport.h"
 #include "devices/bluetoothdevice.h"
 #include "driverdatetime.h"
 #include "rawrecording.h"
@@ -115,10 +116,13 @@ struct RawRecorder::Private {
     bool pausedBeforeRecent = false;
     QString modeBeforeRecent; // the mode at the start of the file or of recent
     bool replaying = false;
+    DeviceReport report;
+    bool reportWritten = false; // the latest one, to this file
 
     void add(RawEvent::Type type, const QBluetoothUuid &characteristic = QBluetoothUuid(),
              const QByteArray &data = QByteArray());
     QJsonObject createHeader();
+    void begin();
     void beginNewFile();
     void noteChangedSettings(qint64 now);
     void flush();
@@ -127,9 +131,16 @@ struct RawRecorder::Private {
 RawRecorder::RawRecorder(bluetoothdevice *device) : d(new Private) {
     d->device = device;
     d->start = d->lastFlush = DriverDateTime::currentMSecsSinceEpoch();
+    QObject::connect(&d->report, &DeviceReport::made, [this] {
+        d->reportWritten = false;
+        d->begin();
+        d->flush();
+    });
 }
 
 RawRecorder::~RawRecorder() {
+    d->device = nullptr; // half gone, it cannot begin a recording any more
+    d->report.finish();
     d->flush();
     filesInUse.removeOne(d->file);
 }
@@ -150,11 +161,17 @@ void RawRecorder::setReplaying() { d->replaying = true; }
 
 bool RawRecorder::replaying() const { return d->replaying; }
 
+void RawRecorder::services(const QList<QBluetoothUuid> &found, const QList<QLowEnergyService *> &read) {
+    d->begin(); // also a trainer that sends nothing leaves its report
+    d->report.watch(found, read);
+}
+
+const DeviceReport &RawRecorder::deviceReport() const { return d->report; }
+
+bool RawRecorder::deviceReportWritten() const { return d->reportWritten; }
+
 void RawRecorder::packet(const QBluetoothUuid &characteristic, const QByteArray &data) {
-    if (d->header.isEmpty() && !recordingFolder.isEmpty()) {
-        d->modeBeforeRecent = d->mode;
-        d->header = d->createHeader();
-    }
+    d->begin();
     d->add(RawEvent::Packet, characteristic, data);
 }
 
@@ -211,6 +228,13 @@ QJsonObject RawRecorder::Private::createHeader() {
     };
 }
 
+void RawRecorder::Private::begin() {
+    if (!device || !header.isEmpty() || recordingFolder.isEmpty() || replaying)
+        return;
+    modeBeforeRecent = mode;
+    header = createHeader();
+}
+
 void RawRecorder::Private::add(RawEvent::Type type, const QBluetoothUuid &characteristic, const QByteArray &data) {
     if (recordingFolder.isEmpty() || replaying)
         return;
@@ -228,6 +252,7 @@ void RawRecorder::Private::beginNewFile() {
         return;
     filesInUse.removeOne(file);
     file.clear();
+    reportWritten = false;
     const qint64 newStart = recent.isEmpty() ? DriverDateTime::currentMSecsSinceEpoch() : start + recent.constFirst().ms;
     for (RawEvent &event : kept) {
         event.ms -= newStart - start;
@@ -260,8 +285,17 @@ void RawRecorder::Private::noteChangedSettings(qint64 now) {
 }
 
 void RawRecorder::Private::flush() {
-    if (events.isEmpty() || header.isEmpty() || recordingFolder.isEmpty())
+    const bool withReport = !reportWritten && !report.json().isEmpty();
+    if ((events.isEmpty() && !withReport) || header.isEmpty() || recordingFolder.isEmpty())
         return;
+    if (withReport) {
+        // At the beginning of a file, then it does not matter how long the file gets
+        const qint64 ms = events.isEmpty()  ? DriverDateTime::currentMSecsSinceEpoch() - start
+                          : file.isEmpty() ? events.constFirst().ms
+                                           : events.constLast().ms;
+        events.insert(file.isEmpty() ? 0 : events.size(), {RawEvent::Services, ms, QBluetoothUuid(), report.json()});
+        reportWritten = true;
+    }
     lastFlush = start + events.constLast().ms;
     QByteArray fileStart;
     if (file.isEmpty()) {
@@ -277,11 +311,11 @@ void RawRecorder::Private::flush() {
         write(path, *rest);
     }));
     for (const RawEvent &event : qAsConst(events))
-        if (event.type != RawEvent::Earlier)
+        if (event.type != RawEvent::Earlier && event.type != RawEvent::Services)
             recent.append(event);
     events.clear();
     int old = 0;
-    while (recent.at(old).ms < lastWritten - leadInMs) {
+    while (old < recent.size() && recent.at(old).ms < lastWritten - leadInMs) {
         if (recent.at(old).type == RawEvent::Paused || recent.at(old).type == RawEvent::Resumed)
             pausedBeforeRecent = recent.at(old).type == RawEvent::Paused;
         if (recent.at(old).type == RawEvent::Mode)
