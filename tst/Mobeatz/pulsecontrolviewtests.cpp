@@ -1,4 +1,5 @@
 #include "Tools/testsettings.h"
+#include "body.h"
 #include "devices/bluetooth.h"
 #include "devices/fakeelliptical/fakeelliptical.h"
 #include "mobeatzapp.h"
@@ -46,6 +47,17 @@ class MobeatzPulseControlViewTest : public testing::Test {
     static QRectF box(const Shell &shell, const char *name) {
         QQuickItem *item = shell[name];
         return item ? item->mapRectToScene(QRectF(0, 0, item->width(), item->height())) : QRectF();
+    }
+    /** Half an hour of a person with changing power and cadence. */
+    static PulseModel learned() {
+        PulseModel model;
+        Heart heart({"usual", 320, 20, 10, 25, 40, 0});
+        model.begin();
+        for (int second = 0; second < 1800; second++) {
+            const double power = 90 + 20 * (second / 240 % 4), cadence = second / 480 % 2 ? 120 : 90;
+            model.measured(power, cadence, std::round(heart.second(power, cadence)));
+        }
+        return model;
     }
     static bool shown(const Shell &shell, const char *name) { return shell[name] && shell[name]->isVisible(); }
 };
@@ -131,6 +143,18 @@ TEST_F(MobeatzPulseControlViewTest, ShowsAnInterventionAndPausesWithTheTraining)
     trainer->setPaused(true);
     ASSERT_TRUE(QTest::qWaitFor([&] { return control.state() == PulseControl::Paused; }, 2000));
     EXPECT_TRUE(control.lastText().contains("Training angehalten"));
+}
+
+TEST_F(MobeatzPulseControlViewTest, SaysHowWellItKnowsThePerson) {
+    train(true);
+    Shell shell(*app, portrait);
+    shell.item->setProperty("pulseControlOpen", true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return shown(shell, "pulseKnowledge"); }, 2000));
+    EXPECT_TRUE(shell.text("pulseKnowledge").startsWith("Lernt noch: ")) << qPrintable(shell.text("pulseKnowledge"));
+    app->live()->pulseControl()->setLearned(learned());
+    app->live()->pulseControl()->trainingStarted();
+    EXPECT_TRUE(shell.text("pulseKnowledge").startsWith("Kennt deinen Puls: 168 Werte aus Watt, Tritt und Puls, erwarteter Fehler ± "))
+        << qPrintable(shell.text("pulseKnowledge"));
 }
 
 TEST_F(MobeatzPulseControlViewTest, SaysWhyItCannotBeSwitchedOnAndLetsTheNumbersBeChanged) {
@@ -224,6 +248,9 @@ TEST_F(MobeatzPulseControlViewTest, IsPictured) {
     QVariantMap page = properties;
     page[QStringLiteral("pulseControlOpen")] = true;
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-seite"), page));
+    control.setLearned(learned());
+    app->live()->pulseControl()->trainingStarted();
+    EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-seite-gelernt"), page));
     EXPECT_TRUE(Screenshot().save(shell, QStringLiteral("pulsregelung-aus"), properties));
     ASSERT_TRUE(control.start());
     for (const char *view : {"landscape", "orbit", "ladder", "poster", "core", "mountains", "map", "cycling", "comic", "horizont"}) {
