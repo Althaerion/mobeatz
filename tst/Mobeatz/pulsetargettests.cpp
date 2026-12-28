@@ -116,7 +116,7 @@ class MobeatzPulseTargetTest : public PulseTraining {
             if (guided)
                 person.second();
             second(heart, person, cadence.songs ? person.cadence(at) : 100 + 3 * person.noise());
-            guide.update(resistance, now, control.urgent());
+            guide.update(resistance, now, control.urgent(), power.pace());
             if (control.state() != Control::Active) {
                 ADD_FAILURE() << at << " s: " << qPrintable(control.lastText());
                 break;
@@ -154,16 +154,16 @@ class MobeatzPulseTargetPersonTest : public MobeatzPulseTargetTest,
                                      public testing::WithParamInterface<std::tuple<Body, bool>> {};
 
 // The target is never to be more than 10 bpm away. That holds with an even cadence. When a song brings 40 rpm more at once
-// she has up to three times the power until the level is lower: 10 s with a trainer that takes levels, and with one that
-// she sets herself, who needs 5 to 15 s and often stops one level beside, up to 71 s (worst: 20 bpm, power with the
-// cadence to the 1.7 and a quick pulse)
+// she has up to three times the power until the level is lower: 10 s with a trainer that takes levels. With one that she
+// sets herself she is told after about 6 s, when her pace has settled, needs 5 to 15 s and often stops one level beside:
+// up to 96 s and 20 bpm in half an hour, 162 s and 28 bpm when the power goes with the cadence to the 1.7
 TEST_P(MobeatzPulseTargetPersonTest, ReachesTheTargetSoonAndStaysBelowTheLimit) {
     const auto &[body, guided] = GetParam();
-    const auto check = [guided = guided](const Cadence &cadence, const Result &result) {
+    const auto check = [this, guided = guided](const Cadence &cadence, const Result &result) {
         EXPECT_GE(result.reached, 0);
         EXPECT_LE(result.reached, 390);
-        EXPECT_LE(result.over10, cadence.songs == 0 ? 0 : guided ? 90 : 15);
-        EXPECT_LE(result.most, cadence.songs == 0 ? 7 : guided ? 21 : 13);
+        EXPECT_LE(result.over10, cadence.songs == 0 ? 0 : !guided ? 15 : exponent > 1 ? 170 : 100);
+        EXPECT_LE(result.most, cadence.songs == 0 ? 7 : !guided ? 13 : exponent > 1 ? 28 : 21);
         EXPECT_GE(result.inside, cadence.songs == 0 ? 80 : guided ? 35 : 60);
         EXPECT_LE(result.told, cadence.songs == 0 ? 10 : 45); // in half an hour
         if (cadence.songs == 0 || !guided)

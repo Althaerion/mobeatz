@@ -91,7 +91,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_live.powerControl()->update(m_live, device, now);
         m_live.pulseControl()->update(m_live, device, now);
         m_resistanceBar.update(device);
-        m_levelGuide.update(*resistance(), now, m_live.pulseControl()->urgent());
+        m_levelGuide.update(*resistance(), now, m_live.pulseControl()->urgent(), m_live.powerControl()->pace());
         m_ftpTransfer.update(device, now);
         const Qt::ApplicationState state = qGuiApp->applicationState(); // inactive is still visible
         m_live.musicBeat()->update(m_live, device, state == Qt::ApplicationActive || state == Qt::ApplicationInactive);

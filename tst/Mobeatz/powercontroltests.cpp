@@ -795,7 +795,7 @@ TEST_F(MobeatzPowerGuidanceTest, AnotherLevelIsNoReasonToPause) {
     EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
 }
 
-TEST_F(MobeatzPowerGuidanceTest, LoweringComesAtOnceAlsoWhileThePersonStillSetsMore) {
+TEST_F(MobeatzPowerGuidanceTest, LoweringComesWithTheNewPaceAlsoWhileThePersonStillSetsMore) {
     beginAt(8, 156);
     run(15);
     ASSERT_EQ(12, resistance.wanted());
@@ -803,6 +803,8 @@ TEST_F(MobeatzPowerGuidanceTest, LoweringComesAtOnceAlsoWhileThePersonStillSetsM
     run(2);
     trainer.press(11);
     trainer.cadence = 85; // 208 W, level 7 are 157 W
+    run(4);
+    EXPECT_EQ(12, resistance.wanted()) << "it may be only some fast strokes";
     run(3);
     EXPECT_EQ(7, resistance.wanted());
 }
