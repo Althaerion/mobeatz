@@ -37,7 +37,7 @@ Rectangle {
 
     Rectangle {
         anchors { right: parent.right; top: parent.top; rightMargin: Math.max(12, menu.insetRight + 4); topMargin: Math.max(8, menu.insetTop) }
-        width: Math.min(parent.width - menu.insetLeft - menu.insetRight - 24, menu.width > menu.height ? 520 : 340)
+        width: Math.min(parent.width - menu.insetLeft - menu.insetRight - 24, menu.width > menu.height ? 620 : 340)
         height: Math.min(list.height + 24, parent.height - anchors.topMargin - menu.insetBottom - 8)
         radius: 24
         color: Style.card
@@ -119,10 +119,10 @@ Rectangle {
                         }
                     }
                 }
-                Grid { // two beside each other in landscape, else the list does not fit
+                Grid { // two or three beside each other in landscape, else the list does not fit
                     id: entries
                     width: parent.width
-                    columns: menu.width > menu.height ? 2 : 1
+                    columns: list.width > 560 ? 3 : menu.width > menu.height ? 2 : 1
                     readonly property real cell: width / columns
                     FrameButton {
                         objectName: "musicBeatButton"
