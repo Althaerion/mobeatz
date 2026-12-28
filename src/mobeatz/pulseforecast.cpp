@@ -78,7 +78,8 @@ void PulseForecast::look(const LiveState &live, const PulseControl &control, con
     const int reported = resistance.reported(), wanted = resistance.guiding() ? resistance.wanted() : resistance.expected();
     const PowerModel::Prediction then = power.powerOf(wanted), here = power.powerOf(reported);
     const double cadence = power.cadence();
-    if (pulse && power.measures() && qIsFinite(then.power) && qIsFinite(model.ahead(then.power, cadence, on).off)) {
+    const bool even = power.pace() != PowerControl::Changing; // else nobody knows how she goes on
+    if (pulse && even && power.measures() && qIsFinite(then.power) && qIsFinite(model.ahead(then.power, cadence, on).off)) {
         for (int second = 0; second <= on; second += step) {
             const PulseModel::Ahead ahead = model.ahead(then.power, cadence, second, then.power * then.error);
             m_way.append(QPointF(second, ahead.pulse));

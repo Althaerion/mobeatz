@@ -69,10 +69,10 @@ class MobeatzPulseForecastTest : public PulseTraining {
         ASSERT_TRUE(control.model().sure());
         ASSERT_TRUE(control.start()) << qPrintable(control.refusal());
     }
-    void goOn(int seconds) {
+    void goOn(int seconds, double cadence = 100) {
         Person person(trainer, {"", 300, 3, true, 0});
         for (int i = 0; i < seconds; i++)
-            second(*steady, person, 100);
+            second(*steady, person, cadence);
     }
     QSharedPointer<Heart> steady;
     static double endOf(const QVariantList &way) { return way.isEmpty() ? qQNaN() : way.constLast().toPointF().y(); }
@@ -293,6 +293,31 @@ TEST_F(MobeatzPulseForecastTest, WithoutPulseOrWattsThereIsOnlyTheCourse) {
     goOn(20);
     EXPECT_FALSE(forecast.way().isEmpty());
     without(true, false);
+}
+
+TEST_F(MobeatzPulseForecastTest, WaitsUntilTheCadenceIsEvenAgain) {
+    const QString waits = QStringLiteral("Wartet, bis dein Tritt gleichmäßig ist");
+    knownAt120(true);
+    goOn(20);
+    ASSERT_FALSE(forecast.way().isEmpty());
+    for (int i = 0; i < 4; i++) { // a spurt
+        goOn(1, 118);
+        EXPECT_TRUE(forecast.way().isEmpty()) << i;
+        EXPECT_EQ(0, forecast.landing());
+        EXPECT_EQ("Vorhersage folgt", forecast.hint().toStdString());
+        EXPECT_EQ(waits.toStdString(), control.status().toStdString());
+        EXPECT_TRUE(forecast.notable());
+    }
+    goOn(10);
+    EXPECT_FALSE(forecast.way().isEmpty());
+    EXPECT_NE(waits.toStdString(), control.status().toStdString());
+
+    goOn(3, 80); // slower for good
+    EXPECT_TRUE(forecast.way().isEmpty());
+    goOn(8, 80);
+    ASSERT_FALSE(forecast.way().isEmpty());
+    EXPECT_NEAR(bodies[0].settled(powerOf(80, resistance.wanted()), 80), endOf(forecast.way()), 8) << "for the new cadence";
+    control.stop();
 }
 
 TEST_F(MobeatzPulseForecastTest, IsNewAtMostOnceASecond) {

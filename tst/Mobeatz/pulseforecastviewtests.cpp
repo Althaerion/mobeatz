@@ -225,9 +225,12 @@ TEST_F(MobeatzPulseForecastViewTest, WarningsAndPausesStayVisible) {
             expectTheChartWhole(shell, strip);
             shoot(shell, QStringLiteral("warnung-") + place);
 
-            shell["resistanceStatus"]->setProperty("text", "Puls zu hoch, niedrigste Stufe erreicht"); // the longest one
-            QTest::qWait(50);
-            expectTheChartWhole(shell, strip);
+            for (const char *longest : {"Puls zu hoch, niedrigste Stufe erreicht", "Wartet, bis dein Tritt gleichmäßig ist"}) {
+                SCOPED_TRACE(longest);
+                shell["resistanceStatus"]->setProperty("text", QString(longest));
+                QTest::qWait(50);
+                expectTheChartWhole(shell, strip);
+            }
 
             control->setMaximumLevel(25);
             app->resistanceBar()->step(1); // by hand
@@ -240,6 +243,33 @@ TEST_F(MobeatzPulseForecastViewTest, WarningsAndPausesStayVisible) {
             if (size == portrait)
                 shoot(shell, QStringLiteral("pause-") + place);
             control->stop();
+        }
+    }
+}
+
+// Another pace: the level waits, and the chart says nothing it does not know
+TEST_F(MobeatzPulseForecastViewTest, SaysThatItWaitsForAnEvenCadence) {
+    train(900);
+    hold(pulse());
+    for (const char *place : {"bar", "strip"}) {
+        forecast->setPlace(place);
+        for (const QSize &size : sizes) {
+            SCOPED_TRACE(where(place, size));
+            trainer->setPerson(80, 30);
+            ASSERT_TRUE(passUntil([&] { return !forecast->way().isEmpty(); }));
+            pass(20);
+            Shell shell(*app, size);
+            trainer->setPerson(100, 30);
+            ASSERT_TRUE(passUntil([&] { return app->live()->powerControl()->pace() == PowerControl::Changing; }));
+            pass(1);
+            QTest::qWait(100);
+            ASSERT_TRUE(shown(shell, "resistanceStatus"));
+            EXPECT_EQ("Wartet, bis dein Tritt gleichmäßig ist", shell.text("resistanceStatus").toStdString());
+            EXPECT_TRUE(shown(shell, strcmp(place, "strip") == 0 ? "forecastStrip" : "resistanceForecast"));
+            EXPECT_FALSE(shown(shell, "forecastLanding"));
+            EXPECT_EQ("Vorhersage folgt", shell.text("forecastHint").toStdString());
+            expectTheChartWhole(shell, strcmp(place, "strip") == 0);
+            shoot(shell, QStringLiteral("tritt-") + place);
         }
     }
 }

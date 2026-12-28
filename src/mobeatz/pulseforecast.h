@@ -26,7 +26,7 @@ class PulseForecast : public QObject {
     Q_PROPERTY(QVariantList course READ course NOTIFY changed)
     Q_PROPERTY(int target READ target NOTIFY changed)
     Q_PROPERTY(int window READ window NOTIFY changed)
-    /** The same for what comes, from 0 to on. Empty when nobody knows. */
+    /** The same for what comes, from 0 to on. Empty when nobody knows, also while the cadence is just changing. */
     Q_PROPERTY(QVariantList way READ way NOTIFY changed)
     /** bpm for each of these points: in 4 of 5 cases the pulse is at most so far from there. */
     Q_PROPERTY(QVariantList off READ off NOTIFY changed)

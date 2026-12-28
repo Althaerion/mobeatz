@@ -58,6 +58,7 @@ class PowerControl : public ResistanceMode {
     static constexpr int largestRelief = 6;
     /** As long as it does not know the trainer a relief is only guessed: too much is raised again within half a minute. */
     static constexpr int largestGuess = 3;
+    static constexpr qint64 spurtEffect = 20000; ///< See afterSpurt()
 
     explicit PowerControl(QObject *parent = nullptr);
     void connectTo(ResistanceControl *control);
@@ -93,6 +94,7 @@ class PowerControl : public ResistanceMode {
         int step = 0;             ///< The pulse wants more (1) or less (-1), at least one level, whatever the power is
         double stepPower = qQNaN(); ///< W it needs then, NaN while unknown: one level
         int still = 0;            ///< While guiding: a step this way that the person was told is still right
+        bool urgent = false;      ///< While guiding: the pulse is much too high, that waits for no even pace
     };
     struct Answer {
         int before = 0, after = 0; ///< Levels, the same when it changed nothing
@@ -119,6 +121,15 @@ class PowerControl : public ResistanceMode {
     double cadence() const { return mean(m_now, meanTime, 0).cadence; }
     double cadenceBetween(qint64 from, qint64 to) const { return mean(m_now, from, to).cadence; }
     double steadyCadence() const { return steady(m_now) ? cadence() : qQNaN(); }
+
+    /** While guiding: how the person pedals. Every change of the wanted level waits while the pace is Changing: a few fast
+        or slow strokes mean nothing. New: the wanted level is the one for a pace she has just settled into. */
+    enum Pace { Even, Changing, New };
+    Pace pace() const;
+    /** She has settled into another pace and nobody has looked yet whether the level fits it: no other wait counts. */
+    bool paceIsNew() const { return m_newPace != 0; }
+    /** She has just been faster or slower for some seconds: the pulse still shows it. */
+    bool afterSpurt() const { return m_control && m_control->guiding() && m_spurtAt >= 0 && m_now - m_spurtAt < spurtEffect; }
 
     /** Takes the resistance from the one before. */
     bool start() override;
@@ -191,6 +202,11 @@ class PowerControl : public ResistanceMode {
     Values mean(qint64 now, qint64 from, qint64 to, int level = 0) const;
     /** The cadence is the same for some seconds. */
     bool steady(qint64 now) const;
+    bool settled(qint64 now) const { return m_newPace != 0 || steady(now); }
+    /** While guiding: notices when the person settles into another pace. */
+    void watchPace(qint64 now);
+    /** Until the pace has settled, except when the pulse is much too high. */
+    bool waitsForPace() const { return m_changing && !m_urgent; }
     void setStatus(const QString &status);
 
     ResistanceControl *m_control = nullptr;
@@ -218,7 +234,18 @@ class PowerControl : public ResistanceMode {
     int m_stood = 0;      // the last level the person set
     int m_wanted = 0;     // the level she was told since then, 0 without one,
     int m_wantedStep = 0; // and its step
+    bool m_stopped = false; // she has gone that way, and stands before it
     double m_wantedCadence = 0; // it was meant for these rpm
+    bool m_wantedForPace = false; // and told because of a new pace
+    double m_pace = qQNaN(); // rpm, the last one she had settled into
+    bool m_changing = false; // she has left it, for less than longestChange
+    qint64 m_leftAt = 0;     // or was last in it
+    qint64 m_evenSince = 0;  // the first sample after a change
+    qint64 m_spurtAt = -1;   // she came back to it, -1 not since start()
+    int m_newPace = 0;       // see paceIsNew(): 1 faster, -1 slower
+    qint64 m_newPaceAt = 0;
+    bool m_relieves = false; // faster, and since then it has been too much
+    bool m_urgent = false;   // Order::urgent
     qint64 m_storedAt = 0; // the model
 
     qint64 m_changedAt = 0; // the last change, or start()

@@ -13,6 +13,7 @@ class MobeatzLevelGuideTest : public testing::Test {
     QStringList heard; // "4 6-9": in this second, from level 6 to 9
     qint64 now = 0;
     bool urgent = false; // the pulse is too high
+    PowerControl::Pace pace = PowerControl::Even;
 
     MobeatzLevelGuideTest() {
         settings.qsettings.clear();
@@ -27,7 +28,7 @@ class MobeatzLevelGuideTest : public testing::Test {
     }
     void tick() {
         resistance.update(&trainer, now);
-        guide.update(resistance, now, urgent);
+        guide.update(resistance, now, urgent, pace);
     }
     void run(int seconds) {
         for (int i = 0; i < seconds * 5; i++) {
@@ -168,6 +169,30 @@ TEST_F(MobeatzLevelGuideTest, ARaiseWaitsUntilAnotherSentenceIsOver) {
     guide.otherSpeaks();
     run(5);
     EXPECT_EQ("9 6-3", take()) << "lowering does not wait";
+}
+
+TEST_F(MobeatzLevelGuideTest, NothingIsSaidUntilThePaceIsEvenAndThenAtOnce) {
+    want(9);
+    pace = PowerControl::Changing;
+    run(30);
+    EXPECT_EQ("", take());
+    want(10);
+    pace = PowerControl::New;
+    run(15);
+    EXPECT_EQ("30 6-10", take()) << "also up, and only once";
+}
+
+TEST_F(MobeatzLevelGuideTest, TheLevelForANewPaceIsSaidAlsoWhenItIsTheSameAsSomeTimeAgo) {
+    run(1);
+    want(9);
+    run(6);
+    EXPECT_EQ("5 6-9", take());
+    want(6);
+    run(30);
+    want(9);
+    pace = PowerControl::New;
+    run(5);
+    EXPECT_EQ("37 6-9", take());
 }
 
 TEST_F(MobeatzLevelGuideTest, SaysNothingWhenTheAppSetsTheLevelOrTheRegulationHasEnded) {

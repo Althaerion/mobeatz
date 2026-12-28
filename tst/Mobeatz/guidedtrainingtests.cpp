@@ -43,7 +43,7 @@ TEST_P(MobeatzGuidedPowerTest, HoldsThePowerWithoutAPauseAndWithoutTalkingTooMuc
             person.second();
             trainer.cadence = person.cadence(second);
             run(1);
-            guide.update(resistance, now);
+            guide.update(resistance, now, false, control.pace());
             ASSERT_EQ(Control::Active, control.state()) << second << " s: " << qPrintable(control.lastText());
             ASSERT_LE(resistance.wanted(), 25);
             inside += qAbs(trainer.power(trainer.currentResistance().value()) - 160) <= 16;
@@ -88,7 +88,7 @@ TEST_P(MobeatzGuidedPulseTest, HoldsThePulseWithoutAPauseAndWithoutTalkingTooMuc
         trainer.setHeart(qRound(pulse + 0.8 * std::sin(clock / 7.0) + person.noise()));
         now += 1000;
         tick();
-        guide.update(resistance, now, control.urgent());
+        guide.update(resistance, now, control.urgent(), this->power.pace());
     };
     for (int i = 0; i < 60; i++)
         train(0);
