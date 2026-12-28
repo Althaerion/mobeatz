@@ -210,6 +210,15 @@ Rectangle {
                         color: Style.dimText
                         font { family: Style.textFont; pixelSize: 15 }
                     }
+                    Text { // for finding out what the trainer can do
+                        objectName: "deviceReport"
+                        width: parent.width
+                        visible: !page.belts && text !== ""
+                        text: page.devices ? page.devices.deviceReport : ""
+                        wrapMode: Text.WordWrap
+                        color: Style.dimText
+                        font { family: Style.textFont; pixelSize: 15 }
+                    }
                 }
                 FrameButton {
                     id: dropButton

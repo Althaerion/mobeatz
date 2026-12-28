@@ -3171,6 +3171,7 @@ void ftmsbike::serviceScanDone(void) {
             }
         }
     }
+    rawRecorder.services(services_list, gattCommunicationChannelService); // Mobeatz
 }
 
 void ftmsbike::errorService(QLowEnergyService::ServiceError err) {

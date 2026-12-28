@@ -177,6 +177,8 @@ RawRecording RawRecording::testData() const {
     result.header[QStringLiteral("settings")] = withoutWeight(header[QStringLiteral("settings")].toObject());
     IcgLiveValues icg;
     for (RawEvent event : events) {
+        if (event.type == RawEvent::Services)
+            continue;
         if (event.type == RawEvent::Settings) {
             const QJsonObject settings = withoutWeight(QJsonDocument::fromJson(event.data).object());
             event.data = QJsonDocument(settings).toJson(QJsonDocument::Compact);

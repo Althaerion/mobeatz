@@ -4,14 +4,17 @@
 #include "founddevices.h"
 #include "knowntrainers.h"
 #include "mobeatzapp.h"
+#include "rawrecorder.h"
 #include "screenshot.h"
 #include "statictrainer.h"
 #include "trainerdriver.h"
+#include "trainerservices.h"
 #include "treadmillaccess.h"
 
 #include <QQmlComponent>
 #include <QQuickWindow>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 #include <gtest/gtest.h>
 
@@ -315,6 +318,41 @@ TEST_F(MobeatzDevicesPageTest, TheChoiceOfTheDriverIsPictured) {
     devices.setTraining(true);
     devices.chooseDriver(TrainerDriver::crossTrainer);
     EXPECT_TRUE(Screenshot().save(url, "geraeteart-im-training", properties));
+}
+
+TEST_F(MobeatzDevicesPageTest, TellsThatTheServicesOfTheTrainerAreStored) {
+    QTemporaryDir recordings;
+    TrainerServices services;
+    StaticTrainer trainer(100, 120, 60, 8);
+    trainer.bluetoothDevice = mine;
+    // Not the one of the app: its timer knows only the devices of bluetooth
+    DeviceSelection devices(&manager);
+    manager.deviceDiscovered(mine);
+    devices.chooseTrainer(mineAddress);
+    const auto line = [&](const char *picture) {
+        RawRecorder::waitForWrites();
+        devices.update(&trainer, QDateTime::currentMSecsSinceEpoch());
+        QVariantMap properties{{QStringLiteral("devices"), QVariant::fromValue(&devices)}, {QStringLiteral("connected"), true}, {QStringLiteral("canClose"), true}};
+        EXPECT_TRUE(Screenshot().save(QUrl(QStringLiteral("qrc:/mobeatz/qml/DevicesPage.qml")), picture, properties));
+        QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/mobeatz/qml/DevicesPage.qml")));
+        page.reset(qobject_cast<QQuickItem *>(component.createWithInitialProperties(properties)));
+        page->setParentItem(window.contentItem());
+        page->setSize(QSize(427, 952));
+        window.resize(427, 952);
+        window.show();
+        EXPECT_TRUE(QTest::qWaitForWindowExposed(&window));
+        return text("deviceReport");
+    };
+    EXPECT_EQ(QStringLiteral("not visible"), line("geraetebericht-keiner"));
+    trainer.rawRecorder.services({}, services.all());
+    services.readAll();
+    EXPECT_EQ(QStringLiteral("Kein Gerätebericht. Dafür muss die Rohaufzeichnung eingeschaltet sein."), line("geraetebericht-aus"));
+    RawRecorder::setFolder(recordings.path());
+    trainer.rawRecorder.packet(QBluetoothUuid(quint16(0x2ACE)), QByteArray(1, 0));
+    trainer.rawRecorder.paused(true); // written at once
+    EXPECT_EQ(QStringLiteral("Gerätebericht gespeichert: 3 Dienste"), line("geraetebericht"));
+    RawRecorder::setFolder(QString());
+    page.reset();
 }
 
 TEST_F(MobeatzDevicesPageTest, IsPictured) {

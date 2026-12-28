@@ -26,7 +26,8 @@ Zuerst QZ in den Android-Einstellungen beenden („Beenden erzwingen“), sonst 
 | Punkt | Das tust du | Das sollte passieren |
 |---|---|---|
 | **C1. Verbinden** | Kurz treten, Mobeatz öffnen, Trainer und Pulsgurt wählen, „Training starten“. | „Bereit“, darunter Trainer und Gurt. Werte kommen, die Stufe stimmt mit der am Trainer überein. |
-| **C2. Gibt es einen Steuerkanal?** | Mobeatz schließen (aus der Liste der letzten Apps wischen). In nRF Connect „Scan“, beim Namen des Trainers „Connect“, den Dienst „Fitness Machine“ antippen. Bildschirmfoto, bis zum Ende rollen, noch eins. Nichts senden. „Disconnect“. | Entscheidend: Steht dort „Fitness Machine Control Point“ (0x2AD9)? Wenn ja, müsste die App den Trainer stellen können. Wenn nein, kann es keine App über diesen Weg. |
+| **C1a. Gerätebericht** | Auf der Karte „Bereit“ „Trainer und Pulsgurt“ antippen (im Training „Mehr“, „Geräte“). In der Karte des Trainers die Zeile unter „Verbunden“ lesen. Dann „Zurück“. | „Gerätebericht gespeichert: … Dienste“. Bitte die Zahl aufschreiben. Einschalten musst du dafür nichts. „Wird erstellt“ dauert höchstens etwa 15 Sekunden. |
+| **C2. Gibt es einen Steuerkanal?** | Nur wenn in C1a nicht „gespeichert“ stand, sonst enthält der Bericht diese Liste schon. Mobeatz schließen (aus der Liste der letzten Apps wischen). In nRF Connect „Scan“, beim Namen des Trainers „Connect“, den Dienst „Fitness Machine“ antippen. Bildschirmfoto, bis zum Ende rollen, noch eins. Nichts senden. „Disconnect“. | Entscheidend: Steht dort „Fitness Machine Control Point“ (0x2AD9)? Wenn ja, müsste die App den Trainer stellen können. Wenn nein, kann es keine App über diesen Weg. |
 | **C3. Leiste** | Wieder mit Mobeatz verbinden, Training starten, 10 Sekunden treten. Einmal „+“ tippen und zählen, bis der Trainer sich ändert. Dann „−“. | Entweder: Die Stufe folgt, bitte Sekunden aufschreiben. Oder: „Dieser Trainer nimmt über Bluetooth keine Stufen an. Stell sie am Gerät.“ und „+“ und „−“ sind blass, dann stellst du nach Ansage (C11, C12). Sagt sie „nimmt Stufe … nicht an“, bitte Bildschirmfoto. |
 | **C4. Werte** | 2 Minuten gleichmäßig treten, „Mehr“, „Werte prüfen“, Bildschirmfoto. Sofort Watt, UPM und Stufe am Trainer ablesen. | Alles etwa gleich. Unten steht bei „Treiber“ das Wort „Crosstrainer“. |
 | **C5. Puls ohne Gurt** | „Mehr“, „Geräte“, „Pulsgurt“, „Ohne Gurt“. Die Handsensoren 20 Sekunden festhalten. Danach den Gurt wieder wählen. | Derselbe Puls wie am Trainer. Früher zeigte die App hier 0 bis 7. |
@@ -58,11 +59,13 @@ Vorher „FTP“ unter „Pulszonen“ eintragen (H3). Für B4 brauchst du ein p
 
 ## Danach
 
-Menü, „Einstellungen“, „Rohdaten“, beim Training „Teilen“, „Als Testdaten teilen“. Schick die Datei dir selbst, zusammen mit Fotos und Notizen. Datum, Gewicht und Geräteadresse sind nicht enthalten, Name des Geräts, Puls und Trainingswerte schon. Nach B4 bleibt die vollständige Aufzeichnung besser auf dem Handy: Sie enthält Alter, Gewicht und FTP.
+Menü, „Einstellungen“, „Rohdaten“, beim Training „Teilen“, „Als Testdaten teilen“. Schick die Datei dir selbst, zusammen mit Fotos und Notizen. Datum, Gewicht und Geräteadresse sind nicht enthalten, Name des Geräts, Puls und Trainingswerte schon. Der Gerätebericht aus C1a fehlt in den Testdaten. Teil dafür die Aufzeichnung vom Crosstrainer noch einmal mit „Vollständig teilen“, nur an dich selbst: Sie enthält auch Datum und Gewicht und vielleicht die Seriennummer des Trainers.
+
+Nach B4 bleibt die vollständige Aufzeichnung besser auf dem Handy: Sie enthält Alter, Gewicht und FTP.
 
 **Diese Fragen klärt der Besuch**
 
-1. Nimmt der Crosstrainer Stufen an (C2, C3), und nach wie vielen Sekunden? Wenn nicht: Hilft das Stellen nach Ansage, und wie oft spricht die App (C11, C12)?
+1. Nimmt der Crosstrainer Stufen an (C1a, C2, C3), und nach wie vielen Sekunden? Wenn nicht: Hilft das Stellen nach Ansage, und wie oft spricht die App (C11, C12)?
 2. Wie heißt das IC5 über Bluetooth, und welcher Treiber greift (B1, B2)?
 3. Übernimmt das IC5 den FTP, wenn es beim Verbinden danach fragt, und nur vom Startbildschirm aus (B4, B4a)?
 4. Wie genau ist der Takt im Kursraum (B6)?

@@ -105,6 +105,7 @@ void RawReplay::applyNext() {
         break;
     case RawEvent::PulseControl: // its commands are recorded too
     case RawEvent::Earlier:
+    case RawEvent::Services:
     case RawEvent::Command: // what the trainer did with it is in its packets
         break;
     }
