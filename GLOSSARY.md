@@ -46,6 +46,9 @@ _Avoid_: Sprachausgabe, TTS
 Der unveränderte Mitschnitt dessen, was der **Trainer** sendet, zum späteren Abspielen im Simulator.
 _Avoid_: Log, Debugdaten
 
+**Gerätebericht**:
+Die Liste aller Bluetooth-Dienste, die der **Trainer** beim Verbinden zeigt. Teil der **Rohdaten-Aufzeichnung**.
+
 **Zusammenfassung**:
 Das Ergebnis eines **Trainings** direkt nach dem Beenden: Zeit je **Pulszone**, neue Bestwerte und der Vergleich mit dem letzten ähnlichen.
 _Avoid_: Auswertung, Bericht
