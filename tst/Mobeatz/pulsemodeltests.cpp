@@ -64,6 +64,40 @@ TEST(MobeatzPulseModelTest, ThePulseOnItsWayIsNotTheOneThatComes) {
     EXPECT_NEAR(usual.settled(150, 100), model.settles(150, 100), 6);
 }
 
+TEST(MobeatzPulseModelTest, SaysHowThePulseGetsThereAndHowFarOffThatMayBe) {
+    PulseModel model = learned(usual);
+    model.begin();
+    model.learn(ride(usual, {{90, 100}}));
+    const double now = usual.settled(90, 100), then = usual.settled(150, 100);
+    EXPECT_NEAR(now, model.ahead(150, 100, 0).pulse, 1.5);
+    EXPECT_NEAR((now + then) / 2, model.ahead(150, 100, 35).pulse, 6) << "on its way";
+    EXPECT_NEAR(then, model.ahead(150, 100, 180).pulse, 6);
+    EXPECT_NEAR(now, model.ahead(90, 100, 180).pulse, 2.5);
+    EXPECT_GT(model.ahead(150, 100, 180).off, model.ahead(90, 100, 180).off) << "a change can be another one";
+    EXPECT_GT(model.ahead(90, 100, 180).off, model.ahead(90, 100, 20).off);
+    EXPECT_GT(model.ahead(150, 100, 180, 20).off, model.ahead(150, 100, 180).off + 1) << "who knows the power";
+}
+
+TEST(MobeatzPulseModelTest, SaysNothingWithTooFewValuesOrRightAfterTheStart) {
+    PulseModel model;
+    model.begin();
+    model.learn(ride(usual, {{90, 100}}));
+    EXPECT_TRUE(qIsNaN(model.ahead(90, 100, 60).pulse));
+    model = learned(usual);
+    model.begin();
+    for (int i = 0; i < 200; i++) {
+        model.measured(90, 100, 110);
+        EXPECT_EQ(i >= 120, qIsFinite(model.ahead(90, 100, 60).off)) << i;
+    }
+    for (int i = 0; i < 2; i++) // a trainer that skips a value is no pause
+        model.measured(qQNaN(), qQNaN(), 110);
+    EXPECT_TRUE(qIsFinite(model.ahead(90, 100, 60).off));
+    for (int i = 0; i < 10; i++)
+        model.measured(0, 0, 105);
+    model.measured(90, 100, 104);
+    EXPECT_TRUE(qIsNaN(model.ahead(90, 100, 60).off)) << "a real one is";
+}
+
 TEST(MobeatzPulseModelTest, AFasterCadenceNeedsFewerWatts) {
     const PulseModel model = learned(byTheLegs);
     const double really = byTheLegs.powerFor(140, 90) - byTheLegs.powerFor(140, 135);
