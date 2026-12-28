@@ -8,6 +8,7 @@
 #include "rawrecorder.h"
 #include "statictrainer.h"
 #include "trainerdriver.h"
+#include "trainerservices.h"
 #include "treadmillaccess.h"
 
 #include <QDir>
@@ -481,6 +482,36 @@ TEST_F(MobeatzSelectionTest, TheDeviceKnowsWhereItsDriverCameFrom) {
 }
 
 // Every driver has a recording of its own: two of them would be two drivers
+TEST_F(MobeatzSelectionTest, TellsWhetherTheServicesOfTheTrainerAreInTheRecording) {
+    QTemporaryDir recordings;
+    TrainerServices services;
+    StaticTrainer device(100, 120, 60, 8);
+    device.bluetoothDevice = mine;
+    const auto told = [&] {
+        RawRecorder::waitForWrites();
+        selection->update(&device, now += 1000);
+        return selection->deviceReport();
+    };
+    EXPECT_EQ(QString(), told()) << "this driver does not report them";
+
+    device.rawRecorder.services({}, services.all());
+    EXPECT_EQ(QStringLiteral("Kein Gerätebericht. Dafür muss die Rohaufzeichnung eingeschaltet sein."), told());
+    RawRecorder::setFolder(recordings.path());
+    EXPECT_EQ(QStringLiteral("Gerätebericht wird erstellt …"), told());
+    TrainerServices::read(services.fitness);
+    TrainerServices::read(services.information);
+    TrainerServices::lose(services.vendor);
+    EXPECT_EQ(QStringLiteral("Gerätebericht gespeichert: 3 Dienste, davon 1 nicht vollständig gelesen"), told());
+    TrainerServices::read(services.vendor);
+    QSignalSpy changed(selection.data(), &DeviceSelection::changed);
+    EXPECT_EQ(QStringLiteral("Gerätebericht gespeichert: 3 Dienste"), told());
+    EXPECT_EQ(1, changed.count());
+
+    device.online = false;
+    EXPECT_EQ(QString(), told());
+    RawRecorder::setFolder(QString());
+}
+
 TEST_F(MobeatzSelectionTest, ATrainerSeenAgainAndAgainHasOneDriverAndOneRecording) {
     const QBluetoothDeviceInfo bike(QBluetoothAddress(QStringLiteral("AA:00:00:00:00:04")), QStringLiteral("BIKE 1"), 0);
     QTemporaryDir folder;

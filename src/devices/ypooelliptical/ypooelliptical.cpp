@@ -1202,6 +1202,7 @@ void ypooelliptical::serviceScanDone(void) {
                 &ypooelliptical::stateChanged);
         gattCommunicationChannelService.constLast()->discoverDetails();
     }
+    rawRecorder.services(services_list, gattCommunicationChannelService); // Mobeatz
 }
 
 void ypooelliptical::errorService(QLowEnergyService::ServiceError err) {
