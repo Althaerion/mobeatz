@@ -78,7 +78,7 @@ TEST_F(MobeatzPulseRegulationTest, BringsThePulseToTheTargetAndHoldsItWithoutSwi
         EXPECT_GT(lowest(900, 2700), 130 - 10);
         EXPECT_LE(changes(600, 2700), 8) << "it swings"; // the power of this person sways by 10 W, the level follows a little
         for (int i = 1; i < levels.size(); i++)
-            ASSERT_LE(levels.at(i) - levels.at(i - 1), 1) << i;
+            ASSERT_LE(levels.at(i) - levels.at(i - 1), 5) << i; // once it knows person and trainer
         EXPECT_LE(largestDrop(), 2);
         control.stop();
     }
@@ -93,7 +93,7 @@ TEST_F(MobeatzPulseRegulationTest, DoesNotSwingWithAPersonWhoPedalsInIntervals) 
     const int most = *std::max_element(levels.begin(), levels.end());
     std::cout << "changes " << changes(600, 3000) << ", largest drop " << largestDrop() << std::endl;
     EXPECT_LE(largestDrop(), 2);
-    EXPECT_LE(changes(600, 3000), 30) << "it follows ten changes of the cadence";
+    EXPECT_LE(changes(600, 3000), 40) << "it follows twenty changes of the cadence, in one or two steps";
     control.stop();
 
     simulator.clearStats();

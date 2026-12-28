@@ -17,6 +17,7 @@
 #include "levelguide.h"
 #include "livestate.h"
 #include "planstore.h"
+#include "pulselearner.h"
 #include "pulserecovery.h"
 #include "replay.h"
 #include "resistancebar.h"
@@ -162,6 +163,7 @@ class MobeatzApp : public QObject {
     Replay m_replay{this};
     StandardTests m_standardTests;
     PulseRecovery m_recovery;
+    PulseLearner m_pulseLearner{*m_live.pulseControl()};
     TrainingResume m_resume{this};
     QPointer<trainprogram> m_program;
     bool m_programLoaded = false;

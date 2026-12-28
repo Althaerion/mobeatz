@@ -2,7 +2,7 @@
 
 #include "resistancecontrol.h"
 
-void LevelGuide::update(const ResistanceControl &control, qint64 now) {
+void LevelGuide::update(const ResistanceControl &control, qint64 now, bool urgent) {
     m_now = now;
     const int level = control.reported(), wanted = control.wanted();
     if (wanted == 0 || level == 0) { // not guiding
@@ -24,9 +24,12 @@ void LevelGuide::update(const ResistanceControl &control, qint64 now) {
 
     const bool raise = wanted > level;
     const bool said = m_said > 0 && raise == m_saidRaise, moved = m_movedAt > m_saidAt;
-    const bool about = said && (wanted == m_said || (!moved && qAbs(wanted - m_said) <= 1));
+    // Much lower than where she went is never about the same, unless she was told to go down that far
+    const bool farther = moved && !raise && level - wanted >= 2 && level - wanted > m_saidFrom - m_said;
+    const bool about = said && !farther && (wanted == m_said || (!moved && qAbs(wanted - m_said) <= 1));
     if (about && (m_fittedAt <= m_saidAt || now - m_saidAt < forgetTime)) {
-        if (m_repeated || moved || m_fittedAt > m_saidAt || now - m_saidAt < repeatTime)
+        const bool again = urgent && !raise && now - m_saidAt >= (moved ? shortTime : urgentTime);
+        if (!again && (m_repeated || moved || m_fittedAt > m_saidAt || now - m_saidAt < repeatTime))
             return;
         m_repeated = true;
     } else {
@@ -34,9 +37,13 @@ void LevelGuide::update(const ResistanceControl &control, qint64 now) {
         if (raise ? now - m_wantedSince < holdTime || now - m_movedAt < holdTime || now < m_quietUntil
                   : said && now - m_saidAt < againTime)
             return;
+        // She went one too far on her way up: if she stays there it fits
+        if (!raise && !urgent && level - wanted == 1 && now - m_movedAt < holdTime)
+            return;
         m_repeated = false;
     }
     m_said = wanted;
+    m_saidFrom = level;
     m_saidRaise = raise;
     m_saidAt = now;
     emit due(level, wanted);

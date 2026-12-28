@@ -19,12 +19,14 @@ class LevelGuide : public QObject {
     static constexpr qint64 speechTime = 5000;  ///< No raise into another sentence
     static constexpr qint64 againTime = 4000;   ///< A new level may already interrupt the one before
     static constexpr qint64 repeatTime = 20000; ///< Once more
+    static constexpr qint64 urgentTime = 90000; ///< and again after this, while a lower one is urgent,
+    static constexpr qint64 shortTime = 15000;  ///< or after this when she stopped before it
     static constexpr qint64 forgetTime = 120000; ///< About the same as before is not worth another sentence until then
 
     explicit LevelGuide(QObject *parent = nullptr) : QObject(parent) {}
 
-    /** After the regulations. now: the clock of ResistanceControl::update(). */
-    void update(const ResistanceControl &control, qint64 now);
+    /** After the regulations. now: the clock of ResistanceControl::update(). urgent: PulseControl::urgent(). */
+    void update(const ResistanceControl &control, qint64 now, bool urgent = false);
     /** Something else is being said. */
     void otherSpeaks() { m_quietUntil = m_now + speechTime; }
 
@@ -40,7 +42,7 @@ class LevelGuide : public QObject {
     qint64 m_movedAt = 0;  // she changed the level
     qint64 m_fittedAt = 0; // last on the wanted one
     // The last one that was said, 0 without one
-    int m_said = 0;
+    int m_said = 0, m_saidFrom = 0;
     bool m_saidRaise = false;
     bool m_repeated = false;
     qint64 m_saidAt = 0;

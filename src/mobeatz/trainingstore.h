@@ -150,6 +150,7 @@ class TrainingStore : public QObject {
     friend class TrainingComparison;
     friend class TrainingSummary;
     friend class EarlierTrainings;
+    friend class PulseLearner;
 
     /** What is known of the running training besides its values. */
     struct Context {

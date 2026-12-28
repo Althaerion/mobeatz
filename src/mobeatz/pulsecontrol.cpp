@@ -24,10 +24,11 @@ constexpr qint64 recent = 3000;                                          // ms, 
 constexpr double lowestCadence = 20;                                     // rpm, below nobody trains
 
 // The regulation. The pulse follows the power late: every step waits for the effect of the one before, by looking ahead
-// along the slope of the pulse. See pulseregulationtests.cpp for the persons it was tried on
+// along the slope of the pulse. See pulsetargettests.cpp for the persons it was tried on
 constexpr int longAhead = 90;                  // s
 constexpr double nearlyTooMuch = 0.97;         // so many of the W that were too much are too much, too
 constexpr double muchTooHigh = 12;             // bpm above the target, lowers with every interval
+constexpr double surelyTooHigh = 3;            // bpm above the window, for what the model expects
 constexpr qint64 meanTime = 10000;             // ms, the pulse is a mean over this
 constexpr qint64 watchTime = 30000;            // ms, the slope is seen over this
 constexpr qint64 secondLowering = 60000;       // ms
@@ -144,8 +145,9 @@ bool PulseControl::start() {
     m_loweredAt = -1;
     m_lastRaised = m_lastLowered = false;
     m_power = m_cadence = m_expected = qQNaN(); // measured in the first seconds
-    m_least = 0;
     m_measures = true;
+    m_wish = qQNaN();
+    m_tooHigh = false;
     m_tooMuch = qInf();
     m_triedCadence = qQNaN();
     m_fasterSince = -1;
@@ -166,7 +168,30 @@ void PulseControl::trainingStarted() {
         end(Off, PulseEvent::Stopped);
     m_state = Off;
     m_events.clear();
+    m_model = m_learned;
+    m_model.begin();
+    m_modelSecond = -1;
     emit changed();
+}
+
+void PulseControl::setLearned(const PulseModel &model) {
+    const bool unused = m_model.values() == m_learned.values();
+    m_learned = model;
+    if (unused) {
+        m_model = m_learned;
+        m_model.begin();
+    }
+    emit changed();
+}
+
+QString PulseControl::knowledge() const {
+    if (m_model.values() == 0)
+        return QStringLiteral("Lernt noch: noch keine Werte aus deinen Trainings");
+    const QString values = QStringLiteral("%1 Werte aus Watt, Tritt und Puls").arg(m_model.values());
+    const double error = m_model.error();
+    const QString expected = qIsFinite(error) ? QStringLiteral(", erwarteter Fehler ± %1 Schläge").arg(qMax(1, qRound(error))) : QString();
+    return m_model.sure() ? QStringLiteral("Kennt deinen Puls: ") + values + expected
+                          : QStringLiteral("Lernt noch: ") + values + expected;
 }
 
 void PulseControl::end(State state, PulseEvent::Kind why) {
@@ -248,6 +273,16 @@ void PulseControl::update(const LiveState &live, bluetoothdevice *device, qint64
     metric cadence = device ? device->currentCadence() : metric();
     const bool pedaling = cadence.updateSequence() > 0 && cadence.value() >= lowestCadence;
     m_pedalingSince = !pedaling ? -1 : m_pedalingSince < 0 ? now : m_pedalingSince;
+    const int modelSecond = int(now / 1000);
+    if (device && m_second > 0 && modelSecond != m_modelSecond) { // also in a pause, the pulse falls then
+        m_modelSecond = modelSecond;
+        const int values = m_model.values();
+        const bool moves = m_running && pedaling && m_powerControl->measures();
+        m_model.measured(moves ? m_powerControl->powerBetween(1500, 0) : 0, moves ? cadence.value() : 0,
+                         m_heartAt >= 0 && now - m_heartAt <= recent ? m_heart : qQNaN());
+        if (m_model.values() != values)
+            emit changed();
+    }
 
     if (m_state == Active)
         regulate(now);
@@ -323,7 +358,7 @@ void PulseControl::regulate(qint64 now) {
     PowerControl::Order order;
     order.maximumLevel = maximum;
     if (!answered) {
-        order.power = m_power;
+        order.power = heldPower();
         if (guiding) // only lowers now, when she suddenly pedals faster
             m_powerControl->hold(order);
         return setStatus(guiding ? QStringLiteral("Wartet, bis die Stufe steht") : QStringLiteral("Wartet auf den Trainer"));
@@ -332,11 +367,16 @@ void PulseControl::regulate(qint64 now) {
     watchCadence(now);
     measurePower(now, level);
     const QString status = judge(now, level, order);
-    order.power = m_power;
+    order.power = heldPower();
     // The pulse of now comes from the power of some time ago
     const qint64 from = (delay() + 10) * 1000, to = (delay() - 10) * 1000;
     const double cause = m_powerControl->powerBetween(from, to), causeCadence = m_powerControl->cadenceBetween(from, to);
     const double cadence = m_powerControl->cadence();
+    m_tooHigh = order.still < 0;
+    if (qIsFinite(order.stepPower)) {
+        m_wish = order.stepPower;
+        m_wishCadence = cadence;
+    }
     const PowerControl::Answer change = m_powerControl->hold(order);
     if (change.after != change.before) {
         m_changedAt = now;
@@ -345,26 +385,29 @@ void PulseControl::regulate(qint64 now) {
         if (step == 0 || (step > 0) != m_lastRaised) { // only for the power
             note(m_lastRaised ? PulseEvent::Loaded : PulseEvent::Relieved, change.after, change);
         } else {
+            const double heart = mean(now, meanTime, 0);
+            const bool wasTooHigh = heart > target() + window() || heart >= m_maximumPulse; // else it was only on its way there
             m_steppedAt = now;
             m_stepped = true;
             m_cadence = cadence;
-            m_measures = true;
-            if (m_lastRaised) {
-                m_least = qIsFinite(m_power) ? m_power : 0;
-                m_expected = qMax(m_least, change.expected);
-                m_power = m_expected;
-            } else {
-                if (!m_lastLowered && !change.own) { // she may only be tired, that says nothing about the pulse
+            m_measures = change.own;
+            m_expected = change.expected;
+            const bool oneLevel = qAbs(change.after - change.before) == 1; // that can be more than was needed
+            const double wish = atCadence(m_wish, m_wishCadence);
+            if (change.own || !qIsFinite(wish))
+                m_power = m_lastRaised ? change.expected : change.power; // a wrong guess must not lower further
+            else
+                m_power = !oneLevel ? wish : m_lastRaised ? qMax(wish, change.expected) : qMin(wish, change.expected);
+            m_measures = m_measures || !qIsFinite(m_power);
+            if (!m_lastRaised) {
+                if (!m_lastLowered && !change.own && wasTooHigh) { // she may only be tired, that says nothing about the pulse
                     m_tooMuch = qIsFinite(cause) ? cause : 0; // unknown: no raise
                     m_tooMuchCadence = qIsFinite(cause) ? causeCadence : 0;
                 }
-                if (!change.own)
+                if (!change.own && wasTooHigh)
                     m_loweredAt = now;
-                m_least = 0;
-                m_expected = change.expected;
-                m_power = change.power; // until it is measured: a wrong guess must not lower further
             }
-            m_lastLowered = !m_lastRaised;
+            m_lastLowered = !m_lastRaised && wasTooHigh;
             note(change.own ? PulseEvent::SetByPerson : m_lastRaised ? PulseEvent::Raised : PulseEvent::Lowered, change.after, change);
         }
     }
@@ -393,13 +436,27 @@ void PulseControl::measurePower(qint64 now, int level) {
     const double cadence = m_powerControl->cadence(), power = m_powerControl->steadyPower(level);
     if (!qIsFinite(power)) // or nobody pedals
         return;
+    m_measures = false;
     if (qIsFinite(m_expected) && (!(qAbs(cadence - m_cadence) <= sameCadence) || m_changedAt != m_steppedAt)) {
-        m_measures = false; // something else has changed since, the expected power is better
-        m_power = m_expected;
+        m_power = m_expected; // something else has changed since
         return;
     }
-    m_power = qMax(m_least, power);
-    m_measures = false;
+    m_power = power;
+    m_cadence = cadence;
+}
+
+double PulseControl::heldPower() const {
+    const double held = atCadence(m_power, m_cadence);
+    if (!m_control->guiding() || m_control->wanted() <= m_control->level() || !qIsFinite(m_wish))
+        return held;
+    return qMax(held, atCadence(m_wish, m_wishCadence));
+}
+
+double PulseControl::atCadence(double power, double then) const {
+    const double cadence = m_powerControl->cadence();
+    if (!qIsFinite(power) || !qIsFinite(then) || !(cadence >= lowestCadence) || qAbs(cadence - then) <= sameCadence)
+        return power;
+    return qMax(power / 3, power - m_model.powerOfCadence(cadence - then, cadence < then));
 }
 
 QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) const {
@@ -414,24 +471,34 @@ QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) c
     // Before a raise: a slow pulse may still have a long way to go
     const double farther = heart + slope * qMax(longAhead, 2 * delay());
     const int goal = target(), tolerance = window();
+    // While she sets the level herself a faster song has its power for some seconds: it leaves room for that
+    const double aim = m_control->guiding() ? goal - tolerance / 2.0 : goal;
+    const double ofLevel = m_powerControl->powerOn(level);
+    const double power = qIsFinite(ofLevel) ? ofLevel : m_powerControl->powerBetween(meanTime, 0), cadence = m_powerControl->cadence();
+    const double settles = m_model.settles(power, cadence); // what the model expects, from the pulse of now
     const qint64 waited = now - m_changedAt;
     const bool mayChange = waited >= interval() * 1000;
 
+    // The pulse rises, and the model knows as well that it will not stop in time: that needs no waiting for the effect
+    const bool ahead = m_model.sure() && heart + slope * m_model.delay() > goal + tolerance && settles > goal + tolerance + surelyTooHigh;
     const bool overMaximum = heart >= m_maximumPulse;
-    if (overMaximum || heart > goal + tolerance) {
+    if (overMaximum || ahead || heart > goal + tolerance) {
         const bool lower = overMaximum || (coming > goal + tolerance && (!m_lastLowered || now - m_steppedAt >= secondLowering ||
                                                                          heart > goal + muchTooHigh));
-        if (level > 1 && mayChange && lower)
+        if (level > 1 && ((mayChange && lower) || (ahead && waited >= PowerControl::interval)))
             order.step = -1;
         order.still = -1;
+        order.stepPower = qBound(power * (m_model.sure() ? 0.33 : 0.6), m_model.powerFor(aim, cadence, false), power);
         return overMaximum ? QStringLiteral("Puls über dem Maximalpuls")
+               : heart <= goal + tolerance ? QStringLiteral("Puls steigt über das Ziel")
                : level > 1 ? QStringLiteral("Puls zu hoch")
                            : QStringLiteral("Puls zu hoch, niedrigste Stufe erreicht");
     }
 
     // In doubt it does not raise, neither for the pulse nor to hold the power
     const bool tooLow = heart < goal - tolerance;
-    const QString status = tooLow ? QStringLiteral("Puls noch zu niedrig") : QStringLiteral("Puls im Ziel");
+    const QString status = !tooLow ? QStringLiteral("Puls im Ziel")
+                           : m_model.sure() ? QStringLiteral("Puls noch zu niedrig") : QStringLiteral("Puls noch zu niedrig, lernt noch");
     if (now - m_sameSince >= frozenTime)
         return tooLow ? QStringLiteral("Puls steht still: erhöht nicht") : status;
     if (m_pedalingSince < 0 || now - m_pedalingSince < watchTime)
@@ -444,11 +511,15 @@ QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) c
     // Clearly slower than then that power says nothing any more
     const bool slower = m_powerControl->steadyCadence() < m_tooMuchCadence - otherCadence;
     order.tooMuch = sinceLowered < againTooHigh && !slower ? m_tooMuch * nearlyTooMuch : qInf();
-    order.mayRaise = mayChange && (!m_lastRaised || waited >= 2 * interval() * 1000) && now - m_heartAt <= recent &&
+    order.mayRaise = mayChange && now - m_heartAt <= recent &&
                      qIsFinite(slope) && qMax(heart, farther) <= goal && sinceLowered >= raiseAfterLowering;
     if (tooLow && qIsFinite(slope) && farther <= goal)
         order.still = 1;
-    if (order.mayRaise && tooLow && farther < goal - tolerance && (!m_stepped || now - m_steppedAt >= delay() * effectTime))
+    if (farther > settles) // the pulse of now goes farther than expected
+        order.stepPower = m_model.powerFor(aim - (farther - settles), cadence, true);
+    else
+        order.stepPower = m_model.powerFor(aim, cadence, true);
+    if (order.mayRaise && tooLow && qMax(farther, settles) < goal - tolerance && (!m_stepped || now - m_steppedAt >= delay() * effectTime))
         order.step = 1; // the pulse itself says so
     else if (m_fasterSince >= 0)
         order.mayRaise = false; // the power it held may be too much now

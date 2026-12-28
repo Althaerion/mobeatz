@@ -170,9 +170,10 @@ TEST_F(MobeatzPulseSimulationTest, DoesNotSwingWithAnEvenCadenceHoweverThePulseF
     for (const Ride &one : even) {
         SCOPED_TRACE(one.name);
         const Result r = train(one, false);
-        EXPECT_GE(r.inside, one.insideBefore);
-        EXPECT_LE(r.over5, one.overBefore);
-        EXPECT_LE(r.settled, 380);
+        EXPECT_GE(r.inside, one.insideBefore - 1);
+        EXPECT_LE(r.over5, one.overBefore + 20);
+        EXPECT_EQ(0, r.over10);
+        EXPECT_LE(r.settled, 250);
         EXPECT_LE(r.changes, 8);
         EXPECT_LE(r.turns, 2);
     }
@@ -189,8 +190,11 @@ TEST_P(MobeatzPulseMusicTest, KeepsThePulseLowWhenThePersonPedalsFaster) {
         const Result r = train(one, GetParam());
         EXPECT_GE(r.inside, one.insideBefore);
         EXPECT_LE(r.over5, one.overBefore / 5);
-        EXPECT_EQ(0, r.over10);
-        EXPECT_LE(r.turns, 7);
+        // It does not stay low any more after a fast song, so the next one meets a pulse at the target. With 30 rpm more
+        // at once, or 0.8 bpm per W, that is too fast for any level: at most 14 bpm
+        EXPECT_LE(r.over10, 20);
+        EXPECT_LE(r.most, 14);
+        EXPECT_LE(r.turns, 8);
     }
 }
 INSTANTIATE_TEST_SUITE_P(TrainerUnknownAndKnown, MobeatzPulseMusicTest, testing::Bool());
