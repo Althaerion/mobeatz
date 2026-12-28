@@ -88,6 +88,8 @@ class DeviceSelection : public QObject {
     Q_INVOKABLE void releaseTrainer();
     /** Keeps this kind for the chosen trainer and connects it anew. A running training goes on. */
     Q_INVOKABLE void chooseDriver(const QString &driver);
+    /** Connects the chosen trainer anew. A running training goes on. */
+    void reconnect();
     /** Deletes what is stored for a known trainer. Not for the chosen one, it would be known again at once. */
     Q_INVOKABLE void forgetTrainer(const QString &address);
     Q_INVOKABLE void chooseBelt(const QString &address);
@@ -109,7 +111,6 @@ class DeviceSelection : public QObject {
 
   private:
     void connectKnownTrainer();
-    void changeDriver();
     /** Another driver for this trainer goes on with the training. */
     void handOver(const TrainingHandover &training, const QBluetoothDeviceInfo &trainer);
     void connectBelt(bluetoothdevice *device);

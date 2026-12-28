@@ -48,6 +48,11 @@ void SimulatedBike::simulateSecond() {
     Heart = qRound(m_simulation.heart());
     METS = calculateMETS();
     WattKg = m_watt.value() / weight;
+    if (m_willAsk) {
+        m_willAsk = false;
+        m_asked = true;
+        readIcg(fromBike, message(1, QByteArray()));
+    }
     sendLiveValues();
     if (paused)
         return;
@@ -69,9 +74,15 @@ void SimulatedBike::sendLiveValues() {
     readIcg(fromBike, message(12, data));
 }
 
+void SimulatedBike::connectAgain() {
+    m_willAsk = true;
+    m_asked = false;
+}
+
 bool SimulatedBike::write(const QByteArray &message) {
-    if (!m_ignoresUserData)
+    if (m_asked && !m_ignoresUserData)
         m_ftp = qMax(1, uchar(message.at(7)) << 8 | uchar(message.at(8)));
+    m_asked = false;
     return true;
 }
 

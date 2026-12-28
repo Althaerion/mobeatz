@@ -57,6 +57,12 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         if (m_manager->device())
             m_manager->device()->rawRecorder.pulseControl("power " + event.toUtf8());
     });
+    connect(&m_ftpTransfer, &FtpTransfer::connectionWanted, this, [this] {
+        if (auto *bike = qobject_cast<SimulatedBike *>(m_manager->device()))
+            bike->connectAgain();
+        else
+            m_devices.reconnect();
+    });
     connect(&m_levelGuide, &LevelGuide::due, &m_announcements, &Announcements::sayLevel);
     connect(&m_announcements, &Announcements::otherSaid, &m_levelGuide, &LevelGuide::otherSpeaks);
     // For the next look at a recording: what she was told and when she did it

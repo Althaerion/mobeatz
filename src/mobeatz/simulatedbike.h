@@ -9,8 +9,8 @@
 
 /**
  * The simulated trainer when it is a spinning bike: levels 0 to 100, turned by hand. Like the drivers of ICG bikes it
- * takes no command of the app for the resistance. It has their own service with the live values and takes the user data
- * there, in the way we believe that they do.
+ * takes no command of the app for the resistance. It has their own service with the live values. There it asks for the
+ * user data after the connection and takes only an answer to that, in the way we believe that they do.
  */
 class SimulatedBike : public bike, public IcgBike {
     Q_OBJECT
@@ -33,6 +33,8 @@ class SimulatedBike : public bike, public IcgBike {
     /** Another person, see BikeSimulation. */
     void setPerson(double cadence, double pulseDelay) { m_simulation.setPerson(cadence, pulseDelay); }
 
+    /** As after a new connection: it asks for the user data. */
+    void connectAgain();
     /** The FTP of the bike stays as it is, whatever it gets. */
     void setIgnoresUserData(bool ignores) { m_ignoresUserData = ignores; }
 
@@ -51,6 +53,8 @@ class SimulatedBike : public bike, public IcgBike {
     BikeSimulation m_simulation;
     int m_ftp = 200; // the bike's own
     bool m_ignoresUserData = false;
+    bool m_willAsk = true;
+    bool m_asked = false; // and got no answer yet
     double m_time = 0; // passed, but not simulated yet
     QTimer m_timer;
     QDateTime m_lastUpdate = QDateTime::currentDateTime();

@@ -163,12 +163,12 @@ void DeviceSelection::chooseDriver(const QString &driver) {
     const QString before = trainerDriver();
     TrainerDriver::choose(trainer, m_trainerName, driver);
     if (driver != before)
-        changeDriver();
+        reconnect();
     emit changed();
 }
 
 /** Connects the trainer anew, with the driver that is right now. */
-void DeviceSelection::changeDriver() {
+void DeviceSelection::reconnect() {
     if (!m_manager->device())
         return;
     m_wasConnected = false;
@@ -294,7 +294,7 @@ void DeviceSelection::update(bluetoothdevice *device, qint64 now) {
         !crossTrainerSeen()) {
         TrainerDriver::crossTrainerDataSeen(m_manager->mobeatzGate.trainer, m_trainerName);
         if (trainerDriver() == TrainerDriver::automatic)
-            changeDriver();
+            reconnect();
     }
     emitChanges();
 }
