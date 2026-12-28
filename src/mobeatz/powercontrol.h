@@ -89,8 +89,9 @@ class PowerControl : public ResistanceMode {
         double power = qQNaN();   ///< W to hold, NaN while unknown: then only step counts
         double tooMuch = qInf();  ///< W, no raise to a level that gives so many
         int maximumLevel = 1;
-        bool mayRaise = false;    ///< One level, when the power is too low
-        int step = 0;             ///< The pulse wants one level more (1) or less (-1), whatever the power is
+        bool mayRaise = false;    ///< When the power is too low
+        int step = 0;             ///< The pulse wants more (1) or less (-1), at least one level, whatever the power is
+        double stepPower = qQNaN(); ///< W it needs then, NaN while unknown: one level
         int still = 0;            ///< While guiding: a step this way that the person was told is still right
     };
     struct Answer {
@@ -107,6 +108,8 @@ class PowerControl : public ResistanceMode {
     Answer hold(const Order &order);
     /** The trainer sends W that say something about the level. */
     bool measures() const;
+    /** W this level gives, NaN right after a change. */
+    double powerOn(int level) const { return mean(m_now, meanTime, 0, level).power; }
     /** Mean W and rpm of the samples that are at least to and less than from ms old, NaN without. */
     double powerBetween(qint64 from, qint64 to) const { return mean(m_now, from, to).power; }
     /** The same on this level for the last seconds, while the cadence is steady. */
@@ -147,6 +150,7 @@ class PowerControl : public ResistanceMode {
         int maximumLevel, largestRaise;
         bool mayRaise;
         bool direct; // straight to the level for the target, however far, when the model is sure of it
+        bool guesses; // without the model: up to largestGuess levels up, and largestRelief down in a relief
         int step;    // Order::step, while it is that what changes the level
     };
 
@@ -171,6 +175,10 @@ class PowerControl : public ResistanceMode {
         most so many levels. The present one when none is better, 0 when the model does not know enough.
         direct: so many levels when the model is sure which one is the nearest of all. */
     int fitting(int level, const Values &values, double cadence, int direction, int most, int direct = 0) const;
+    /** The level for what the pulse wants, at least one up (1) or down (-1). */
+    int stepTo(int level, const Values &values, int direction, double power, int highest);
+    /** The last level that by a guess does not go beyond the target, at least one up or down, at most largestGuess. */
+    int guessed(int level, const Values &values, int direction, int most) const;
     /** W on the next level at the same cadence, without the model a guess. */
     double expected(int level, int next, const Values &values) const;
     /** what: with the places level before, after, power and target. */
@@ -208,6 +216,7 @@ class PowerControl : public ResistanceMode {
     int m_stood = 0;      // the last level the person set
     int m_wanted = 0;     // the level she was told since then, 0 without one,
     int m_wantedStep = 0; // and its step
+    double m_wantedCadence = 0; // it was meant for these rpm
     qint64 m_storedAt = 0; // the model
 
     qint64 m_changedAt = 0; // the last change, or start()

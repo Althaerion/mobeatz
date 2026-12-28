@@ -3,6 +3,7 @@
 
 #include "powercontrol.h"
 #include "pulseevent.h"
+#include "pulsemodel.h"
 #include "resistancecontrol.h"
 #include "resistancemode.h"
 
@@ -14,7 +15,9 @@ class LiveState;
 /**
  * Holds the pulse at a target (Pulsregelung), part of the live state. Not tried on a real trainer yet.
  *
- * It decides slowly how many W the person needs for that, one level more or less at a time, and waits for the effect.
+ * It learns how the pulse of the person answers to power and cadence (PulseModel), and goes straight to the W with which
+ * the pulse settles at the target. As long as it does not know her well it asks for fewer. Then it waits for the effect:
+ * what the pulse really does always counts more than what was expected.
  * PowerControl holds these W meanwhile: when the person pedals faster the level goes down at once, before the pulse
  * knows. This one alone has the permission in ResistanceControl.
  *
@@ -38,6 +41,8 @@ class PulseControl : public ResistanceMode {
     /** The last event of this training, empty without one, and its second. */
     Q_PROPERTY(QString lastText READ lastText NOTIFY changed)
     Q_PROPERTY(int lastSecond READ lastSecond NOTIFY changed)
+    /** What it knows of the person: "Lernt noch: 40 Werte ...", for the page */
+    Q_PROPERTY(QString knowledge READ knowledge NOTIFY changed)
     /** Paused because the connection to the trainer was lost, or there is another one. */
     Q_PROPERTY(bool interrupted READ interrupted NOTIFY changed)
     /** A plan sets the resistance. start() takes that from it. */
@@ -87,6 +92,12 @@ class PulseControl : public ResistanceMode {
     QString refusal() const override;
     bool replacesPlan() const { return m_control && m_control->owner() == ResistanceControl::Plan; }
     bool interrupted() const { return m_state == Paused && m_events.constLast().kind == PulseEvent::Disconnected; }
+    QString knowledge() const;
+    /** The pulse is too high, or will be: whoever says the level says it again. */
+    bool urgent() const { return m_state == Active && m_tooHigh; }
+    const PulseModel &model() const { return m_model; }
+    /** From the stored trainings. For the next training, or at once when the running one has taught nothing yet. */
+    void setLearned(const PulseModel &model);
     /** Of this training. */
     const QVector<PulseEvent> &events() const { return m_events; }
 
@@ -114,10 +125,15 @@ class PulseControl : public ResistanceMode {
     void regulate(qint64 now);
     /** What the pulse needs now. Returns the status. */
     QString judge(qint64 now, int level, PowerControl::Order &order) const;
-    /** The same power means a higher pulse when the person pedals faster: what it knows is open again. */
+    /** When the person has pedaled faster for long enough the pulse has answered. */
     void watchCadence(qint64 now);
-    /** Some seconds after a step of the pulse: what the level gives is what the person needs. */
+    /** At the start, and after the person has chosen a level: what it gives is what she needs. */
     void measurePower(qint64 now, int level);
+    /** W to hold now. While she is on her way to a higher level already those that she needs there. */
+    double heldPower() const;
+    /** So many W at the cadence of now that had been so many at the one then: for the same pulse it needs fewer when she
+        pedals faster. */
+    double atCadence(double power, double then) const;
     /** Mean of the samples from this long ago until that long ago, NaN with too few. */
     double mean(qint64 now, qint64 from, qint64 to) const;
     void setStatus(const QString &status);
@@ -146,11 +162,15 @@ class PulseControl : public ResistanceMode {
     qint64 m_pedalingSince = -1;
     QVector<Sample> m_samples; // since start(), at most the last 30 seconds
 
+    PulseModel m_learned, m_model; // from the stored trainings, and with the running one
+    int m_modelSecond = -1;        // the last one it was given
+
     double m_power = qQNaN();      // W, so many the person needs. NaN while unknown
+    double m_cadence = qQNaN();    // rpm, with these
     bool m_measures = false;       // m_power is only expected yet
     double m_expected = qQNaN();   // W, when it cannot be measured
-    double m_least = 0;            // W, so many it was before a raise
-    double m_cadence = qQNaN();    // then, rpm
+    bool m_tooHigh = false;        // the pulse, or it is on its way there
+    double m_wish = qQNaN(), m_wishCadence = 0; // W the pulse wanted last, at these rpm: she may take her time to set the level
     qint64 m_changedAt = 0;        // the last change of the level, or start()
     bool m_lastRaised = false;     // it went up
     qint64 m_steppedAt = 0;        // the last one because of the pulse, or start()

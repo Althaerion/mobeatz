@@ -12,6 +12,7 @@ class MobeatzLevelGuideTest : public testing::Test {
     LevelGuide guide;
     QStringList heard; // "4 6-9": in this second, from level 6 to 9
     qint64 now = 0;
+    bool urgent = false; // the pulse is too high
 
     MobeatzLevelGuideTest() {
         settings.qsettings.clear();
@@ -26,7 +27,7 @@ class MobeatzLevelGuideTest : public testing::Test {
     }
     void tick() {
         resistance.update(&trainer, now);
-        guide.update(resistance, now);
+        guide.update(resistance, now, urgent);
     }
     void run(int seconds) {
         for (int i = 0; i < seconds * 5; i++) {
@@ -117,6 +118,42 @@ TEST_F(MobeatzLevelGuideTest, TheSameAgainAndAgainIsNotSaidAgainAndAgain) {
     want(7);
     run(5);
     EXPECT_NE("", take()) << "long ago";
+}
+
+TEST_F(MobeatzLevelGuideTest, WhileThePulseIsTooHighALowerLevelIsSaidAgain) {
+    urgent = true;
+    run(1);
+    want(3);
+    run(205);
+    EXPECT_EQ("1 6-3, 21 6-3, 111 6-3, 201 6-3", take()) << "nothing happens";
+    trainer.press(4);
+    run(20);
+    EXPECT_EQ("216 4-3", take()) << "she has stopped before it";
+    urgent = false;
+    run(300);
+    EXPECT_EQ("", take());
+}
+
+TEST_F(MobeatzLevelGuideTest, MuchLowerThanSaidIsSaidToo) {
+    run(10);
+    want(5);
+    run(1);
+    want(2);
+    run(9);
+    EXPECT_EQ("10 6-5, 14 6-2", take());
+}
+
+TEST_F(MobeatzLevelGuideTest, OneLevelTooFarOnTheWayUpIsNoReasonToTalk) {
+    want(9);
+    run(5);
+    EXPECT_EQ("4 6-9", take());
+    trainer.press(10);
+    run(1);
+    want(9);
+    run(2);
+    want(10);
+    run(20);
+    EXPECT_EQ("", take());
 }
 
 TEST_F(MobeatzLevelGuideTest, ARaiseWaitsUntilAnotherSentenceIsOver) {

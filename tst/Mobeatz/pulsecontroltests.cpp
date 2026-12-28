@@ -6,7 +6,19 @@
 
 namespace {
 
-class MobeatzPulseControlTest : public PulseTraining {};
+class MobeatzPulseControlTest : public PulseTraining {
+  protected:
+    /** How often the level went up, or down for the pulse, since the event with this number. */
+    int raised(int from) const {
+        return count(from, {PulseEvent::Raised, PulseEvent::Loaded});
+    }
+    int count(int from, const QList<PulseEvent::Kind> &kinds) const {
+        int count = 0;
+        for (const PulseEvent &event : control.events().mid(from))
+            count += kinds.contains(event.kind);
+        return count;
+    }
+};
 
 TEST_F(MobeatzPulseControlTest, IsOffUntilThePersonSwitchesItOn) {
     run(300, 100);
@@ -18,7 +30,7 @@ TEST_F(MobeatzPulseControlTest, IsOffUntilThePersonSwitchesItOn) {
     EXPECT_EQ(Control::Active, control.state());
     EXPECT_EQ(PulseEvent::Started, last());
     run(60, 100);
-    EXPECT_EQ(7, resistance.level());
+    EXPECT_GT(resistance.level(), 6);
 }
 
 TEST_F(MobeatzPulseControlTest, IsOffAfterARestartAndRemembersOnlyTheNumbers) {
@@ -65,30 +77,60 @@ TEST_F(MobeatzPulseControlTest, KeepsTheNumbersInTheirLimits) {
     EXPECT_EQ(1, control.maximumLevel());
 }
 
-TEST_F(MobeatzPulseControlTest, RaisesOneLevelAtATimeWithTheIntervalBetween) {
+TEST_F(MobeatzPulseControlTest, RaisesSeveralLevelsFarFromTheTargetWithTheIntervalBetween) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    control.setMaximumLevel(20);
     control.setInterval(20);
     begin(100);
-    int level = 6, before = 0;
+    int level = 6, before = 0, most = 0;
     for (int second = 1; second <= 200; second++) {
         run(1, 100);
         for (const int next : sent()) {
-            EXPECT_EQ(level + 1, next);
+            EXPECT_GT(next, level);
+            EXPECT_LE(next, level + PowerControl::largestGuess) << "it does not know this trainer yet";
+            most = qMax(most, next - level);
             EXPECT_GE(second - before, 20);
             level = next;
             before = second;
         }
     }
-    EXPECT_GE(level, 8);
+    EXPECT_GE(level, 13);
+    EXPECT_EQ(3, most);
 }
 
-TEST_F(MobeatzPulseControlTest, LowersOneLevelAtATimeWithTheIntervalBetweenDownToTheFirst) {
+// The trainer takes no levels: she is told the level for the target, not only the next one
+TEST_F(MobeatzPulseControlTest, AsksForSeveralLevelsWhenThePersonSetsThem) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    trainer.takesLevels = false;
+    control.setMaximumLevel(12);
+    run(120, 100); // long enough to know that this pulse belongs to this power
+    begin(100);
+    run(35, 100);
+    EXPECT_GE(resistance.wanted(), 8);
+    int most = 0;
+    for (int second = 0; second < 300; second++) {
+        trainer.press(resistance.wanted());
+        run(1, 100);
+        most = qMax(most, resistance.wanted());
+    }
+    EXPECT_EQ(12, most);
+    EXPECT_EQ(Control::Active, control.state());
+    EXPECT_FALSE(control.urgent());
+    run(30, 137);
+    run(30, 137);
+    EXPECT_TRUE(control.urgent());
+    EXPECT_LE(resistance.wanted(), 10);
+    EXPECT_TRUE(sent().isEmpty());
+}
+
+TEST_F(MobeatzPulseControlTest, LowersWithTheIntervalBetweenDownToTheFirst) {
     trainer.press(4);
     begin(150);
     int level = 4, before = 0;
     for (int second = 1; second <= 200; second++) {
         run(1, 150);
         for (const int next : sent()) {
-            EXPECT_EQ(level - 1, next);
+            EXPECT_LT(next, level);
             EXPECT_GE(second - before, 30);
             level = next;
             before = second;
@@ -221,11 +263,15 @@ TEST_F(MobeatzPulseControlTest, IsMorePatientWithAStillPulseAtTheTarget) {
 
 // It lowers with every interval, also while the pulse already falls, and goes on until it is below
 TEST_F(MobeatzPulseControlTest, OverTheMaximumPulseItLowersWithoutWaiting) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    control.setMaximumLevel(25);
+    trainer.press(25);
     begin(186);
     for (int heart = 190; heart > 182; heart--)
         run(12, heart); // falls 5 bpm a minute
-    EXPECT_EQ((QList<int>{5, 4, 3}), sent());
-    EXPECT_EQ(PulseEvent::Lowered, last());
+    EXPECT_GE(count(0, {PulseEvent::Lowered, PulseEvent::Relieved}), 3);
+    EXPECT_EQ(0, raised(0));
+    EXPECT_LE(resistance.level(), 15);
 }
 
 // The window of the highest target must not reach over it
@@ -236,7 +282,8 @@ TEST_F(MobeatzPulseControlTest, LowersOverTheMaximumPulseAlsoWithinTheWindow) {
     control.setWindow(10);
     begin(182);
     run(35, 182);
-    EXPECT_EQ(QList<int>{5}, sent());
+    EXPECT_EQ(1, count(0, {PulseEvent::Lowered}));
+    EXPECT_LT(resistance.level(), 6);
 }
 
 TEST_F(MobeatzPulseControlTest, AWiderWindowIsNoMorePatientWithAStillPulse) {
@@ -263,7 +310,8 @@ TEST_F(MobeatzPulseControlTest, PausesAtOnceWhenThePersonSetsALevelAtTheTrainer)
     EXPECT_TRUE(control.start());
     sent();
     run(40, 100);
-    EXPECT_EQ(QList<int>{5}, sent()) << "goes on from the level of the person";
+    EXPECT_EQ(1, sent().size());
+    EXPECT_NEAR(6, resistance.level(), 1) << "goes on from the level of the person";
     run(12, 100);
     trainer.press(9);
     run(3, 100);
@@ -279,7 +327,7 @@ TEST_F(MobeatzPulseControlTest, ALateTrainerIsNoIntervention) {
         begin(100);
         run(200, 100);
         EXPECT_EQ(Control::Active, control.state()) << delay;
-        EXPECT_GE(sent().size(), 2) << delay;
+        EXPECT_GE(resistance.level(), 8) << delay;
         control.stop();
         run(15, 100); // the last command arrives
         trainer.press(6);
@@ -472,43 +520,48 @@ TEST_F(MobeatzPulseControlTest, TellsEveryChangeWithItsReason) {
     EXPECT_FALSE(raised.toString().contains(QLatin1Char(',')));
 }
 
-TEST_F(MobeatzPulseControlTest, WaitsLongerBeforeItRaisesAgain) {
+TEST_F(MobeatzPulseControlTest, WaitsForTheEffectBeforeItRaisesAgain) {
     begin(100);
     run(59, 100);
     EXPECT_EQ(QList<int>{7}, sent()) << "after 30 seconds";
     run(28, 100);
-    EXPECT_TRUE(sent().isEmpty()) << "60 seconds after a raise";
+    EXPECT_TRUE(sent().isEmpty()) << "1.5 times the delay after a raise";
     run(4, 100);
-    EXPECT_EQ(QList<int>{8}, sent());
+    EXPECT_EQ(QList<int>{10}, sent());
     // With a slow pulse the effect takes longer
+    control.setMaximumLevel(20);
     control.setDelay(60);
     run(85, 100);
-    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_EQ(2, count(0, {PulseEvent::Raised}));
     run(8, 100);
-    EXPECT_EQ(QList<int>{9}, sent());
+    EXPECT_EQ(3, count(0, {PulseEvent::Raised}));
 }
 
 TEST_F(MobeatzPulseControlTest, LowersAgainOnlyAfterAMinuteUnlessThePulseIsMuchTooHigh) {
+    trainer.sends = PulseTrainer::OfTheLevel;
+    control.setMaximumLevel(25);
+    trainer.press(14);
     begin(137);
-    run(59, 137);
-    EXPECT_EQ(QList<int>{5}, sent());
-    run(35, 137);
-    EXPECT_EQ(QList<int>{4}, sent());
+    run(85, 137); // first down to the power that may fit, in some steps
+    EXPECT_EQ(1, count(0, {PulseEvent::Lowered}));
+    EXPECT_EQ(7, resistance.level());
+    run(60, 137);
+    EXPECT_EQ(2, count(0, {PulseEvent::Lowered}));
     run(31, 145);
-    EXPECT_EQ(QList<int>{3}, sent());
+    EXPECT_EQ(3, count(0, {PulseEvent::Lowered}));
 }
 
 TEST_F(MobeatzPulseControlTest, AfterLoweringItDoesNotRaiseFor3MinutesAndNotToThatPowerFor10) {
     trainer.sends = PulseTrainer::OfTheLevel;
     begin(137);
     run(32, 137);
-    EXPECT_EQ(QList<int>{5}, sent());
+    EXPECT_EQ(1, count(0, {PulseEvent::Lowered}));
     run(170, 110);
-    EXPECT_TRUE(sent().isEmpty());
+    EXPECT_EQ(0, raised(0));
     run(400, 110);
-    EXPECT_TRUE(sent().isEmpty()) << "level 6 was too much";
+    EXPECT_EQ(5, resistance.level()) << "level 6 was too much";
     run(60, 110);
-    EXPECT_EQ(QList<int>{6}, sent());
+    EXPECT_GE(resistance.level(), 6);
 }
 
 // What was too much with 60 rpm is not with 45
@@ -516,12 +569,11 @@ TEST_F(MobeatzPulseControlTest, TheSameLevelWithFewerWattsIsNotTooMuch) {
     trainer.sends = PulseTrainer::OfTheLevel;
     begin(137);
     run(32, 137);
-    EXPECT_EQ(QList<int>{5}, sent());
     trainer.setCadence(45);
     run(170, 110);
-    EXPECT_TRUE(sent().isEmpty());
-    run(60, 110);
-    EXPECT_EQ(QList<int>{6}, sent());
+    EXPECT_EQ(0, raised(0));
+    run(120, 110);
+    EXPECT_GE(resistance.level(), 6);
 }
 
 // With the same power the pulse is lower when the person pedals slower
@@ -530,10 +582,9 @@ TEST_F(MobeatzPulseControlTest, WithASlowerCadenceMayNeedMoreWattsThanWereTooMuc
     control.setMaximumLevel(12);
     begin(137);
     run(32, 137);
-    EXPECT_EQ(QList<int>{5}, sent());
     trainer.setCadence(45);
     run(170, 110);
-    EXPECT_TRUE(sent().isEmpty()) << "the 3 minutes stay";
+    EXPECT_EQ(0, raised(0)) << "the 3 minutes stay";
     run(320, 110);
     EXPECT_GE(resistance.level(), 10) << "104 W, before it was too much with 102";
 }
@@ -585,7 +636,7 @@ TEST_F(MobeatzPulseControlTest, LowersAtOnceWhenThePersonPedalsFaster) {
     EXPECT_EQ(PowerControl::Off, power.state()) << "it works for this one";
 }
 
-TEST_F(MobeatzPulseControlTest, HoldsThePowerWhenThePersonPedalsSlowerOneLevelAtATime) {
+TEST_F(MobeatzPulseControlTest, HoldsThePowerWhenThePersonPedalsSlower) {
     trainer.sends = PulseTrainer::OfTheLevel;
     trainer.setCadence(80);
     begin(128);
@@ -595,8 +646,8 @@ TEST_F(MobeatzPulseControlTest, HoldsThePowerWhenThePersonPedalsSlowerOneLevelAt
     for (int second = 0; second < 300; second++) {
         run(1, 128);
         for (const int next : sent()) {
-            EXPECT_EQ(level + 1, next);
-            EXPECT_GE(second - before, level == 6 ? 30 : 60);
+            EXPECT_GT(next, level);
+            EXPECT_GE(second - before, 30);
             EXPECT_EQ(PulseEvent::Loaded, last());
             level = next;
             before = second;

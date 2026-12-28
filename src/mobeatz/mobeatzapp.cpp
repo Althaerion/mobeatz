@@ -85,7 +85,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         m_live.powerControl()->update(m_live, device, now);
         m_live.pulseControl()->update(m_live, device, now);
         m_resistanceBar.update(device);
-        m_levelGuide.update(*resistance(), now);
+        m_levelGuide.update(*resistance(), now, m_live.pulseControl()->urgent());
         m_ftpTransfer.update(device, now);
         const Qt::ApplicationState state = qGuiApp->applicationState(); // inactive is still visible
         m_live.musicBeat()->update(m_live, device, state == Qt::ApplicationActive || state == Qt::ApplicationInactive);
@@ -127,6 +127,7 @@ MobeatzApp::MobeatzApp(bluetooth *manager, QObject *parent)
         if (!AppFunctions::isOn(QStringLiteral("history")))
             m_live.templateTraining()->clear();
         m_live.earlier()->update();
+        m_pulseLearner.update();
     });
     HeartZones::current().applyToQz();
     m_body.update();
@@ -183,6 +184,7 @@ void MobeatzApp::setTrainings(TrainingStore *trainings) {
         m_live.musicBeat()->trainingFinished();
     });
     m_recovery.setStore(trainings);
+    m_pulseLearner.setStore(trainings);
     connect(trainings, &TrainingStore::extended, m_live.targetTime(), &TargetTime::trainingFinished);
     connect(trainings, &TrainingStore::extended, m_live.cycling(), &Cycling::trainingFinished);
     connect(trainings, &TrainingStore::extended, m_live.musicBeat(), &MusicBeat::trainingFinished);
