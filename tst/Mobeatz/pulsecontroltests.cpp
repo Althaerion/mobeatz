@@ -932,7 +932,32 @@ TEST_F(MobeatzPulseGuidanceTest, FasterPedalingLowersBeforeThePulseKnows) {
     run(60, 130);
     trainer.setCadence(90);
     run(4, 130);
+    EXPECT_EQ(9, resistance.wanted()) << "it may be only some fast strokes";
+    run(3, 130);
     EXPECT_LE(resistance.wanted(), 6);
+}
+
+TEST_F(MobeatzPulseGuidanceTest, WithAPulseMuchTooHighFasterPedalingLowersAtOnce) {
+    beginGuided(130);
+    trainer.press(9);
+    run(60, 130);
+    trainer.setCadence(90);
+    run(3, 139);
+    EXPECT_LE(resistance.wanted(), 6);
+}
+
+TEST_F(MobeatzPulseGuidanceTest, AtTheHighestPulseFasterPedalingLowersAtOnce) {
+    control.setWindow(10);
+    control.setTarget(179);
+    settings.qsettings.setValue(HeartZones::maximumKey, 180);
+    settings.qsettings.sync();
+    const int target = control.target();
+    beginGuided(target);
+    trainer.press(9);
+    run(60, target);
+    trainer.setCadence(90);
+    run(3, 180);
+    EXPECT_LE(resistance.wanted(), 6) << "with a target of " << target;
 }
 
 TEST_F(MobeatzPulseGuidanceTest, NeitherAboveTheHighestLevelNorPausedThere) {

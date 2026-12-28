@@ -1,6 +1,7 @@
 #include "powercontrol.h"
 
 #include "appfunctions.h"
+#include "heartzones.h"
 #include "livestate.h"
 #include "standardtest.h"
 
@@ -34,6 +35,12 @@ constexpr double steadyRange = 10;  // rpm from the lowest to the highest
 constexpr double spurt = 7, weakSpurt = 4; // rpm
 constexpr double farTooMuch = 3;           // tolerances
 constexpr qint64 spurtFrom = 10000, spurtTo = 4000; // ms
+
+// While guiding: another pace is one that differs clearly, and that she has kept within a narrow range for some seconds
+constexpr double otherPace = 8, settledRange = 10; // rpm
+constexpr int settledCount = 6;                   // samples, one a second: a spurt of 5 s is not enough
+constexpr qint64 longestChange = 15000;           // ms, by then her mean counts, however uneven she is
+constexpr qint64 newPaceTime = 20000;             // ms, for so long a new pace needs no other wait
 
 // A person never pedals quite evenly: back up after down, or down after up, only when it was wrong for longer
 constexpr qint64 turnTime = 20000; // ms
@@ -145,6 +152,12 @@ void PowerControl::beginToHold() {
     m_tooMuchLevel = 0;
     m_stood = m_control->level();
     m_wanted = m_wantedStep = 0;
+    m_stopped = false;
+    m_pace = cadence();
+    m_leftAt = m_evenSince = m_now;
+    m_spurtAt = -1;
+    m_changing = m_urgent = m_relieves = false;
+    m_newPace = 0;
 }
 
 void PowerControl::stop() {
@@ -240,6 +253,8 @@ void PowerControl::update(const LiveState &live, bluetoothdevice *device, qint64
     }
 
     readValues(now);
+    if (m_control && m_control->guiding())
+        watchPace(now);
     if (now - m_storedAt >= storeTime) {
         m_storedAt = now;
         m_model.store();
@@ -303,6 +318,54 @@ bool PowerControl::steady(qint64 now) const {
            qAbs(latest.cadence - before.cadence) <= steadyTrend;
 }
 
+void PowerControl::watchPace(qint64 now) {
+    if (now - m_newPaceAt >= newPaceTime)
+        m_newPace = 0;
+    const int count = qMin(settledCount, m_samples.size());
+    if (count == 0 || !(m_samples.constLast().cadence >= lowestCadence)) { // nobody pedals
+        m_changing = false;
+        m_leftAt = now;
+        return;
+    }
+    double lowest = qInf(), highest = 0, sum = 0;
+    for (int i = m_samples.size() - count; i < m_samples.size(); i++) {
+        const double cadence = m_samples.at(i).cadence;
+        lowest = qMin(lowest, cadence);
+        highest = qMax(highest, cadence);
+        sum += cadence;
+    }
+    const double mean = sum / count;
+    if (!qIsFinite(m_pace))
+        m_pace = mean;
+    const qint64 since = m_samples.at(m_samples.size() - count).time;
+    if (lowest > m_pace - otherPace && highest < m_pace + otherPace) {
+        if (m_changing) {
+            m_evenSince = since;
+            m_spurtAt = now;
+        }
+        m_changing = false;
+        m_leftAt = now;
+        if (now - m_evenSince >= interval) // a slow drift is no other pace
+            m_pace = this->mean(now, qMin(turnTime, now - m_evenSince), 0).cadence;
+        return;
+    }
+    const bool other = qAbs(mean - m_pace) >= otherPace;
+    m_changing = !(other && count == settledCount && highest - lowest <= settledRange) && now - m_leftAt < longestChange;
+    if (m_changing || !other)
+        return;
+    m_newPace = mean > m_pace ? 1 : -1;
+    m_newPaceAt = m_leftAt = now;
+    m_evenSince = since;
+    m_relieves = m_newPace > 0;
+    m_pace = mean;
+}
+
+PowerControl::Pace PowerControl::pace() const {
+    if (!m_control || !m_control->guiding())
+        return Even;
+    return waitsForPace() ? Changing : m_wanted > 0 && m_wantedForPace ? New : Even;
+}
+
 void PowerControl::regulate(qint64 now) {
     // Reasons to pause
     if (m_control->state() == ResistanceControl::Intervened)
@@ -320,6 +383,7 @@ void PowerControl::regulate(qint64 now) {
 
     m_task = {ResistanceControl::Power, double(target()), tolerance(), tolerance(), qInf(), maximumLevel(), largestChange, true, true, false, 0};
     m_answer = {};
+    m_urgent = m_device->currentHeart().value() >= HeartZones::current().maximum();
     followed(level);
     const QString status = adjust(now, level);
     setStatus(limit(level) ? QStringLiteral("Stufe %1 liegt über der Höchststufe %2").arg(level).arg(maximumLevel()) : status);
@@ -339,6 +403,7 @@ void PowerControl::followed(int level) {
     m_answer = {before, level, values.power, expected(before, level, values), told ? m_wantedStep : direction, !told};
     remember(before, level, values);
     m_stood = level;
+    m_stopped = told;
     if (m_control->wanted() == level) // arrived, or it thinks again
         m_wanted = 0;
 }
@@ -356,15 +421,19 @@ bool PowerControl::want(int next) {
     const int level = m_control->reported(), wanted = m_control->wanted();
     if (next == wanted)
         return false;
-    // The person is still busy with it: a level more or less is told when she is there. For the pulse a lower one counts
-    const bool lower = m_task.owner == ResistanceControl::HeartRate && next < wanted &&
-                       (m_task.step < 0 || m_control->state() == ResistanceControl::Following);
+    // The person is still busy with it: a level more or less is told when she is there. A lower one counts for the pulse,
+    // and when she has stopped before the one she was told
+    const bool lower = next < wanted && ((m_task.owner == ResistanceControl::HeartRate &&
+                                          (m_task.step < 0 || m_control->state() == ResistanceControl::Following)) ||
+                                         (m_stopped && next < level));
     if (!lower && wanted != level && next != level && (next > level) == (wanted > level) && qAbs(next - wanted) <= 1 &&
         wanted <= m_task.maximumLevel)
         return false;
     m_wanted = next == level ? 0 : next;
     m_wantedStep = m_task.step;
     m_wantedCadence = mean(m_now, meanTime, 0).cadence;
+    m_wantedForPace = m_newPace != 0;
+    m_stopped = false;
     return m_control->request(m_task.owner, next);
 }
 
@@ -379,6 +448,8 @@ QString PowerControl::adjust(qint64 now, int level) {
         withdraw(1);
         return QStringLiteral("Keine Watt: Stufe bleibt");
     }
+    if (m_control->guiding() && waitsForPace())
+        return QStringLiteral("Wartet, bis dein Tritt gleichmäßig ist");
     if (m_control->guiding() && m_control->state() != ResistanceControl::Following)
         return relieve(now, m_control->reported()) ? QStringLiteral("Entlastet schnell")
                                                    : QStringLiteral("Wartet, bis die Stufe steht");
@@ -395,12 +466,18 @@ QString PowerControl::adjust(qint64 now, int level) {
         withdraw();
         return QStringLiteral("Kein Tritt: Stufe bleibt");
     }
+    // While guiding a spurt says nothing about the level
+    const qint64 same = now - (m_control->guiding() ? qMax(m_changedAt, m_evenSince) : m_changedAt);
     const auto mayChange = [&](int direction) {
+        if (m_newPace != 0) // these watts are the first ones at this pace
+            return true;
+        if (afterSpurt())
+            return false;
         // A few strong or weak seconds near the edge of the window are no reason
         const double tolerance = direction > 0 ? m_task.tolerableLack : m_task.tolerance;
         const auto off = [&](qint64 time, double tolerances) {
             const Values longer = mean(now, qMax(time, steadyTime), 0, level);
-            return now - m_changedAt >= time && longer.count >= 7 &&
+            return same >= time && longer.count >= 7 &&
                    direction * (m_task.target - longer.power) > tolerances * tolerance;
         };
         return m_direction == -direction ? off(turnTime, 2) || off(calmTurnTime, 1) : off(interval, 1);
@@ -410,12 +487,13 @@ QString PowerControl::adjust(qint64 now, int level) {
     const double cadence = qAbs(newer - older) <= sway && qAbs(values.cadence - newer) <= sway ? (newer + older) / 2 : values.cadence;
     if (values.power > m_task.target + m_task.tolerance) {
         withdraw(1);
-        const bool far = values.power > m_task.target + 2 * m_task.tolerance && now - m_changedAt >= interval;
+        const bool far = values.power > m_task.target + 2 * m_task.tolerance && same >= interval;
         // While the cadence still changes nobody knows the level for it
-        const int direct = m_task.direct && steady(now) ? level - 1 : 0;
+        const int direct = m_task.direct && settled(now) ? level - 1 : 0;
         const int fitting = this->fitting(level, values, cadence, -1, largestChange, direct);
         if (fitting == level) {
             withdraw();
+            m_newPace = 0;
             return QStringLiteral("Zu viel Watt, die nächste Stufe läge weiter weg");
         }
         if (level > 1 && (far || mayChange(-1)))
@@ -425,12 +503,13 @@ QString PowerControl::adjust(qint64 now, int level) {
     }
     if (values.power >= m_task.target - m_task.tolerableLack) {
         withdraw();
+        m_newPace = 0;
         return QStringLiteral("Watt im Ziel");
     }
 
     // Too low: in doubt it stays
     withdraw(-1);
-    if (!steady(now))
+    if (!settled(now))
         return QStringLiteral("Kein gleichmäßiger Tritt: erhöht nicht");
     const int highest = qMin(m_task.maximumLevel, m_control->highest());
     if (level >= highest)
@@ -439,6 +518,7 @@ QString PowerControl::adjust(qint64 now, int level) {
                                       m_task.direct ? highest - level : 0);
     if (fitting == level) {
         withdraw();
+        m_newPace = 0;
         return QStringLiteral("Zu wenig Watt, die nächste Stufe läge weiter weg");
     }
     // Without the model it only remembers what was too much
@@ -466,8 +546,10 @@ PowerControl::Answer PowerControl::hold(const Order &order) {
     const Values values = mean(m_now, meanTime, 0, level);
     m_task = {ResistanceControl::HeartRate, order.power, qMax(8.0, order.power * firstWindow / 100),
               qMax(pulseLack, order.power * pulseLackPercent / 100), order.tooMuch, order.maximumLevel, largestChange, order.mayRaise, true, true, 0};
+    m_urgent = order.urgent;
     followed(level);
-    if (m_answer.after != m_answer.before) { // PulseControl did not know yet that she has set it
+    // PulseControl did not know yet that she has set it, or nobody knows what fits yet
+    if (m_answer.after != m_answer.before || (m_control->guiding() && waitsForPace())) {
         limit(level);
         return m_answer;
     }
@@ -481,13 +563,19 @@ PowerControl::Answer PowerControl::hold(const Order &order) {
         const int way = m_control->wanted() - level;
         const bool told = way != 0;
         m_task.step = 0;
-        if (qIsFinite(order.power) && order.step >= 0 && relieve(m_now, level))
-            return m_answer;
+        if (qIsFinite(order.power) && (order.step >= 0 || m_relieves)) {
+            if (order.step < 0) // faster, and the pulse is too high as well: what needs less
+                m_task.target = qMin(order.power, qIsFinite(order.stepPower) ? order.stepPower : order.power);
+            if (relieve(m_now, level))
+                return m_answer;
+            m_task.target = order.power;
+        }
         if (way * m_wantedStep > 0 && m_wantedStep == order.still) { // or another one, when her cadence has changed
             const int direction = m_wantedStep;
-            if (qIsFinite(order.stepPower) && values.count >= 4 && steady(m_now) && (direction < 0 ? level > 1 : level < highest)) {
+            if (qIsFinite(order.stepPower) && values.count >= 4 && settled(m_now) && (direction < 0 ? level > 1 : level < highest)) {
                 m_task.step = direction;
                 want(stepTo(level, values, direction, order.stepPower, highest));
+                m_newPace = 0;
             }
             return m_answer;
         }
@@ -497,7 +585,7 @@ PowerControl::Answer PowerControl::hold(const Order &order) {
     }
     if (m_task.step < 0 && ready && level > 1) { // the pulse is too high, that needs no watts
         change(level, stepTo(level, values, -1, order.stepPower, highest), values, {});
-    } else if (m_task.step > 0 && ready && order.mayRaise && measures() && steady(m_now) && values.count >= 4 &&
+    } else if (m_task.step > 0 && ready && order.mayRaise && measures() && settled(m_now) && values.count >= 4 &&
                level < highest && expected(level, level + 1, values) < order.tooMuch) {
         change(level, stepTo(level, values, 1, order.stepPower, highest), values, {});
     } else if (qIsFinite(order.power)) {
@@ -518,7 +606,7 @@ int PowerControl::stepTo(int level, const Values &values, int direction, double 
     m_task.tolerance = m_task.tolerableLack = 1; // the nearest level
     const int most = direction > 0 ? highest - level : level - 1;
     const int fitting = this->fitting(level, values, values.cadence, direction, qMin(int(largestChange), most),
-                                      direction > 0 || steady(m_now) ? most : 0);
+                                      direction > 0 || settled(m_now) ? most : 0);
     int next = fitting > 0 ? fitting : guessed(level, values, direction, most);
     m_task = task;
     while (next > level + 1 && expected(level, next, values) >= m_task.tooMuch)
@@ -542,6 +630,9 @@ double PowerControl::expected(int level, int next, const Values &values) const {
 }
 
 bool PowerControl::relieve(qint64 now, int level) {
+    const bool newPace = m_relieves; // only while guiding, then it need not have come suddenly
+    if (m_control->guiding() && !newPace && !m_urgent)
+        return false;
     // Only values of the present level: the one before a change says nothing about its effect
     const Values latest = mean(now, 1000, 0, level), before = mean(now, 2000, 1000, level);
     if (latest.count == 0 || before.count == 0)
@@ -549,21 +640,28 @@ bool PowerControl::relieve(qint64 now, int level) {
     // Until the power fits: by then the higher cadence is no longer new
     if (!qIsFinite(m_spurtFrom))
         m_spurtFrom = mean(now, spurtFrom, spurtTo).cadence;
-    const Values values{(latest.power + before.power) / 2, (latest.cadence + before.cadence) / 2, 2};
+    const Values values = newPace ? mean(now, 3000, 0, level)
+                                  : Values{(latest.power + before.power) / 2, (latest.cadence + before.cadence) / 2, 2};
     const double over = (values.power - m_task.target) / m_task.tolerance, rise = values.cadence - m_spurtFrom;
     const double needed = over >= farTooMuch ? weakSpurt : spurt;
-    if (over <= 1 || !(rise >= needed && qMin(latest.cadence, before.cadence) - m_spurtFrom >= needed / 2)) {
+    if (over <= 1 || !(newPace || (rise >= needed && qMin(latest.cadence, before.cadence) - m_spurtFrom >= needed / 2))) {
         m_spurtFrom = qQNaN();
+        m_relieves = false;
         return false;
     }
     if (level == 1)
         return false;
     // For the cadence of now: it may still rise. When the model does not know that, or no level so low, a guess. The power
     // falls less than the level, so that is rather too few levels than too many
-    const int fitting = this->fitting(level, values, latest.cadence, -1, largestRelief);
+    const double cadence = newPace ? values.cadence : latest.cadence;
+    const int fitting = this->fitting(level, values, cadence, -1, largestRelief, newPace ? level - 1 : 0);
     int levels = fitting > 0 ? level - fitting : 0;
-    if (levels < largestRelief && (fitting == 0 || !m_model.at(fitting - 1, latest.cadence).sure()))
+    if (levels < largestRelief && (fitting == 0 || !m_model.at(fitting - 1, cadence).sure()))
         levels = qMax(levels, qMin(int(m_task.guesses ? largestRelief : largestGuess), level - qRound(level * m_task.target / values.power)));
+    if (newPace && levels < 1) { // the next level lies farther away
+        m_relieves = false;
+        return false;
+    }
     change(level, level - qBound(1, levels, level - 1), values,
            QStringLiteral("Schneller Tritt, Stufe %1 auf %2: %3 W über dem Ziel %4 W"));
     return true;
@@ -607,7 +705,9 @@ int PowerControl::fitting(int level, const Values &values, double cadence, int d
 
 bool PowerControl::change(int level, int next, const Values &values, const QString &what) {
     if (m_control->guiding()) {
-        if (!want(next))
+        const bool isNew = want(next);
+        m_newPace = 0;
+        if (!isNew)
             return false;
     } else {
         if (!m_control->request(m_task.owner, next))

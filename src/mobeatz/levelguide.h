@@ -1,6 +1,8 @@
 #ifndef MOBEATZ_LEVELGUIDE_H
 #define MOBEATZ_LEVELGUIDE_H
 
+#include "powercontrol.h"
+
 #include <QObject>
 
 class ResistanceControl;
@@ -8,7 +10,7 @@ class ResistanceControl;
 /**
  * Decides when the person is told which level to set, while the app only says it (Halbautomatik, see
  * ResistanceControl::guiding). As rarely as possible: a higher level only once it has lasted for some seconds, a lower
- * one at once. Once more when nothing happens, then it is hers.
+ * one at once, and so the one for a new pace. Once more when nothing happens, then it is hers.
  */
 class LevelGuide : public QObject {
     Q_OBJECT
@@ -25,8 +27,9 @@ class LevelGuide : public QObject {
 
     explicit LevelGuide(QObject *parent = nullptr) : QObject(parent) {}
 
-    /** After the regulations. now: the clock of ResistanceControl::update(). urgent: PulseControl::urgent(). */
-    void update(const ResistanceControl &control, qint64 now, bool urgent = false);
+    /** After the regulations. now: the clock of ResistanceControl::update(). urgent: PulseControl::urgent().
+        pace: PowerControl::pace(). */
+    void update(const ResistanceControl &control, qint64 now, bool urgent = false, PowerControl::Pace pace = PowerControl::Even);
     /** Something else is being said. */
     void otherSpeaks() { m_quietUntil = m_now + speechTime; }
 
