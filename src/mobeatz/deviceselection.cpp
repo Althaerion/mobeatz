@@ -1,11 +1,13 @@
 #include "deviceselection.h"
 
+#include "devicereport.h"
 #include "devices/bluetooth.h"
 #include "devices/heartratebelt/heartratebelt.h"
 #include "devices/deviceregistry.h"
 #include "knowntrainers.h"
 #include "livestate.h"
 #include "qzsettings.h"
+#include "rawrecorder.h"
 #include "trainerdriver.h"
 
 #include <QQmlEngine>
@@ -28,6 +30,22 @@ constexpr int beltSearchLimit = 5;
 bool isTrainer(const QBluetoothDeviceInfo &device) {
     const DeviceRegistry::Entry *entry = DeviceRegistry::match(device);
     return entry && !entry->id.isEmpty();
+}
+
+QString deviceReportText(const RawRecorder &recorder) {
+    const DeviceReport &report = recorder.deviceReport();
+    if (report.isEmpty())
+        return QString();
+    if (RawRecorder::folder().isEmpty())
+        return QStringLiteral("Kein Gerätebericht. Dafür muss die Rohaufzeichnung eingeschaltet sein.");
+    if (!recorder.deviceReportWritten())
+        return QStringLiteral("Gerätebericht wird erstellt …");
+    if (RawRecorder::failing())
+        return QStringLiteral("Gerätebericht noch nicht gespeichert, der Speicher ist voll.");
+    const int services = report.services(), incomplete = report.incomplete();
+    return (services == 1 ? QStringLiteral("Gerätebericht gespeichert: 1 Dienst")
+                          : QStringLiteral("Gerätebericht gespeichert: %1 Dienste").arg(services)) +
+           (incomplete > 0 ? QStringLiteral(", davon %1 nicht vollständig gelesen").arg(incomplete) : QString());
 }
 
 bool isBelt(const QBluetoothDeviceInfo &device) {
@@ -258,6 +276,7 @@ void DeviceSelection::update(bluetoothdevice *device, qint64 now) {
     m_manager->mobeatzGate.belt = QBluetoothAddress(beltAddress());
 
     const bool connected = device && device->connected();
+    m_deviceReport = connected ? deviceReportText(device->rawRecorder) : QString();
     if (connected) {
         const QBluetoothDeviceInfo &info = device->bluetoothDevice;
         if (!m_wasConnected && !trainerAddress().isEmpty() && info.address() == m_manager->mobeatzGate.trainer) {
@@ -349,7 +368,7 @@ void DeviceSelection::search(bool connected) {
 void DeviceSelection::emitChanges() {
     const QVariantList shown{searching(),     m_searchedLong, m_problem,  trainerAddress(), m_trainerName, m_trainerSilent, m_lostLong,
                              knownTrainers(), automatic(),    beltName(), beltAddress(),    beltConnected(), trainerDriver(),
-                             driverPreselected(), crossTrainerSeen()};
+                             driverPreselected(), crossTrainerSeen(), m_deviceReport};
     if (shown == m_shown)
         return;
     m_shown = shown;

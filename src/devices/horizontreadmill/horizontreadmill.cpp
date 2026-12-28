@@ -2969,6 +2969,7 @@ void horizontreadmill::serviceScanDone(void) {
                     &horizontreadmill::stateChanged);
             gattCommunicationChannelService.constLast()->discoverDetails();
     }
+    rawRecorder.services(services_list, gattCommunicationChannelService); // Mobeatz
 }
 
 void horizontreadmill::errorService(QLowEnergyService::ServiceError err) {

@@ -2,18 +2,21 @@
 #define MOBEATZ_RAWRECORDER_H
 
 #include <QByteArray>
+#include <QList>
 #include <QScopedPointer>
 #include <QString>
 
+class DeviceReport;
 class QBluetoothUuid;
+class QLowEnergyService;
 class bluetoothdevice;
 
 /**
  * Records what a trainer sends and gets. Every bluetoothdevice has one, the drivers report to it.
  *
  * Events are collected and every few seconds appended to the file as one block, on a thread of its own. Without a
- * folder nothing is recorded (tests, other programs that use the library). A file begins with the first packet and
- * with every further training of the same connection.
+ * folder nothing is recorded (tests, other programs that use the library). A file begins with the services or the first
+ * packet and with every further training of the same connection.
  *
  * bluetoothdevice.h includes this header: what is private belongs into the .cpp, a change here rebuilds all drivers.
  */
@@ -25,6 +28,13 @@ class RawRecorder {
     /** Where all recorders write, empty for not at all. */
     static void setFolder(const QString &folder);
     static QString folder();
+
+    /** The driver has found these services at its trainer and reads them, without the ones it leaves out. What it gets
+        stands in every file of this connection. */
+    void services(const QList<QBluetoothUuid> &found, const QList<QLowEnergyService *> &read);
+    const DeviceReport &deviceReport() const;
+    /** The report is in the file, as far as the storage takes it (failing()). */
+    bool deviceReportWritten() const;
 
     void packet(const QBluetoothUuid &characteristic, const QByteArray &data);
     void command(const QBluetoothUuid &characteristic, const QByteArray &data);

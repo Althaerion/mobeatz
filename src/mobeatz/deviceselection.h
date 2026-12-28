@@ -43,6 +43,9 @@ class DeviceSelection : public QObject {
     Q_PROPERTY(bool driverPreselected READ driverPreselected NOTIFY changed)
     /** The trainer sent the data of an elliptical, although its name says treadmill. */
     Q_PROPERTY(bool crossTrainerSeen READ crossTrainerSeen NOTIFY changed)
+    /** Whether the Bluetooth services of the connected trainer are in the raw recording, as the page tells it. Empty for
+        drivers that do not report them. */
+    Q_PROPERTY(QString deviceReport READ deviceReport NOTIFY changed)
     /** Set by the page: a training runs or is paused. Another driver or trainer then goes on with it. */
     Q_PROPERTY(bool training READ training WRITE setTraining NOTIFY changed)
     /** Address: day of the last connection. */
@@ -72,6 +75,7 @@ class DeviceSelection : public QObject {
     QString trainerDriver() const;
     bool driverPreselected() const;
     bool crossTrainerSeen() const;
+    QString deviceReport() const { return m_deviceReport; }
     bool training() const { return m_training; }
     void setTraining(bool training);
     QVariantMap knownTrainers() const;
@@ -119,7 +123,7 @@ class DeviceSelection : public QObject {
 
     bluetooth *m_manager;
     DeviceList m_trainers, m_belts;
-    QString m_trainerName, m_problem;
+    QString m_trainerName, m_problem, m_deviceReport;
     bool m_open = false, m_searchedLong = false, m_trainerSilent = false;
     bool m_training = false;
     bool m_lostLong = false;

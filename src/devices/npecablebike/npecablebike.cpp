@@ -600,6 +600,7 @@ void npecablebike::serviceScanDone(void) {
                 &npecablebike::stateChanged);
         gattCommunicationChannelService.constLast()->discoverDetails();
     }
+    rawRecorder.services(services_list, gattCommunicationChannelService); // Mobeatz
 }
 
 void npecablebike::errorService(QLowEnergyService::ServiceError err) {

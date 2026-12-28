@@ -74,6 +74,12 @@ class TreadmillHeartRateTestAccess {
         device.initRequest = false;
         device.initDone = true;
     }
+    /** The search for services is over. The driver has already asked for these, there is no trainer to ask. */
+    static void servicesFound(ypooelliptical &device, const QList<QLowEnergyService *> &services) {
+        breakConnection(device);
+        device.gattCommunicationChannelService = services;
+        device.serviceScanDone();
+    }
     static void restoreConnection(ypooelliptical &device) {
         delete device.m_control;
         device.m_control = nullptr;
