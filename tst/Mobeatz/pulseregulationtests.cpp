@@ -78,7 +78,7 @@ TEST_F(MobeatzPulseRegulationTest, BringsThePulseToTheTargetAndHoldsItWithoutSwi
         EXPECT_GT(lowest(900, 2700), 130 - 10);
         EXPECT_LE(changes(600, 2700), 8) << "it swings"; // the power of this person sways by 10 W, the level follows a little
         for (int i = 1; i < levels.size(); i++)
-            ASSERT_LE(levels.at(i) - levels.at(i - 1), PowerControl::largestGuess) << i;
+            ASSERT_LE(levels.at(i) - levels.at(i - 1), 5) << i; // once it knows person and trainer
         EXPECT_LE(largestDrop(), 2);
         control.stop();
     }

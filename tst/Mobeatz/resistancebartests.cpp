@@ -209,7 +209,7 @@ TEST_F(MobeatzResistanceBarTest, ShowsTheWantedLevelOnATrainerThatTakesNone) {
     EXPECT_EQ("noch +1", bar.missing());
     EXPECT_FALSE(bar.lowering());
     EXPECT_FALSE(bar.warning());
-    EXPECT_EQ("Puls noch zu niedrig", bar.status());
+    EXPECT_EQ("Puls noch zu niedrig, lernt noch", bar.status());
     trainer.press(9); // on her way back
     seconds(1);
     EXPECT_EQ(9, bar.level());

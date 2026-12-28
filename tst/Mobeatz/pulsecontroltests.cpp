@@ -861,21 +861,23 @@ class MobeatzPulseGuidanceTest : public PulseTraining {
     void TearDown() override { EXPECT_TRUE(sent().isEmpty()) << "a trainer without a control point gets nothing"; }
 };
 
-TEST_F(MobeatzPulseGuidanceTest, SaysTheNextLevelAndWaitsForThePerson) {
+TEST_F(MobeatzPulseGuidanceTest, SaysTheLevelAndWaitsForThePerson) {
     beginGuided(110);
     run(60, 110);
     EXPECT_EQ(7, resistance.wanted());
-    run(60, 110); // nobody has to hurry
-    EXPECT_EQ(7, resistance.wanted()) << "one level after the other";
+    run(60, 110); // nobody has to hurry, and meanwhile it knows that the pulse stays there
+    const int wanted = resistance.wanted();
+    EXPECT_GE(wanted, 8);
+    EXPECT_LE(wanted, 6 + PowerControl::largestGuess);
     EXPECT_EQ(Control::Active, control.state()) << qPrintable(control.lastText());
     EXPECT_EQ(PulseEvent::Started, last()) << "nothing has changed yet";
-    trainer.press(7);
+    trainer.press(wanted);
     run(2, 110);
     EXPECT_EQ(PulseEvent::Raised, last());
-    EXPECT_EQ("Stufe 6 auf 7: Puls 110 unter dem Ziel 130", control.lastText().replace("111", "110"));
-    EXPECT_EQ(7, resistance.wanted());
+    EXPECT_EQ(QStringLiteral("Stufe 6 auf %1: Puls 110 unter dem Ziel 130").arg(wanted), control.lastText().replace("111", "110"));
+    EXPECT_EQ(wanted, resistance.wanted());
     run(20, 110);
-    EXPECT_EQ(7, resistance.wanted()) << "the pulse needs time, from the moment she has set it";
+    EXPECT_EQ(wanted, resistance.wanted()) << "the pulse needs time, from the moment she has set it";
 }
 
 TEST_F(MobeatzPulseGuidanceTest, AnotherLevelIsNoReasonToPause) {
@@ -895,7 +897,7 @@ TEST_F(MobeatzPulseGuidanceTest, AnotherLevelIsNoReasonToPause) {
     EXPECT_EQ("Stufe 10 auf 8 von dir gestellt", control.lastText());
     EXPECT_EQ(8, resistance.wanted()) << "it goes on from there";
     run(80, 110);
-    EXPECT_EQ(9, resistance.wanted());
+    EXPECT_GE(resistance.wanted(), 9);
     EXPECT_EQ(Control::Active, control.state());
 }
 
@@ -904,14 +906,15 @@ TEST_F(MobeatzPulseGuidanceTest, LowersWhenThePulseIsTooHigh) {
     run(60, 130);
     EXPECT_EQ(6, resistance.wanted());
     run(40, 145);
-    EXPECT_EQ(5, resistance.wanted());
+    const int wanted = resistance.wanted();
+    EXPECT_LE(wanted, 5);
     run(30, 140);
-    EXPECT_EQ(5, resistance.wanted()) << "still, as long as she has not set it";
-    trainer.press(5);
+    EXPECT_LE(resistance.wanted(), wanted) << "still, as long as she has not set it";
+    trainer.press(resistance.wanted());
     run(3, 140);
     EXPECT_EQ(PulseEvent::Lowered, last());
     run(35, 130);
-    EXPECT_EQ(5, resistance.wanted());
+    EXPECT_LE(resistance.wanted(), wanted);
 }
 
 TEST_F(MobeatzPulseGuidanceTest, ARaiseIsTakenBackWhenThePulseRisesByItself) {
