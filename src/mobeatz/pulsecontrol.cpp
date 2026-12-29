@@ -278,7 +278,10 @@ void PulseControl::update(const LiveState &live, bluetoothdevice *device, qint64
         m_modelSecond = modelSecond;
         const int values = m_model.values();
         const bool moves = m_running && pedaling && m_powerControl->measures();
-        m_model.measured(moves ? m_powerControl->powerBetween(1500, 0) : 0, moves ? cadence.value() : 0,
+        double power = moves ? m_powerControl->powerBetween(1500, 0) : 0;
+        if (!qIsFinite(power)) // the trainer has left out a value: that is no standstill
+            power = m_powerControl->powerBetween(PowerControl::silentTime, 0);
+        m_model.measured(power, moves ? cadence.value() : 0,
                          m_heartAt >= 0 && now - m_heartAt <= recent ? m_heart : qQNaN());
         if (m_model.values() != values)
             emit changed();
