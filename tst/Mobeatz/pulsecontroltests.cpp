@@ -656,6 +656,29 @@ TEST_F(MobeatzPulseControlTest, HoldsThePowerWhenThePersonPedalsSlower) {
     EXPECT_NEAR(10, level, 1) << "80 rpm at level 6 are 136 W, 60 rpm at level 10 are 138 W";
 }
 
+// A trainer leaves out a value now and then, several times in a training
+TEST_F(MobeatzPulseControlTest, AMissingPowerValueIsNoStandstillForTheModel) {
+    run(170, 120);
+    const int values = control.model().values();
+    ASSERT_GT(values, 0);
+    trainer.sends = PulseTrainer::None;
+    run(2, 120);
+    trainer.sends = PulseTrainer::Even;
+    run(58, 120);
+    EXPECT_EQ(values + 6, control.model().values()) << "it goes on learning";
+}
+
+TEST_F(MobeatzPulseControlTest, AStandstillIsOneForTheModel) {
+    run(170, 120);
+    const int values = control.model().values();
+    ASSERT_GT(values, 0);
+    trainer.setCadence(0);
+    run(2, 120);
+    trainer.setCadence(60);
+    run(58, 120);
+    EXPECT_EQ(values, control.model().values());
+}
+
 /** The person has pedaled with 80 rpm and now does with 60: the level would go up to hold the power. */
 class MobeatzPulseHoldingTest : public PulseTraining {
   protected:
