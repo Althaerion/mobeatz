@@ -2,6 +2,7 @@
 #include "bodydata.h"
 #include "evaluationstate.h"
 #include "plantraining.h"
+#include "pulseforecast.h"
 #include "viewchecks.h"
 
 namespace {
@@ -208,8 +209,10 @@ TEST_F(MobeatzMoreMenuTest, StaysOnTheScreen) {
     settings.qsettings.sync();
     LiveState everything; // knows the functions that are on now
     everything.update(&steady);
+    PulseForecast forecast; // with a level bar
     for (const QSize &size : {landscape, portrait, QSize(736, 427), QSize(427, 815)}) {
         QVariantMap properties = with(everything);
+        properties[QStringLiteral("forecast")] = QVariant::fromValue<QObject *>(&forecast);
         properties[QStringLiteral("insetTop")] = 52;
         properties[QStringLiteral("insetRight")] = size.width() > size.height() ? 52 : 0;
         properties[QStringLiteral("insetBottom")] = 24;
@@ -218,7 +221,8 @@ TEST_F(MobeatzMoreMenuTest, StaysOnTheScreen) {
         openMore(page);
         const QRectF free = QRectF(QPointF(0, 0), size).adjusted(0, 52, -properties[QStringLiteral("insetRight")].toInt(), -24);
         for (const char *entry : {"timeWindow60", "timeWindow0", "templateButton", "comparisonButton", "evaluationButton", "devicesButton",
-                                  "fieldsButton", "viewsButton", "announcementsButton", "musicBeatButton", "simulatedLevel"}) {
+                                  "fieldsButton", "viewsButton", "announcementsButton", "musicBeatButton", "simulatedLevel",
+                                  "forecast_bar", "forecast_strip", "forecast_off"}) {
             EXPECT_TRUE(shown(page, entry)) << entry;
             EXPECT_TRUE(free.contains(boxOf(page[entry]))) << entry << " " << size.width();
             EXPECT_GE(page[entry]->height(), 48) << entry;

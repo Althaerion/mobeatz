@@ -13,6 +13,7 @@ Item {
     property real insetRight: 0
     property real insetTop: 0
     property real insetBottom: 0
+    property QtObject forecast: null // PulseForecast, when the pulse can be held here
     property bool storageFull: false // the training cannot be recorded completely
     property bool templates: false // earlier trainings can be chosen to run along
     property int simulatedLevel: -1 // at the knob of the simulated bike, -1 without one
@@ -242,6 +243,8 @@ Item {
             templateChosen: frame.live !== null && frame.live.templateTraining.active
             evaluation: frame.evaluation !== null
             gains: frame.gains
+            forecastPlace: frame.forecast ? frame.forecast.place : ""
+            onForecastPlaceChosen: { frame.forecast.place = place; frame.moreOpen = false }
             simulatedLevel: frame.simulatedLevel
             onSimulatedLevelTurned: frame.simulatedLevelTurned(change)
             insetLeft: frame.insetLeft; insetRight: frame.insetRight

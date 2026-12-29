@@ -99,6 +99,7 @@
         <file>qml/ViewsPage.qml</file>
         <file>qml/qmldir</file>
         <file>qml/RawRecordings.qml</file>
+        <file>qml/ForecastChart.qml</file>
         <file>qml/ResistanceBar.qml</file>
         <file>qml/ResistancePage.qml</file>
         <file>qml/SeriesKey.qml</file>

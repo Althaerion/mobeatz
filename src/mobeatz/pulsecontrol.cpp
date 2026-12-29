@@ -362,7 +362,7 @@ void PulseControl::regulate(qint64 now) {
         order.power = heldPower();
         if (guiding) // only lowers now, when she suddenly pedals faster
             m_powerControl->hold(order);
-        return setStatus(guiding ? QStringLiteral("Wartet, bis die Stufe steht") : QStringLiteral("Wartet auf den Trainer"));
+        return setStatus(orPace(guiding ? QStringLiteral("Wartet, bis die Stufe steht") : QStringLiteral("Wartet auf den Trainer")));
     }
 
     watchCadence(now);
@@ -418,7 +418,7 @@ void PulseControl::regulate(qint64 now) {
             note(change.own ? PulseEvent::SetByPerson : m_lastRaised ? PulseEvent::Raised : PulseEvent::Lowered, change.after, change);
         }
     }
-    setStatus(status);
+    setStatus(orPace(status));
 }
 
 void PulseControl::watchCadence(qint64 now) {
@@ -533,4 +533,17 @@ QString PulseControl::judge(qint64 now, int level, PowerControl::Order &order) c
     else if (m_fasterSince >= 0)
         order.mayRaise = false; // the power it held may be too much now
     return status;
+}
+
+bool PulseControl::isOrdinary(const QString &status) {
+    static const QStringList ordinary{QStringLiteral("Beobachtet den Puls"), QStringLiteral("Puls im Ziel"),
+                                      QStringLiteral("Puls noch zu niedrig"), QStringLiteral("Puls noch zu niedrig, lernt noch"),
+                                      QStringLiteral("Puls steigt über das Ziel"), QStringLiteral("Puls zu hoch"),
+                                      QStringLiteral("Wartet, bis die Stufe steht"), QStringLiteral("Wartet auf den Trainer")};
+    return ordinary.contains(status);
+}
+
+QString PulseControl::orPace(const QString &status) const {
+    return m_powerControl->pace() == PowerControl::Changing && isOrdinary(status)
+               ? QStringLiteral("Wartet, bis dein Tritt gleichmäßig ist") : status;
 }

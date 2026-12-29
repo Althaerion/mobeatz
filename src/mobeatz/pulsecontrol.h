@@ -96,6 +96,8 @@ class PulseControl : public ResistanceMode {
     /** The pulse is too high, or will be: whoever says the level says it again. */
     bool urgent() const { return m_state == Active && m_tooHigh; }
     const PulseModel &model() const { return m_model; }
+    /** While active: the status is more than where the pulse is and goes, for example that there is none. */
+    bool notable() const { return m_state == Active && !isOrdinary(m_status); }
     /** From the stored trainings. For the next training, or at once when the running one has taught nothing yet. */
     void setLearned(const PulseModel &model);
     /** Of this training. */
@@ -137,6 +139,9 @@ class PulseControl : public ResistanceMode {
     /** Mean of the samples from this long ago until that long ago, NaN with too few. */
     double mean(qint64 now, qint64 from, qint64 to) const;
     void setStatus(const QString &status);
+    static bool isOrdinary(const QString &status);
+    /** While guiding and until the pace has settled no level changes: that says more than an ordinary status. */
+    QString orPace(const QString &status) const;
 
     ResistanceControl *m_control = nullptr;
     PowerControl *m_powerControl = nullptr;

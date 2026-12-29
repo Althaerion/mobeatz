@@ -251,7 +251,7 @@ Item {
 
         Loader {
             id: frameLoader
-            anchors { fill: parent; leftMargin: resistanceBar.roomLeft; bottomMargin: resistanceBar.roomBottom }
+            anchors { fill: parent; leftMargin: resistanceBar.roomLeft; bottomMargin: resistanceBar.roomBottom + forecastStrip.room }
             active: shell.training && !shell.classic && shell.openPages.indexOf("ViewsPage.qml") < 0 // comes back with the new order
             sourceComponent: LiveFrame {
                 live: shell.live
@@ -261,7 +261,8 @@ Item {
                 simulatedLevel: shell.app.simulatedLevel
                 onSimulatedLevelTurned: shell.app.turnSimulatedLevel(change)
                 insetLeft: resistanceBar.roomLeft > 0 ? 0 : shell.insetLeft; insetRight: shell.insetRight
-                insetTop: shell.insetTop; insetBottom: resistanceBar.roomBottom > 0 ? 0 : shell.insetBottom
+                insetTop: shell.insetTop; insetBottom: resistanceBar.roomBottom + forecastStrip.room > 0 ? 0 : shell.insetBottom
+                forecast: resistanceBar.offered && shell.pulseControl.offered ? shell.app.pulseForecast : null
                 views: shell.views
                 firstView: shell.cyclingView
                 onViewChosen: shell.cyclingView = shell.onBike && view.design === "cycling" ? view.id : ""
@@ -281,6 +282,7 @@ Item {
             id: resistanceBar
             anchors { left: parent.left; bottom: parent.bottom }
             control: shell.app ? shell.app.resistanceBar : null
+            forecast: shell.app ? shell.app.pulseForecast : null
             visible: frameLoader.active && (offered || gap !== "")
             wide: parent.width > parent.height
             readonly property real roomLeft: visible && wide ? width : 0
@@ -296,7 +298,23 @@ Item {
             onSettingsRequested: control.mode === "pulse" ? shell.pulseControlOpen = true
                                  : control.mode === "power" ? shell.powerControlOpen = true : shell.resistanceOpen = true
         }
-
+        Rectangle { // the Pulsvorhersage between the view and the bar, or below the view beside it
+            id: forecastStrip
+            objectName: "forecastStrip"
+            readonly property QtObject forecast: shell.app ? shell.app.pulseForecast : null
+            readonly property real room: visible ? height : 0
+            visible: resistanceBar.visible && resistanceBar.strip
+            anchors { left: parent.left; leftMargin: resistanceBar.roomLeft; right: parent.right; bottom: parent.bottom; bottomMargin: resistanceBar.roomBottom }
+            // On a small phone the view needs the room
+            height: resistanceBar.wide ? (parent.height < 400 ? 48 : 72) + shell.insetBottom : resistanceBar.small ? 48 : 84
+            color: Style.ground
+            Loader {
+                active: forecastStrip.visible
+                anchors { fill: parent; topMargin: 4; leftMargin: 12; rightMargin: 12 + shell.insetRight
+                          bottomMargin: 4 + (resistanceBar.wide ? shell.insetBottom : 0) }
+                sourceComponent: ForecastChart { forecast: forecastStrip.forecast }
+            }
+        }
 
         // Before the training, in a pause and in a break of the connection
         Rectangle {
