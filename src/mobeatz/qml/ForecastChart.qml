@@ -8,6 +8,7 @@ Item {
     id: chart
     property QtObject forecast // PulseForecast
     property real split: 0.55 // of the width, for what has been
+    property bool hinting: true // there is room for the hint
 
     readonly property bool known: forecast.way.length > 0
     readonly property color ink: forecast.side === 0 ? "#7cc3a8" : Style.accent
@@ -30,20 +31,24 @@ Item {
         add()
         return all
     }
+    // The upper edge and back on the lower one. Never unshift() here: in Qt 5.15 concat() loses points of such a list
     function fan(share) {
-        var over = [], under = []
-        for (var i = 0; i < forecast.way.length; i++) {
-            var p = forecast.way[i], off = forecast.off[i] * share
-            over.push(Qt.point(xOf(p.x), yOf(p.y + off)))
-            under.unshift(Qt.point(xOf(p.x), yOf(p.y - off)))
+        var edge = [], count = forecast.way.length
+        function add(i, side) {
+            var p = forecast.way[i]
+            edge.push(Qt.point(xOf(p.x), yOf(p.y + side * forecast.off[i] * share)))
         }
-        return over.length > 0 ? [over.concat(under, [over[0]])] : [] // closed, else it goes to the corner
+        for (var i = 0; i < count; i++) add(i, 1)
+        for (i = count - 1; i >= 0; i--) add(i, -1)
+        return edge
     }
 
     Item {
         id: plot
+        objectName: "forecastPlot"
+        y: hint.visible ? hint.height : 0
         width: parent.width - 36
-        height: parent.height
+        height: parent.height - y
         layer.enabled: true
         layer.samples: 4
         Rectangle {
@@ -59,12 +64,12 @@ Item {
             ShapePath {
                 strokeWidth: -1
                 fillColor: Qt.rgba(chart.ink.r, chart.ink.g, chart.ink.b, 0.32)
-                PathMultiline { paths: chart.fan(1) }
+                PathPolyline { path: chart.fan(1) }
             }
             ShapePath {
                 strokeWidth: -1
                 fillColor: Qt.rgba(chart.ink.r, chart.ink.g, chart.ink.b, 0.45)
-                PathMultiline { paths: chart.fan(0.45) }
+                PathPolyline { path: chart.fan(0.45) }
             }
             ShapePath {
                 strokeColor: Style.dimText; strokeWidth: 2; fillColor: "transparent"
@@ -81,7 +86,7 @@ Item {
                 PathMultiline { paths: chart.course() }
             }
         }
-        Rectangle { x: chart.now; width: 1; height: parent.height; color: Style.text; opacity: 0.35 }
+        Rectangle { objectName: "forecastNow"; x: chart.now; width: 1; height: parent.height; color: Style.text; opacity: 0.35 }
         Rectangle { // now
             readonly property var last: chart.forecast.course.length > 0 ? chart.forecast.course[chart.forecast.course.length - 1] : null
             visible: last !== null && !isNaN(last.y)
@@ -92,14 +97,14 @@ Item {
             border { width: 2; color: Style.ground }
         }
     }
-    Text {
+    Text { // above the plot, where no line comes
+        id: hint
         objectName: "forecastHint"
-        visible: text !== ""
+        visible: chart.hinting && text !== ""
         width: plot.width
+        height: 16
         text: chart.forecast.hint
         color: Style.text
-        style: Text.Outline
-        styleColor: Style.ground
         fontSizeMode: Text.HorizontalFit
         minimumPixelSize: 11
         font { family: Style.textFont; pixelSize: 13 }
@@ -111,10 +116,10 @@ Item {
         visible: chart.known
         anchors { left: plot.right; leftMargin: 5; right: parent.right }
         height: parent.height
-        readonly property real landing: chart.known ? chart.yOf(chart.forecast.way[chart.forecast.way.length - 1].y) : 0
-        readonly property real without: chart.forecast.unchanged.length > 0 ? chart.yOf(chart.forecast.unchanged[chart.forecast.unchanged.length - 1].y) : -1
+        readonly property real landing: chart.known ? plot.y + chart.yOf(chart.forecast.way[chart.forecast.way.length - 1].y) : 0
+        readonly property real without: chart.forecast.unchanged.length > 0 ? plot.y + chart.yOf(chart.forecast.unchanged[chart.forecast.unchanged.length - 1].y) : -1
         // The mark is on the side where the other number is not
-        readonly property bool markBelow: without >= 0 && without < landing ? landing < height - 24 : landing < 24
+        readonly property bool markBelow: without >= 0 && without < landing ? landing <= height - 21 : landing < 21
         Text {
             id: number
             objectName: "forecastLanding"

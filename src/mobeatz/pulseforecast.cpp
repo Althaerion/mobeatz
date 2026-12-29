@@ -35,7 +35,7 @@ int PulseForecast::side() const {
 QString PulseForecast::description() const {
     QString all = QStringLiteral("Pulsvorhersage: ");
     if (m_way.isEmpty()) {
-        all += m_hint;
+        all += m_hint.isEmpty() ? QStringLiteral("folgt, sobald dein Tritt gleichmäßig ist") : m_hint;
     } else {
         const double off = m_off.constLast().toDouble();
         all += QStringLiteral("in %1 Minuten wahrscheinlich %2 bis %3").arg(on / 60).arg(qRound(m_landing - off)).arg(qRound(m_landing + off));
@@ -89,7 +89,7 @@ void PulseForecast::look(const LiveState &live, const PulseControl &control, con
         }
         m_landing = qRound(m_way.constLast().toPointF().y());
     }
-    m_hint = !model.sure() ? QStringLiteral("lernt noch") : m_way.isEmpty() ? QStringLiteral("Vorhersage folgt") : QString();
+    m_hint = !even ? QString() : !model.sure() ? QStringLiteral("lernt noch") : m_way.isEmpty() ? QStringLiteral("Vorhersage folgt") : QString();
 }
 
 void PulseForecast::moveAxis(bool atOnce) {
@@ -102,13 +102,13 @@ void PulseForecast::moveAxis(bool atOnce) {
     };
     for (const QVariant &point : qAsConst(m_course))
         include(point.toPointF().y());
-    if (!m_way.isEmpty()) {
-        include(m_way.constLast().toPointF().y() - m_off.constLast().toDouble());
-        include(m_way.constLast().toPointF().y() + m_off.constLast().toDouble());
+    for (int i = 0; i < m_way.size(); i++) {
+        include(m_way.at(i).toPointF().y() - m_off.at(i).toDouble());
+        include(m_way.at(i).toPointF().y() + m_off.at(i).toDouble());
     }
-    if (!m_unchanged.isEmpty())
-        include(m_unchanged.constLast().toPointF().y());
+    for (const QVariant &point : qAsConst(m_unchanged))
+        include(point.toPointF().y());
     const double margin = (highest - lowest) * 0.08 + 1, share = atOnce ? 1 : axisSpeed;
-    m_lowest += (lowest - margin - m_lowest) * share;
-    m_highest += (highest + margin - m_highest) * share;
+    m_lowest = qMin(lowest - margin, m_lowest + (lowest - margin - m_lowest) * share); // a range cut off would be a wrong one
+    m_highest = qMax(highest + margin, m_highest + (highest + margin - m_highest) * share);
 }

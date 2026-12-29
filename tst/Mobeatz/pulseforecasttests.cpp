@@ -295,6 +295,26 @@ TEST_F(MobeatzPulseForecastTest, WithoutPulseOrWattsThereIsOnlyTheCourse) {
     without(true, false);
 }
 
+TEST_F(MobeatzPulseForecastTest, TheAxisHoldsAllOfItAtOnce) {
+    knownAt120(true);
+    for (const int target : {145, 100, 155, 120}) {
+        control.setTarget(target);
+        for (int second = 0; second < 40; second++) {
+            goOn(1);
+            ASSERT_FALSE(forecast.way().isEmpty());
+            double lowest = target - forecast.window(), highest = target + forecast.window();
+            for (int i = 0; i < forecast.way().size(); i++) {
+                const double pulse = forecast.way().at(i).toPointF().y(), off = forecast.off().at(i).toDouble();
+                lowest = qMin(lowest, pulse - off);
+                highest = qMax(highest, pulse + off);
+            }
+            EXPECT_LE(forecast.lowest(), lowest) << target << ", " << second << " s";
+            EXPECT_GE(forecast.highest(), highest) << target << ", " << second << " s";
+        }
+    }
+    EXPECT_LT(forecast.highest() - forecast.lowest(), 45) << "and it gets smaller again";
+}
+
 TEST_F(MobeatzPulseForecastTest, WaitsUntilTheCadenceIsEvenAgain) {
     const QString waits = QStringLiteral("Wartet, bis dein Tritt gleichmäßig ist");
     knownAt120(true);
@@ -304,7 +324,8 @@ TEST_F(MobeatzPulseForecastTest, WaitsUntilTheCadenceIsEvenAgain) {
         goOn(1, 118);
         EXPECT_TRUE(forecast.way().isEmpty()) << i;
         EXPECT_EQ(0, forecast.landing());
-        EXPECT_EQ("Vorhersage folgt", forecast.hint().toStdString());
+        EXPECT_EQ("", forecast.hint().toStdString()) << "the status says it";
+        EXPECT_TRUE(forecast.description().contains("Tritt")) << qPrintable(forecast.description());
         EXPECT_EQ(waits.toStdString(), control.status().toStdString());
         EXPECT_TRUE(forecast.notable());
     }

@@ -210,6 +210,7 @@ Rectangle {
         sourceComponent: ForecastChart {
             forecast: bar.forecast
             split: bar.wide ? 0.45 : 0.5
+            hinting: !(bar.small && status.visible)
         }
     }
     FrameButton {

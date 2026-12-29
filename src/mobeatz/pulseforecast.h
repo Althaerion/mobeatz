@@ -36,10 +36,10 @@ class PulseForecast : public QObject {
     Q_PROPERTY(int landing READ landing NOTIFY changed)
     /** The landing is in the window of the target (0), below (-1) or above it (1). */
     Q_PROPERTY(int side READ side NOTIFY changed)
-    /** bpm at the ends of the axis. They move softly. */
+    /** bpm at the ends of the axis. Everything is always between them, without need they come back softly. */
     Q_PROPERTY(double lowest READ lowest NOTIFY changed)
     Q_PROPERTY(double highest READ highest NOTIFY changed)
-    /** What is still missing for a forecast, or for a good one. Empty when nothing is. */
+    /** What is still missing for a forecast, or for a good one. Empty when nothing is, or when the status says it. */
     Q_PROPERTY(QString hint READ hint NOTIFY changed)
     /** All of it in a sentence, for the screen reader. */
     Q_PROPERTY(QString description READ description NOTIFY changed)

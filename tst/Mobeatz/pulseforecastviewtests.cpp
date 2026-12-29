@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <functional>
 #include <iostream>
 
@@ -101,6 +102,41 @@ class MobeatzPulseForecastViewTest : public testing::Test {
             EXPECT_TRUE(shell.window.grabWindow().save(QStringLiteral("%1/vorhersage-%2-%3x%4.png").arg(qEnvironmentVariable("MOBEATZ_SHOTS"), name)
                                                            .arg(shell.window.width()).arg(shell.window.height())));
     }
+    /** In the picture the range is colored on both sides of the way, as far as off() says and no farther. */
+    void expectTheRangePainted(Shell &shell) {
+        const QImage image = shell.window.grabWindow(); // nothing happens between this and the values of the forecast
+        const double ratio = image.width() / double(shell.window.width());
+        const QRectF plot = boxOf(shell["forecastPlot"]);
+        const double now = boxOf(shell["forecastNow"]).x(), scale = plot.height() / (forecast->highest() - forecast->lowest());
+        const auto yOf = [&](double pulse) { return plot.top() + (forecast->highest() - pulse) * scale; };
+        const auto colored = [&](double x, double y) { // green in the target, orange beside it. All the rest is gray
+            const QColor color = image.pixelColor(QPointF(x * ratio, y * ratio).toPoint());
+            return forecast->side() == 0 ? color.green() - color.red() > 8 : color.red() - color.blue() > 22;
+        };
+        const QVariantList way = forecast->way(), off = forecast->off(), unchanged = forecast->unchanged();
+        int inside = 0, outside = 0;
+        for (int i = 2; i + 1 < way.size(); i++) { // before that is the dot
+            const QPointF point = way.at(i).toPointF();
+            const double x = now + (plot.right() - now) * point.x() / PulseForecast::on, y = yOf(point.y());
+            const double steep = qAbs(way.at(i + 1).toPointF().y() - way.at(i - 1).toPointF().y()) * scale /
+                                 ((plot.right() - now) * 18 / PulseForecast::on);
+            const double line = std::hypot(1, steep), range = off.at(i).toDouble() * scale; // half of what they cover above x
+            for (const int side : {-1, 1}) {
+                const double in = y + side * range * 0.75, out = y + side * (qMax(range, line) + 2 + steep);
+                const double without = unchanged.isEmpty() ? -100 : yOf(unchanged.at(i).toPointF().y());
+                if (range > line + 1 && in > plot.top() + 1 && in < plot.bottom() - 1 && qAbs(in - without) > 2.5) {
+                    inside++;
+                    EXPECT_TRUE(colored(x, in)) << point.x() << " s, " << side * range * 0.75 << " px from the way";
+                }
+                if (out > plot.top() + 1 && out < plot.bottom() - 1) {
+                    outside++;
+                    EXPECT_FALSE(colored(x, out)) << point.x() << " s, " << out - y << " px from the way, off " << range;
+                }
+            }
+        }
+        EXPECT_GE(inside, 12);
+        EXPECT_GE(outside, 12);
+    }
     /** Everything the chart writes is whole, within the bar or the strip and on nothing else. */
     static void expectTheChartWhole(const Shell &shell, bool strip) {
         const QRectF bar = boxOf(shell["resistanceBar"]);
@@ -115,6 +151,10 @@ class MobeatzPulseForecastViewTest : public testing::Test {
             EXPECT_FALSE(shell[part]->property("truncated").toBool()) << part;
             EXPECT_LE(shell[part]->property("contentWidth").toDouble(), shell[part]->width() + 0.5) << part;
         }
+        if (shown(shell, "forecastHint"))
+            for (const char *part : {"forecastPlot", "forecastLanding", "forecastMark", "forecastUnchanged"})
+                if (shown(shell, part))
+                    EXPECT_FALSE(boxOf(shell["forecastHint"]).intersects(boxOf(shell[part]))) << part;
         if (shown(shell, "forecastLanding")) {
             const QRectF landing = boxOf(shell["forecastLanding"]);
             EXPECT_FALSE(landing.intersects(boxOf(shell["forecastMark"])));
@@ -267,7 +307,7 @@ TEST_F(MobeatzPulseForecastViewTest, SaysThatItWaitsForAnEvenCadence) {
             EXPECT_EQ("Wartet, bis dein Tritt gleichmäßig ist", shell.text("resistanceStatus").toStdString());
             EXPECT_TRUE(shown(shell, strcmp(place, "strip") == 0 ? "forecastStrip" : "resistanceForecast"));
             EXPECT_FALSE(shown(shell, "forecastLanding"));
-            EXPECT_EQ("Vorhersage folgt", shell.text("forecastHint").toStdString());
+            EXPECT_FALSE(shown(shell, "forecastHint")) << "the sentence says it";
             expectTheChartWhole(shell, strcmp(place, "strip") == 0);
             shoot(shell, QStringLiteral("tritt-") + place);
         }
@@ -280,26 +320,28 @@ TEST_F(MobeatzPulseForecastViewTest, CoversNothingAndCutsNothingOff) {
     hold(pulse() + 15);
     const struct {
         const char *name;
-        int target, way; // of the level
-    } states[] = {{"hoeher", pulse() + 15, 1}, {"tiefer", pulse() - 15, -1}, {"passt", pulse(), 0}};
-    const auto wayOfLevel = [&] {
+        int target, way; // so many levels at least
+    } states[] = {{"hoeher", pulse() + 12, 1}, {"weit-hoeher", pulse() + 30, 3}, {"tiefer", pulse() - 12, -1},
+                  {"weit-tiefer", pulse() - 28, -3}, {"passt", pulse(), 0}};
+    const auto goesThere = [&](int least) {
         const int way = app->resistance()->wanted() - app->resistance()->reported();
-        return way > 0 ? 1 : way < 0 ? -1 : 0;
+        return least > 0 ? way >= least : least < 0 ? way <= least : way == 0;
     };
     for (const auto &state : states) {
         control->setTarget(state.target);
-        ASSERT_TRUE(passUntil([&] { return wayOfLevel() == state.way && forecast->unchanged().isEmpty() == (state.way == 0); })) << state.name;
+        ASSERT_TRUE(passUntil([&] { return goesThere(state.way) && forecast->unchanged().isEmpty() == (state.way == 0); })) << state.name;
         for (const char *place : {"bar", "strip"}) {
             forecast->setPlace(place);
             for (const QSize &size : sizes) {
                 SCOPED_TRACE(where(place, size) + " " + state.name);
                 Shell shell(*app, size);
                 QTest::qWait(300);
-                ASSERT_EQ(state.way, wayOfLevel());
+                ASSERT_TRUE(goesThere(state.way));
                 ASSERT_TRUE(shown(shell, "forecastLanding"));
                 EXPECT_EQ(QString::number(forecast->landing()), shell.text("forecastLanding"));
                 EXPECT_FALSE(shown(shell, "forecastHint"));
                 expectTheChartWhole(shell, qstrcmp(place, "strip") == 0);
+                expectTheRangePainted(shell);
                 shoot(shell, QStringLiteral("%1-%2").arg(state.name, place));
             }
         }
